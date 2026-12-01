@@ -208,10 +208,10 @@ export class Learn {
       differences: sketch ? strs(raw.differences) : undefined,
       trace: trace ? cleanTrace(raw.trace, ws) : undefined,
     };
-    this.store.put(project.id, "lenses", lens);
+    this.store.put(project.id, "lenses", tighten(lens));
     // A refresh replaces the old lens; keep one copy, not a pile of versions.
     if (old) this.store.archive(project.id, "lenses", old.id);
-    return lens;
+    return this.store.get(project.id, "lenses", lens.id) ?? lens;
   }
 
   /**
@@ -415,7 +415,8 @@ export class Learn {
       ws, ["lensPlan"], P.lensPlanSystem({ depth: x.depth, trace: x.trace }), P.lensPrompt(x.question, code, x.extras),
       { cache: x.cache, role: "plan" },
     );
-    const planned = arr(plan.steps).map((st) => st as Record<string, unknown>);
+    // The plan may run over the budget; more steps than the depth allows is the main cause of a long page.
+    const planned = arr(plan.steps).map((st) => st as Record<string, unknown>).slice(0, P.SCREENS[x.depth].maxSteps);
     const introTasks: TaskName[] = ["lensIntro", ...(x.sketch ? ["lensSketch" as const] : []), ...(x.trace ? ["lensTrace" as const] : [])];
     const chunk = x.depth === "overview" ? 4 : 3;
     const ranges: [number, number][] = [];
@@ -1033,6 +1034,51 @@ async function inParallel<T>(jobs: (() => Promise<T>)[], limit: number): Promise
   };
   await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));
   return out;
+}
+
+// ---- length: the prompts set word budgets; these caps hold the shape when a model overshoots --------
+
+const CAPS: Record<P.LensDepth, { concepts: number; gotchas: number; noticed: number; checks: boolean }> = {
+  overview: { concepts: 2, gotchas: 2, noticed: 3, checks: false },
+  standard: { concepts: 4, gotchas: 3, noticed: 4, checks: true },
+  deep: { concepts: 6, gotchas: 5, noticed: 5, checks: true },
+};
+
+const words = (t: string) => new Set(t.toLowerCase().match(/[a-z0-9_]{3,}/g) ?? []);
+
+/** Sentences of `text` that mostly repeat `seen` (word overlap), so the summary does not restate the idea. */
+export function dropRepeats(text: string, seen: string): string {
+  const known = words(seen);
+  if (!known.size || !text.trim() || /\n\s*[|`-]/.test(text)) return text;
+  const kept = text.split(/(?<=[.!?])\s+(?=[A-Z`*])/).filter((sentence) => {
+    const w = [...words(sentence)];
+    return !w.length || w.filter((x) => known.has(x)).length / w.length < 0.7;
+  });
+  return kept.join(" ").trim();
+}
+
+/**
+ * Trim a fresh lens to its depth: caps on terms, gotchas and side notes; pitfalls and check questions on at most
+ * half the steps (none on an overview); summary sentences that repeat the one-sentence idea go.
+ */
+export function tighten(l: Lens): Lens {
+  const c = CAPS[l.depth ?? "standard"];
+  const half = Math.ceil(l.deepDives.length / 2);
+  let pitfalls = 0;
+  let checks = 0;
+  const deepDives = l.deepDives.map((d) => {
+    const keepPit = c.checks && !!d.pitfall && pitfalls++ < half;
+    const keepChk = c.checks && !!d.check && checks++ < half;
+    return { ...d, pitfall: keepPit ? d.pitfall : undefined, check: keepChk ? d.check : undefined };
+  });
+  return {
+    ...l,
+    summary: l.tldr ? dropRepeats(l.summary, l.tldr) : l.summary,
+    concepts: l.concepts.slice(0, c.concepts),
+    gotchas: l.gotchas?.slice(0, c.gotchas),
+    alsoNoticed: l.alsoNoticed?.slice(0, c.noticed),
+    deepDives,
+  };
 }
 
 // ---- lens blocks: the parts of a lens that can be rewritten on their own -----------------------

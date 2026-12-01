@@ -80,7 +80,18 @@ const READABLE = `How it must read:
 - Explain a term in a few words the first time it is used.
 - Leave out edge cases and alternatives that do not change the answer.
 - Short paragraphs over nested bullets. Use a list only for real sequences or parallel options.
-- At most two code citations per sentence; put the rest in the next sentence or leave them out.`;
+
+Keep it short. A tight page teaches more than a long one, because the reader finishes it:
+- Say each point once. If another part already says it (the idea in one sentence, the summary, an earlier step,
+  a term card), do not say it again; build on it.
+- Every sentence must tell the reader something new that helps answer the question. Cut a sentence that restates
+  the one before, announces what comes next, or sums up its own paragraph.
+- Do not narrate code the reader can see next to your text. Say what it is for and what to notice.
+- At most one code citation per paragraph, two only when you compare two places.
+- Stay inside the word budget you are given. When you are over, drop the point that matters least; do not shave
+  words off every sentence.
+- Never use filler such as "This is deliberate", "It is worth noting", "Note that", "matters as much as",
+  "In other words", "This means that", "As mentioned", "Importantly", "Essentially", "In summary".`;
 
 /**
  * How a lens is organised, for every kind: answer first, steps grouped under the parts of the answer,
@@ -105,27 +116,19 @@ export type LensDepth = "overview" | "standard" | "deep";
 
 const DEPTH: Record<LensDepth, { steps: string; words: number; note: string; concepts: string; gotchas: string }> = {
   overview: {
-    steps: "3-4", words: 60, concepts: "2-4", gotchas: "0-3",
-    note: "The reader wants the big picture in 3 minutes. Skip details that do not change the mental model.",
+    steps: "3", words: 50, concepts: "0-2", gotchas: "0-2",
+    note: "The reader wants the big picture in 3 minutes: about 500 words in all. Skip details that do not change the mental model. No pitfalls or check questions.",
   },
   standard: {
-    steps: "5-7", words: 120, concepts: "3-6", gotchas: "2-5",
-    note: "The reader wants to be able to change this code safely after reading. Give one concrete example with real values in the steps that carry logic.",
+    steps: "4-6", words: 100, concepts: "2-4", gotchas: "1-3",
+    note: "The reader wants to be able to change this code safely after reading: about 1,200 words in all. Give one concrete example with real values where the logic needs it.",
   },
   deep: {
-    steps: "9-14", words: 260, concepts: "5-9", gotchas: "5-8",
-    note: `The reader will own this code and debug it at 2am. This is a long, thorough lesson, not a summary:
-- Every step is 2-4 paragraphs: (1) what it does and why it exists, (2) a worked example with concrete values
-  from a small input ("if \`rows\` is [3, 0], then ..."), (3) the edge cases, ordering rules or failure path that
-  touch this part, (4) why it was built this way instead of the obvious way, and what a change would break.
-- Cover EVERY branch, early return, try/except, fallback and default in the files, not only the happy path. If the
-  code has an "if this fails, do that" path, it gets its own step.
-- Every step has a "pitfall" (a real mistake or a change that would break it) and a "check" question that needs
-  reasoning, not recall ("what happens if X is empty?"), never "what does line 12 do?".
-- "intuition" has BOTH a worked example with toy data walked through as numbered steps AND a mermaid diagram.
-- "gotchas" lists real traps (ordering, mutation, silent fallbacks, error swallowing). "nextSteps" is required
-  (2-3 real files that callers, types or tests live in) so the reader knows where to go after this.
-- Prefer more steps over longer steps when an idea has two halves. Do not pad: every sentence must teach.`,
+    steps: "6-8", words: 180, concepts: "3-6", gotchas: "2-5",
+    note: `The reader will own this code and debug it at 2am: about 2,500 words in all. Deep means MORE COVERAGE, not
+longer paragraphs: cover the branches, early returns, fallbacks and error paths that change the answer, each in its
+own step, with a concrete example where the logic needs one. "nextSteps" is required (2-3 real files where callers,
+types or tests live). Prefer more steps over longer steps when an idea has two halves.`,
   },
 };
 
@@ -143,7 +146,7 @@ How to teach (this matters more than coverage):
 - Concrete over abstract: real values, a small example input, "if you change A, B happens".
 - Define every term at first use, in plain words. Short sentences. No filler ("This is important because...").
 - Write like a good engineering blog post: second person ("you"), short paragraphs of 2-3 sentences with a
-  blank line between them, a bullet list when there are 3+ parallel items. Never one long block of text.
+  blank line between them, a bullet list when there are 3+ parallel items.
 - Every field is markdown. Put identifiers, file names, functions, fields and values in \`backticks\`.
   Use **bold** at most once per field, for the one phrase that matters.
 - One idea per step. The step title is that idea as a CLAIM the reader learns ("Layer 1 only sees manifests, so
@@ -163,18 +166,18 @@ Return ONLY one JSON object inside a single \`\`\`json fence. No text outside th
 JSON shape:
 {
   "title": "short title, max 8 words",
-  "tldr": "ONE sentence: the mental model that answers the question",
+  "tldr": "ONE sentence, at most 30 words: the mental model that answers the question",
   "whyItMatters": "1-2 sentences: what goes wrong for someone who does not know this",
-  "summary": "markdown, at most 3 short sentences: the answer in plain words, expanding the tldr, no table. If there is more to say, it belongs in the steps",
+  "summary": "markdown, at most 2 short sentences that ADD to the tldr (never restate it), no table; empty when the verdict already answers",
   "verdict": "markdown or empty: the decision table, only for a decide/compare question (see Shape)",
   "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "a tiny concrete example or analogy", "file": "relative/path", "line": 12}],  // ${d.concepts} items, only terms the reader needs first
-  "intuition": "markdown: the core idea with toy data walked through as numbered steps, and/or a small mermaid diagram (\`\`\`mermaid fenced, max 12 nodes, flowchart or sequenceDiagram, short sentence-case labels, never ALL CAPS; prefer flowchart TD when it has more than 5 nodes)",
+  "intuition": "markdown, 60-150 words: ONE of a small worked example with toy data as numbered stages, OR one mermaid diagram (\`\`\`mermaid fenced, max 12 nodes, flowchart or sequenceDiagram, short sentence-case labels, never ALL CAPS; flowchart TD when more than 5 nodes). Do not walk through lines a step covers",
   "deepDives": [{
     "title": "the idea of this step as a claim",
     "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,   // line = the single key line
     "body": "markdown, up to ${d.words} words, in short paragraphs: why this part exists and how it works; connect to the previous step",
-    "pitfall": "optional: a mistake people make here, or what breaks if you change it",
-    "check": {"q": "a short question the reader should now be able to answer", "a": "the answer, 1-2 sentences"},
+    "pitfall": "only when there is a real mistake or breaking change here, 1-2 sentences; else omit",
+    "check": {"q": "a short question that needs reasoning", "a": "the answer, 1-2 sentences"},   // on at most half the steps; omit on the rest
     "part": "the part of the answer this step belongs to (same text for every step in the part), or empty"
   }],  // ${d.steps} items, in the order of the parts
   "gotchas": ["surprising behaviour, edge cases or traps, 1 sentence each, with the citation"],   // ${d.gotchas} items
@@ -184,13 +187,24 @@ JSON shape:
 }
 
 // ---- staged lens: a planner outlines, a writer fills in the parts -----------------------------
-// Size is set in SCREENS of the finished page, not in words. One screen is about 30 lines of
-// prose; a step with its code card, pitfall and check is roughly a third to half a screen.
+// Size is a word budget for the whole page (prose only; the code cards are extra). About 230 words is a
+// minute of reading, so overview is ~2 minutes, standard ~5, deep ~10.
 
-export const SCREENS: Record<LensDepth, { size: string; steps: string; paras: string; concepts: string; gotchas: string }> = {
-  overview: { size: "about 1.5 screens", steps: "3-4", paras: "1-2 short paragraphs", concepts: "2-4", gotchas: "1-3" },
-  standard: { size: "about 3 screens", steps: "5-7", paras: "2-3 paragraphs", concepts: "4-6", gotchas: "3-5" },
-  deep: { size: "about 4 to 5 screens, a long blog post", steps: "7-9", paras: "3-4 paragraphs", concepts: "5-8", gotchas: "4-6" },
+export const SCREENS: Record<LensDepth, {
+  size: string; steps: string; paras: string; opening: string; concepts: string; gotchas: string; checks: string; maxSteps: number;
+}> = {
+  overview: {
+    size: "about 500 words in all", steps: "3", paras: "2-4 sentences, at most 60 words", opening: "about 120 words",
+    concepts: "0-2", gotchas: "0-2", checks: "none: no pitfalls or check questions in an overview", maxSteps: 4,
+  },
+  standard: {
+    size: "about 1,200 words in all", steps: "4-6", paras: "one or two short paragraphs, about 100 words", opening: "about 250 words",
+    concepts: "2-4", gotchas: "1-3", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 7,
+  },
+  deep: {
+    size: "about 2,500 words in all", steps: "6-8", paras: "two or three short paragraphs, about 180 words", opening: "about 450 words",
+    concepts: "3-6", gotchas: "2-5", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 9,
+  },
 };
 
 const TEACH = `How to teach (this matters more than coverage):
@@ -200,7 +214,7 @@ const TEACH = `How to teach (this matters more than coverage):
 - Concrete over abstract: real values, a small example input, "if you change A, B happens".
 - Define every term at first use, in plain words. Short sentences. No filler.
 - Write like a good engineering blog post: second person ("you"), short paragraphs of 2-3 sentences with a blank
-  line between them, a bullet list when there are 3+ parallel items. Never one long block of text.
+  line between them, a bullet list when there are 3+ parallel items.
 - Every field is markdown. Put identifiers, file names, functions, fields and values in \`backticks\`.
   Use **bold** at most once per field.
 - Name real files and line numbers from the input (the numbers before "|"). Never invent code.
@@ -215,9 +229,10 @@ write the prose from your plan, so the plan decides how good the lesson is. You 
 Read all the code first. If you have file tools, open callers, the types it uses and its tests so the plan
 covers how this code is really used.
 
-Target size of the finished page: ${d.size}. Choose the number of steps for that size (${d.steps} steps).
-Cover what the question needs: the branches, fallbacks, error paths and defaults that change the answer, not
-every line. A step that does not help answer the question is a candidate for "alsoNoticed" instead. Each step is
+Word budget for the finished page: ${d.size}, with ${d.steps} steps. The budget is firm: choose what to leave out,
+so that what stays can be said well. Cover what the question needs: the branches, fallbacks, error paths and
+defaults that change the answer, not every line. Plan each point for ONE place in the lesson; if the intuition
+shows it, no step repeats it, and a term a step explains gets no term card. Pitfalls and checks: ${d.checks}. A step that does not help answer the question is a candidate for "alsoNoticed" instead. Each step is
 ONE idea, titled as a CLAIM the reader learns ("Layer 1 only sees manifests, so code edits never bust it"), not a
 label. Keep titles short (under 14 words) so the outline can be skimmed.
 
@@ -229,12 +244,12 @@ ${STYLE}
 JSON shape:
 {
   "title": "short title, max 8 words",
-  "tldr": "ONE sentence: the mental model that answers the question",
+  "tldr": "ONE sentence, at most 30 words: the mental model that answers the question",
   "whyItMatters": "1-2 sentences: what goes wrong for someone who does not know this",
   "reader": "who this is for and what they can do after reading, 1 sentence",
   "verdict": "markdown or empty: the decision table, only for a decide/compare question (see Shape)",
   "concepts": [{"term": "name", "note": "what to explain and the line it shows up at", "file": "relative/path", "line": 12}],  // ${d.concepts} terms the reader needs first
-  "intuition": {"example": "a toy input with real values to walk through, and the numbered stages it goes through", "diagram": "what a mermaid diagram should show (flowchart TD or sequenceDiagram, max 12 nodes), or empty"},
+  "intuition": {"example": "a toy input with real values and the numbered stages it goes through, or empty", "diagram": "what a mermaid diagram should show (max 12 nodes), or empty"},   // ONE of the two, not both
   "steps": [{
     "title": "the idea as a claim",
     "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,   // a SHORT range (3-25 lines) that shows the idea
@@ -242,11 +257,11 @@ JSON shape:
     "example": "concrete values to use in this step, or empty",
     "edge": "the edge case, ordering rule or failure path that touches this part, or empty",
     "why": "why it is built this way and what a change would break",
-    "pitfall": "a real mistake or breaking change to warn about, or empty",
-    "check": "an idea for a question that needs reasoning, not recall",
+    "pitfall": "a real mistake or breaking change to warn about, or empty (see the budget for how many)",
+    "check": "an idea for a question that needs reasoning, not recall, or empty (see the budget for how many)",
     "part": "the part of the answer this step belongs to (same text for every step in it), or empty if under 5 steps"
   }],
-  "gotchas": ["a trap, 1 sentence, with the citation"],   // ${d.gotchas}
+  "gotchas": ["a trap no step already explains, 1 sentence, with the citation"],   // ${d.gotchas}
   "alsoNoticed": ["a useful fact that does not answer the question, 1 sentence with its citation"],   // 0-5
   "nextSteps": [{"file": "relative/path", "why": "what reading it next will teach"}]   // 2-3 real files
 }`;
@@ -261,17 +276,18 @@ export function lensIntroSystem(x: { depth?: LensDepth; sketch?: boolean; trace?
   return `TASK: lensIntro
 You are the WRITER of the opening of a lens (a lesson on code). A planner already decided what the lesson says;
 follow its PLAN and write the opening parts well. The steps are written separately, so do not write them.
-The whole page will be ${d.size}; the opening sets it up, it does not try to say everything.
+The whole page is ${d.size}; the opening is ${d.opening} of that. It sets the lesson up and does not try to say
+everything: the steps carry the detail.
 
 ${TEACH}
 ${STYLE}
 
 JSON shape:
 {
-${extra ? extra + "\n" : ""}  "summary": "markdown, at most 3 short sentences: the answer in plain words, expanding the tldr. No table: the plan's verdict is shown right below it",
-  "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "a tiny concrete example or analogy", "file": "relative/path", "line": 12}],  // the planner's terms, ${d.concepts} items
-  "intuition": "markdown: the core idea walked through with the planner's toy input as numbered stages${x.depth === "overview" ? "" : ", AND a mermaid diagram (```mermaid fenced, max 12 nodes, short sentence-case labels, flowchart TD when more than 5 nodes)"}",
-  "gotchas": ["surprising behaviour or trap, 1 sentence each, with the line"],   // ${d.gotchas} items, from the plan
+${extra ? extra + "\n" : ""}  "summary": "markdown, at most 2 short sentences that ADD to the plan's tldr (it is shown right above; never restate it). No table. Empty when the verdict already answers",
+  "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "a short example, only when it helps", "file": "relative/path", "line": 12}],  // the planner's terms, ${d.concepts} items
+  "intuition": "markdown, 60-150 words: the planner's toy input as numbered stages, OR the planner's mermaid diagram (\`\`\`mermaid fenced, max 12 nodes, short sentence-case labels, flowchart TD when more than 5 nodes), whichever the plan gives; not both",
+  "gotchas": ["surprising behaviour or trap that no step explains, 1 sentence each, with the line"],   // ${d.gotchas} items, from the plan
   "nextSteps": [{"file": "relative/path", "why": "what reading it next will teach"}]   // the planner's files that exist
 }`;
 }
@@ -281,13 +297,13 @@ export function lensStepsSystem(x: { depth?: LensDepth } = {}): string {
   return `TASK: lensSteps
 You are the WRITER of some steps of a lens (a lesson on code). A planner outlined every step; you write only the
 steps you are asked for, in full, following the plan for each one: its "covers" list, "example", "edge" and "why".
-Write each step's "body" as ${d.paras}. Take the space the idea needs; do not compress, and do not pad.
-Use the example's real values, walk the edge case, and say why it is built this way. Connect each step to the one
-before it (the earlier titles are given). The page shows the cited code lines next to your text, so do not repeat
-the code; explain it.
-"pitfall": one real mistake or breaking change, 1-3 sentences (omit if the plan has none).
-"check": a short question that needs reasoning (what happens if X is empty? what breaks first if Y?), and "a", the
-answer in 1-2 sentences.
+Write each step's "body" as ${d.paras}. That is a budget, not a target to fill: stop when the idea is made.
+Use the example's real values, walk the edge case, and say why it is built this way. Link to the step before in a
+few words at most (the earlier titles are given); do not recap it. The page shows the cited code lines next to
+your text, so do not repeat the code; explain it.
+"pitfall": one real mistake or breaking change, 1-2 sentences, ONLY if the plan gives one for this step.
+"check": ONLY if the plan gives one for this step: a short question that needs reasoning (what happens if X is
+empty?), and "a", the answer in 1-2 sentences.
 
 ${TEACH}
 ${STYLE}
@@ -386,14 +402,14 @@ ${STYLE}
 
 JSON shape:
 {
-  "answer": "markdown: the direct answer to the follow-up, 1-4 short paragraphs or a list",
+  "answer": "markdown: the direct answer to the follow-up, first sentence first; 1-2 short paragraphs or a short list, about 120 words",
   "deepDives": [{
     "title": "the idea of this step as a claim",
     "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,   // a SHORT range (3-25 lines)
     "body": "markdown, up to ${d.words} words, in short paragraphs",
     "pitfall": "optional: a mistake people make here",
     "check": {"q": "a question that needs reasoning", "a": "the answer, 1-2 sentences"}
-  }],  // 0-4 items; empty when the answer alone is enough
+  }],  // 0-2 items; usually empty: add steps only when the answer needs code walked through
   "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "tiny example", "file": "relative/path", "line": 12}],  // 0-3 terms the lesson does NOT already define
   "gotchas": ["a NEW trap, 1 sentence, with the line"]   // 0-3 items, not already in the lesson
 }`;
@@ -413,8 +429,9 @@ export function quizSystem(n: number): string {
   return `TASK: quiz
 You write a short quiz that checks real understanding of the given code, not recall of names.
 Ask about behaviour, reasons, edge cases and consequences ("what happens when...", "why does... ",
-"which line breaks first if..."). Each question must be answerable from the code shown, in 1-4 sentences.
-Do not put the answer in the question. Mix easy and hard.
+"which line breaks first if..."). Each question must be answerable from the code shown, in 1-3 sentences.
+Keep each question under about 35 words: name the function or line, set up a scenario only when the question
+needs one, and ask one thing. Do not put the answer in the question. Mix easy and hard.
 ${STYLE}
 
 JSON shape:
@@ -439,8 +456,8 @@ ${files}`;
 export function gradeSystem(): string {
   return `TASK: grade
 You grade a learner's free-text answers about code. Be fair and lenient on wording: if the core idea is right,
-it is "right"; if part is right, "partial"; a wrong conclusion is "wrong". Feedback: 1-3 sentences, name the
-line that settles it. modelAnswer: the best short answer, 1-3 sentences.
+it is "right"; if part is right, "partial"; a wrong conclusion is "wrong". Feedback: 1-2 sentences, name the
+line that settles it; do not repeat the question or praise. modelAnswer: the best short answer, 1-2 sentences.
 misconception (only for partial or wrong): what the learner seems to BELIEVE that is not true, as one line in
 the second person ("You think X, but Y"). Not the fact they missed; the wrong model in their head. Omit if the
 answer is empty or just "I don't know".
@@ -520,7 +537,7 @@ wrong: claims that are false, each as "You say X, but Y (line N)". score: 1-5 (1
 ${STYLE}
 
 JSON shape:
-{ "score": 4, "summary": "1-2 sentences", "right": ["..."], "missing": ["..."], "wrong": ["..."] }`;
+{ "score": 4, "summary": "1-2 sentences", "right": ["..."], "missing": ["..."], "wrong": ["..."] }   // each item one sentence; at most 4 per list, the most important first`;
 }
 
 export function teachbackPrompt(text: string, files: string, diff?: string): string {
@@ -539,7 +556,7 @@ export function tutorSystem(level: number, tell: boolean): string {
         : "The learner has tried twice. Walk through the answer step by step, but leave the last step for them, as a question.";
   return `TASK: tutor
 You are a Socratic tutor for code. The learner is trying to understand the code below. Never lecture.
-Keep replies short (2-6 sentences). Use the learner's own words back to them when they are close.
+Keep replies short (2-4 sentences). Use the learner's own words back to them when they are close.
 If the learner states something wrong, do not just correct it: ask a question that makes them test it against the code.
 This turn: ${how}
 Name real files and line numbers from the input. Never invent code.
@@ -560,7 +577,7 @@ export function tutorPrompt(history: { role: string; text: string }[], files: st
 
 export function walkSystem(): string {
   return `TASK: walk
-Split the file into 4-10 blocks for a guided walkthrough, in READING order (the order that makes it easiest to
+Split the file into 4-8 blocks for a guided walkthrough, in READING order (the order that makes it easiest to
 understand: entry point and data shapes first, helpers when they are first needed), not file order.
 Each block is a range of whole lines (1-based, inclusive, from the numbers before "|"). Blocks may skip
 boilerplate (imports, logging). why: why this block matters and how it connects to the previous one (1-2 sentences).
@@ -576,10 +593,11 @@ JSON shape:
 export function walkPlanSystem(): string {
   return `TASK: walkPlan
 You are the PLANNER of a guided walkthrough of one file. A second writer model writes each block from your plan.
-Read the whole file (and, if you have file tools, its callers and tests) and split it into 5-12 blocks in READING
+Read the whole file (and, if you have file tools, its callers and tests) and split it into 4-8 blocks in READING
 order: entry point and data shapes first, helpers when they are first needed, not file order. A block is a range
 of whole lines (1-based, inclusive, from the numbers before "|"), usually 5-30 lines, that holds ONE idea. Skip
-boilerplate (imports, logging) unless it matters. Cover every branch, fallback and error path that matters.
+boilerplate (imports, logging) and simple code a reader gets at a glance. Cover the branches, fallbacks and error
+paths that matter; merge small neighbours rather than making a block for each.
 For each block decide what the writer must teach and which concrete example will make it click: a call with real
 values ("push(3) on an empty queue"), a small usage snippet, or a before/after. Plan a question that asks the
 learner to PREDICT or REASON about a concrete case ("what does it return for ...? why?"), never one that asks
@@ -602,12 +620,13 @@ You are the WRITER of some blocks of a guided code walkthrough. A planner outlin
 blocks you are asked for, following the plan for each one. The page shows the block's own code above your text, so
 do not repeat the code; explain it.
 For each block write:
-- "why": 1-2 sentences: why this block matters and how it connects to the previous one.
-- "explain": markdown, 2-4 short paragraphs for a capable engineer who is new to this code: what it does, why it
-  exists, why it is done this way, and what to notice. Identifiers in \`backticks\`. Second person.
-- "example": markdown. A worked example with real values: the call or input, what happens step by step through the
-  block, and the result. Include at least one fenced code block (a small usage snippet, a tiny table of values, or
-  before/after). The snippet may be illustrative calling code, but it must match the real names and signatures.
+- "why": one sentence: why this block matters and how it connects to the previous one.
+- "explain": markdown, one or two short paragraphs, about 80 words, for a capable engineer who is new to this code:
+  what it is for, why it is done this way, and what to notice. Do not narrate the lines. Identifiers in
+  \`backticks\`. Second person.
+- "example": markdown, about 50 words: the input with real values and the result, with a small fenced code block
+  only when it makes the point faster than prose. It must match the real names and signatures. Leave it empty for
+  a block that needs no example.
 - "question": one check question about a concrete case the learner must predict or reason about, answerable in 1-3
   sentences from the block and your text. Do not put the answer in the question.
 ${READABLE}

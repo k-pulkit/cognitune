@@ -7,7 +7,7 @@ import { importGraph } from "../src/core/graph.js";
 import { progress, rateCard, makeCard, recordMisconception, streak } from "../src/core/insights.js";
 import { Jobs } from "../src/core/jobs.js";
 import { FakeAgent } from "../src/core/agent/fake.js";
-import { Learn, matchMarks, plantBugs } from "../src/core/services.js";
+import { dropRepeats, Learn, matchMarks, plantBugs, tighten } from "../src/core/services.js";
 import { prune, ReplyCache, usage } from "../src/core/storage.js";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
@@ -296,6 +296,25 @@ describe("learning features", () => {
     // A shelf quiz uses the shelf's lens files.
     const q = await job("/quizzes", { shelfId: shelves[0].id });
     expect((await get(`/quizzes/${q.resultId}`)).title).toMatch(/^Fake topic: /);
+  });
+
+  it("tighten: drops summary sentences that repeat the idea, caps lists, and limits pitfalls and checks", async () => {
+    const idea = "`activate` gained two guards: it refuses unknown upstream models and ignores other divisions.";
+    expect(dropRepeats("`activate` gained two guards: it refuses unknown upstream models and ignores other divisions. The first can break one-at-a-time deploys.", idea))
+      .toBe("The first can break one-at-a-time deploys.");
+    expect(dropRepeats("A different point entirely about retries.", idea)).toBe("A different point entirely about retries.");
+    expect(dropRepeats("| When | Do |\n|---|---|", idea)).toBe("| When | Do |\n|---|---|");
+
+    const j = await job("/lenses", { files: [add()], kind: "explain", depth: "overview" });
+    const l = await get(`/lenses/${j.resultId}`);
+    expect(l.deepDives.every((d: { check?: unknown; pitfall?: unknown }) => !d.check && !d.pitfall)).toBe(true);
+    expect(l.concepts.length).toBeLessThanOrEqual(2);
+
+    const dive = (i: number) => ({ title: `s${i}`, body: "b", pitfall: "p", check: { q: "q", a: "a" } });
+    const t = tighten({ ...l, depth: "standard", deepDives: [1, 2, 3, 4, 5].map(dive), gotchas: ["a", "b", "c", "d", "e"] });
+    expect(t.deepDives.filter((d) => d.check)).toHaveLength(3);
+    expect(t.deepDives.filter((d) => d.pitfall)).toHaveLength(3);
+    expect(t.gotchas).toHaveLength(3);
   });
 
   it("history lens reads git log", async () => {
