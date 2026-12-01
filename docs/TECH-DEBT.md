@@ -1,0 +1,152 @@
+# Tech debt and known shortcuts
+
+A review of the code added since 0.4.2: revise one block, targeted refresh and rework, shelves, Related, the length
+rules for generated text, and zoom. Each entry says where the shortcut is, why it is a problem, and what a fix
+looks like. Bugs come first; the rest can wait until the area is touched again.
+
+Reviewed: 2026-12-01, at commit `6fb9b1e`.
+
+## Contents
+
+- [Bugs](#bugs)
+- [Design debt](#design-debt)
+  - [Shelves](#shelves)
+  - [Lens updates and revise](#lens-updates-and-revise)
+  - [Length rules](#length-rules)
+- [Hacks to clean up](#hacks-to-clean-up)
+  - [Server](#server)
+  - [Web app](#web-app)
+- [Test gaps](#test-gaps)
+
+## Bugs
+
+The three bugs found in this review are fixed (see CHANGELOG, Unreleased):
+
+1. ~~The VS Code extension reuses a server of any version.~~ `/api/health` reports the version; the extension
+   offers to stop an older server (through the new `/api/shutdown`) and start its own. Servers older than this
+   change have no shutdown endpoint, so for them the extension can only explain how to stop them.
+2. ~~Activity links for re-shelving point at the lens page for every kind.~~ Jobs carry `targetKind`.
+3. ~~A refresh or rework drops the revise history without saying so.~~ The Rework panel and the Refresh banner say
+   so when there is history to lose.
+
+## Design debt
+
+### Shelves
+
+4. **The list of shelf kinds is written out four times**: `SHELF_KINDS` in `src/core/services.ts` and in
+   `src/server/app.ts`, the route pattern `:kind{lenses|quizzes|...}` in `app.ts`, and `NOUN` in
+   `web/src/components/Shelves.tsx`. Adding a kind means four edits. Fix: export one `SHELF_KINDS` constant from
+   `src/core/types.ts`, build the route pattern from it, and derive the labels from it.
+
+5. **Shelved items are untyped at the store boundary.** `shelvedItems`, `putShelved` and `itemCard` cast through
+   `unknown` and `never` because `Store.list` and `Store.put` have no "has `shelf`" constraint. Fix: a small typed
+   helper on `Store`, for example `listShelved(pid, kind): (Shelved & { id: string })[]`, so the casts live in one
+   place.
+
+6. **Every shelf call reads all seven collections from disk.** `shelfState` counts items on every shelf by listing
+   every kind, and `organize` calls it more than once per batch. Fine for hundreds of items; slow for thousands.
+   Fix: compute counts once per request, or keep a small index file.
+
+7. **Old field name kept for compatibility.** The shelve reply accepts both `item` and `lens` (`organize` reads
+   `str(pl.lens) || str(pl.item)`, and the schema is a union), left over from the lens-only version. Drop `lens`
+   once no cached replies use it.
+
+### Lens updates and revise
+
+8. **`LensEdit.before` is a union told apart with `"step" in before`.** It is either `Partial<Lens>` or
+   `{ step, dive }`. Fix: a tagged union (`{ kind: "step", index, dive } | { kind: "fields", fields }`).
+
+9. **`lensUpdate` is one long function** (planner call, slot building, three kinds of writer jobs, merge). The
+   step-index mapping for new steps (`freshAt[num(o.index) ?? k]`) trusts the writer to echo indexes 0..n-1 of
+   the synthetic plan. Fix: split it into plan, write and merge functions, and match new steps by title as a
+   fallback.
+
+10. **Every revise sends the full code bundle.** `lensRevise` and the per-block rewrites in `lensUpdate` pass all
+    of the lens's files, even when the block is one step about one file. Fix: for a `step:N` block, send that
+    step's file (and the files it cites) only.
+
+11. **A shelf quiz calls `quiz()` recursively and then writes the result a second time** to set its title and
+    shelf. Fix: pass `title` and `shelf` into one internal `makeQuiz` function.
+
+12. **`lens()` stores the trimmed lens and then reads it back** (`return this.store.get(...) ?? lens`) to return the
+    trimmed version. Fix: `const saved = this.store.put(..., tighten(lens)); return saved;`.
+
+### Length rules
+
+13. **Two tables hold the per-depth limits.** `SCREENS` and `DEPTH` in `src/core/prompts.ts` (prompt wording,
+    `maxSteps`) and `CAPS` in `src/core/services.ts` (server caps) must agree by hand. Fix: one `LIMITS` table that
+    both read.
+
+14. **Word budgets are asked for, not checked.** Overview step bodies come back at about 110 words against a
+    60-word budget. Nothing measures it. Fix: log the word count per block, and if a page is far over budget,
+    run one cheap "tighten" pass on the longest blocks only.
+
+15. **The step cap only applies on the planned path.** `lensStaged` cuts the plan to `maxSteps`; the one-shot path
+    (`generate.plan` off) and `tighten` do not cap steps. Fix: cap in `tighten` too.
+
+16. **`tighten` drops model output silently.** Extra term cards, gotchas and "also noticed" items are cut with no
+    trace. Fix: keep a count of what was cut on the lens (for debugging), or ask the model for fewer in the first
+    place and treat cutting as a fallback only.
+
+17. **`dropRepeats` is a heuristic.** It splits sentences with a regex and drops one when 70% of its words appear
+    in the one-sentence idea. English only; the threshold is a guess. Fine as a backstop; do not build more on it.
+
+## Hacks to clean up
+
+### Server
+
+18. **`/related` is built inline in the route** (`src/server/app.ts`), with one `store.list` per collection on
+    every request. Move it into the service layer next to the shelf code, and share the "which files does this
+    item cover" logic with the Library filter and the code-area view (three copies today).
+
+19. **The fake agent parses prompt text.** `src/core/agent/fake.ts` finds the block to revise with a regex on
+    `BLOCK TO REWRITE:` and counts steps with `=== BLOCK step:`. Changing the prompt wording breaks tests in a way
+    that looks unrelated. Fix: put a small machine-readable header in these prompts (for example a JSON line the
+    fake reads), or pass the needed facts to the fake out of band.
+
+### Web app
+
+20. **`Shelves.tsx` still speaks "lens".** The generic `ShelvedList` keeps `const lenses = items` and groups with a
+    `lenses` field from the lens-only version. Rename to `items`.
+
+21. **`Library.tsx` tab bodies were moved by a script.** The render callbacks kept their old indentation, and each
+    tab repeats the same tile markup with small changes. Fix: one `Tile` component (badges, title, text, files,
+    date) used by every tab.
+
+22. **`Related.tsx` reads a ref during render** (`btn.current?.getBoundingClientRect()`) to place its popover, and
+    does not move it on scroll or resize. Fix: measure in an effect, or use the same positioning helper as the
+    Revise popover.
+
+23. **`Revise.tsx` finds the scroll container with `closest(".overflow-auto")`** and re-reads the selection on every
+    scroll event without throttling. Fix: pass the scroll container in as a ref, and throttle to one read per
+    animation frame.
+
+24. **`zoom.ts` has a side effect at import time** (it applies the saved zoom when the module loads), and each
+    `useZoom()` call adds its own keyboard listener. Only the status bar uses it today; a second caller would make
+    Ctrl+= step twice. Fix: a `ZoomProvider` at the app root that owns the listener and the state.
+
+25. **Zoom does not reach popovers.** The Revise box, the Related list and the Revise toast are portalled to
+    `<body>`, outside the zoomed `#root`, so they stay at 100%. This is on purpose (it keeps their screen
+    positions right), but it looks inconsistent at 67% or 150%. Fix: portal into a zoomed container and divide the
+    measured positions by the zoom.
+
+26. **`flash()` in `Lens.tsx` finds blocks with `document.querySelector` and a timeout.** Works, but bypasses React.
+    Fix: keep a ref map of block elements.
+
+27. **The Library's empty states ignore the file filter.** With `?file=` set and nothing made for that file, the
+    Lenses tab says "No lenses yet. Open Explore, pick files, choose a lens." It should say "Nothing made for this
+    file yet".
+
+## Test gaps
+
+28. **The UI smoke test (`test/ui-smoke.mjs`) does not cover the new features**: selecting text to revise, Undo,
+    the Rework panel's targeted update, Organize and moving items between shelves, the Related popover and the
+    Library file filter, and zoom. These were checked by hand with one-off Playwright scripts.
+
+29. **Nothing checks generated text against the length rules with a real model.** The budgets were checked once by
+    hand (old vs new prompts on the demo repo). A small script that generates an overview and a standard lens on
+    `demo/sample` and reports words, steps, citations and term cards would catch regressions like the one where
+    citations dropped to zero.
+
+30. **The extension has no automated test.** Server start and reuse, the bridge messages and the right-click
+    commands were tested by hand.

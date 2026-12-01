@@ -310,6 +310,8 @@ export interface Job {
   label?: string;
   /** The id of the thing it works on (a lens being reworked, a quiz being graded), so its page can pick the job up again. */
   target?: string;
+  /** For jobs that work on any kind of item (re-shelving): the collection `target` belongs to, so links open the right page. */
+  targetKind?: ShelfKind;
 }
 
 /**

@@ -15,6 +15,12 @@ New:
 
 Fixes:
 
+- VS Code: an older cognitune already running on the port (another window still on the old extension, or an old
+  `npx cognitune`) no longer quietly serves the old app. The extension asks once: restart it with the new
+  version, or keep using it. `/api/health` now reports the server's version.
+- Activity: a finished re-shelve opens the item it moved (a quiz, a walkthrough...), not the lens page; Organize
+  has no link, since it moves many items.
+- Lens: Refresh and Rework say when they will clear Undo for parts you revised.
 - A lens's "The idea in one sentence" is the same size as the rest of the text.
 - **Shorter, tighter lenses.** Lenses ran two to three times longer than meant: an overview took 8-9 minutes to
   read, a standard lens about 16. Each depth now has a word budget for the whole page (overview about 500 words,

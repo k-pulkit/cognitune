@@ -315,8 +315,10 @@ describe("learning features", () => {
     const moved = await (await send(`/walks/${w}/shelf`, { shelf: null }, "PUT")).json();
     expect(moved.shelf).toBeUndefined();
     expect((await send("/shelves/organize", { kind: "notes" })).status).toBe(400);
-    await job(`/walks/${w}/reshelve`, { steer: "new please" });
+    const rj = await job(`/walks/${w}/reshelve`, { steer: "new please" });
+    expect(rj).toMatchObject({ target: w, targetKind: "walks" });
     expect((await get(`/walks/${w}`)).shelfPinned).toBe(true);
+    expect((await (await api.request("/health")).json()).version).toBe("dev");
   });
 
   it("tighten: drops summary sentences that repeat the idea, caps lists, and limits pitfalls and checks", async () => {

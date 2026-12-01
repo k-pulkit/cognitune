@@ -11,10 +11,14 @@ import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { newId, type Collection, type Store } from "../core/store.js";
 import type {
-  AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind,
+  AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind,
 } from "../core/types.js";
 import { browse, Workspace } from "../core/workspace.js";
 import { lensMarkdown, quizMarkdown } from "./export.js";
+
+/** Set at build time (tsup define); "dev" when run from source (tests, tsx). */
+declare const __COGNITUNE_VERSION__: string | undefined;
+export const VERSION = typeof __COGNITUNE_VERSION__ === "string" ? __COGNITUNE_VERSION__ : "dev";
 
 /** JSON API under /api. The CLI mounts the built web app next to it. */
 export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
@@ -57,7 +61,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   };
 
   /** Start model work as a job. Fails fast when no model is set up. `meta` names it for the Activity list. */
-  const startJob = (c: Context, kind: JobKind, p: Project, work: (l: Learn) => Promise<{ id: string }>, meta: { label?: string; target?: string } = {}) => {
+  const startJob = (c: Context, kind: JobKind, p: Project, work: (l: Learn) => Promise<{ id: string }>, meta: Pick<Job, "label" | "target" | "targetKind"> = {}) => {
     const a = agent();
     if (!a.agent) return fail(c, 503, a.info.detail);
     const learn = new Learn(store, a.agent);
@@ -91,7 +95,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   // ---- app -------------------------------------------------------------
 
-  api.get("/health", (c) => c.json({ ok: true, home: store.home, agent: agent().info }));
+  api.get("/health", (c) => c.json({ ok: true, version: VERSION, home: store.home, agent: agent().info }));
   api.get("/lens-kinds", (c) => c.json(LENS_KINDS));
 
   api.get("/settings", (c) => c.json({ settings: store.settings(), agent: agent().info, home: store.home }));
@@ -271,7 +275,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const id = c.req.param("id");
     if (!store.get(p.id, kind, id)) return fail(c, 404, "item not found");
     const { steer } = await body<{ steer?: string }>(c);
-    return startJob(c, "shelve", p, (l) => l.reshelve(p, kind, id, steer), { label: `Re-shelve · ${titleOf(p.id, kind, id) || kind}`, target: id });
+    return startJob(c, "shelve", p, (l) => l.reshelve(p, kind, id, steer), { label: `Re-shelve · ${titleOf(p.id, kind, id) || kind}`, target: id, targetKind: kind });
   });
 
   /** Rewrite one block of a lens in place (from a selection and an instruction); undo takes it back. */

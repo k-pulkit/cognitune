@@ -89,6 +89,13 @@ if (opts.demo) {
 }
 const store = new Store();
 const app = new Hono();
+// Lets the VS Code extension replace an older server on the port with its own. The custom header keeps a web
+// page from triggering it: a cross-origin request with it needs a CORS preflight, which this server never allows.
+app.post("/api/shutdown", (c) => {
+  if (c.req.header("x-cognitune") !== "shutdown") return c.json({ error: "missing x-cognitune header" }, 400);
+  setTimeout(() => process.exit(0), 100);
+  return c.json({ ok: true });
+});
 app.route("/api", createApi(store, { pruneEveryMs: 6 * 3_600_000 }));
 
 const web = webDir();

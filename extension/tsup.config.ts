@@ -1,5 +1,7 @@
-import { cpSync } from "node:fs";
+import { cpSync, readFileSync } from "node:fs";
 import { defineConfig } from "tsup";
+
+const version = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
 
 // Run from the repo root after `npm run build` (dist/web must exist): `npm run build:ext`.
 export default defineConfig([
@@ -23,6 +25,7 @@ export default defineConfig([
     target: "node20",
     outDir: "extension/server",
     noExternal: [/.*/],
+    define: { __COGNITUNE_VERSION__: JSON.stringify(version) },
     // Bundled CommonJS packages call require(); ESM has none, so make one.
     banner: { js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' },
     clean: true,

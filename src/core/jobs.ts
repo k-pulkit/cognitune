@@ -33,7 +33,7 @@ export class Jobs {
     if (this.store && this.file) this.store.write(this.file, [...this.jobs.values()]);
   }
 
-  start(kind: JobKind, projectId: string, work: () => Promise<{ id: string }>, meta: { label?: string; target?: string } = {}): Job {
+  start(kind: JobKind, projectId: string, work: () => Promise<{ id: string }>, meta: Pick<Job, "label" | "target" | "targetKind"> = {}): Job {
     const job: Job = { id: newId(), kind, projectId, status: "running", startedAt: new Date().toISOString(), ...meta };
     this.jobs.set(job.id, job);
     this.save();

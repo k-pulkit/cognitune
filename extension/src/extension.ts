@@ -82,6 +82,53 @@ async function alive(timeoutMs = 3000): Promise<boolean> {
   }
 }
 
+/** "0.5.1" > "0.5.0"; a missing version (servers before 0.5.1 did not report one) counts as oldest. */
+function older(running: string | undefined, mine: string): boolean {
+  if (!running || running === "dev") return running !== "dev";
+  const a = running.split(".").map(Number);
+  const b = mine.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
+/** Versions this window already asked about, so the question comes once, not on every command. */
+const keptOld = new Set<string>();
+
+/**
+ * An older cognitune on the port (another window still on the old extension, or an old `npx cognitune`) would
+ * serve the old app. Offer to stop it and start ours. Returns true when ours should be started now.
+ */
+async function replaceOlder(ctx: vscode.ExtensionContext): Promise<boolean> {
+  const mine = String(ctx.extension.packageJSON.version ?? "");
+  let running: string | undefined;
+  try {
+    running = (await fetchJson<{ version?: string }>("/api/health", { timeoutMs: 3000 })).version;
+  } catch {
+    return false;
+  }
+  const label = running ?? "an older version";
+  if (!older(running, mine) || keptOld.has(label)) return false;
+  const pick = await vscode.window.showWarningMessage(
+    `cognitune ${label} is already running on port ${port()}, so the panel would show the old app. Restart it with ${mine}?`,
+    "Restart", "Use it anyway",
+  );
+  if (pick !== "Restart") {
+    keptOld.add(label);
+    return false;
+  }
+  try {
+    await fetchJson("/api/shutdown", { method: "POST", headers: { "x-cognitune": "shutdown" }, timeoutMs: 3000 });
+  } catch {
+    keptOld.add(label);
+    void vscode.window.showWarningMessage(
+      `That cognitune (${label}) cannot be stopped from here. Reload or close the VS Code window that started it, or stop \`npx cognitune\`, then run "cognitune: Restart server".`,
+    );
+    return false;
+  }
+  for (let i = 0; i < 20 && (await alive(500)); i++) await new Promise((r) => setTimeout(r, 250));
+  return true;
+}
+
 /**
  * A server on the port: the one already running, or the bundled one started now. The sidebar,
  * the status bar and a command can all ask at once, so they share one start.
@@ -93,7 +140,7 @@ function ensureServer(ctx: vscode.ExtensionContext): Promise<void> {
 }
 
 async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
-  if (await alive()) {
+  if (await alive() && !(await replaceOlder(ctx))) {
     state.server = "on";
     return;
   }

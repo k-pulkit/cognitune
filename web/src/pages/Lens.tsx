@@ -225,6 +225,11 @@ export function LensPage() {
           <div className="mt-5 rounded-md border border-line p-4">
             <div className="flex items-center gap-2 text-[15px] font-semibold"><Wand2 className="h-4 w-4 text-accent" /> Rework this lens</div>
             <p className="mt-1 text-[13px] text-muted">Same question and files. A planner reads this lens and your steer, and only the parts that need it are rewritten; follow-ups are kept. A new depth writes the whole lens again (follow-ups are then not carried over). To change one part, select its text instead.</p>
+            {(l.edits?.length ?? 0) > 0 && (
+              <p className="mt-2 flex items-center gap-1.5 text-[13px] text-warn">
+                <Undo2 className="h-3.5 w-3.5 shrink-0" /> Your {l.edits!.length} revised part{l.edits!.length === 1 ? "" : "s"} stay as they are, but Undo will no longer be able to take them back.
+              </p>
+            )}
             <textarea
               className="input mt-3 min-h-[72px] resize-y text-[14px]"
               placeholder="e.g. Lead with the decision. Fewer steps, and leave out the audit model. Explain merge with one example."
@@ -258,7 +263,10 @@ export function LensPage() {
         {l.changed.length > 0 && (
           <div className="mt-6 flex items-center gap-3 rounded-md border border-warn/40 bg-warn/8 px-4 py-3 text-[14px]">
             <GitCompareArrows className="h-4 w-4 shrink-0 text-warn" />
-            <div className="min-w-0 flex-1">The code changed since this lens was made ({l.changed.map((f) => rel(f)).join(", ")}). It may be out of date.</div>
+            <div className="min-w-0 flex-1">
+              The code changed since this lens was made ({l.changed.map((f) => rel(f)).join(", ")}). It may be out of date.
+              {(l.edits?.length ?? 0) > 0 && <span className="text-muted"> Refreshing keeps your revised parts but clears Undo.</span>}
+            </div>
             <Button size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={refresh.busy}
               onClick={() => refresh.run(`/projects/${project.id}/lenses/${l.id}/refresh`, {}, (j) => nav(`/p/${project.id}/lens/${j.resultId}`, { replace: true }))}>
               Refresh
