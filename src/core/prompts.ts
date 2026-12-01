@@ -82,12 +82,15 @@ const READABLE = `How it must read:
 - Short paragraphs over nested bullets. Use a list only for real sequences or parallel options.
 
 Keep it short. A tight page teaches more than a long one, because the reader finishes it:
-- Say each point once. If another part already says it (the idea in one sentence, the summary, an earlier step,
-  a term card), do not say it again; build on it.
+- Say each point once. If another part already says it (the idea in one sentence, the summary, an earlier step),
+  do not say it again; build on it. Terms are defined once, in the term cards; steps use them without defining
+  them again.
 - Every sentence must tell the reader something new that helps answer the question. Cut a sentence that restates
   the one before, announces what comes next, or sums up its own paragraph.
 - Do not narrate code the reader can see next to your text. Say what it is for and what to notice.
-- At most one code citation per paragraph, two only when you compare two places.
+- Cite as you go: every paragraph that talks about specific code names the lines it means (\`file.ts:12-20\`, or
+  \`:12-20\` for the step's own file), so the reader can click through. Usually one or two citations per
+  paragraph; never more than two in one sentence.
 - Stay inside the word budget you are given. When you are over, drop the point that matters least; do not shave
   words off every sentence.
 - Never use filler such as "This is deliberate", "It is worth noting", "Note that", "matters as much as",
@@ -116,15 +119,15 @@ export type LensDepth = "overview" | "standard" | "deep";
 
 const DEPTH: Record<LensDepth, { steps: string; words: number; note: string; concepts: string; gotchas: string }> = {
   overview: {
-    steps: "3", words: 50, concepts: "0-2", gotchas: "0-2",
+    steps: "3", words: 50, concepts: "3", gotchas: "0-2",
     note: "The reader wants the big picture in 3 minutes: about 500 words in all. Skip details that do not change the mental model. No pitfalls or check questions.",
   },
   standard: {
-    steps: "4-6", words: 100, concepts: "2-4", gotchas: "1-3",
+    steps: "4-6", words: 100, concepts: "3-5", gotchas: "1-3",
     note: "The reader wants to be able to change this code safely after reading: about 1,200 words in all. Give one concrete example with real values where the logic needs it.",
   },
   deep: {
-    steps: "6-8", words: 180, concepts: "3-6", gotchas: "2-5",
+    steps: "6-8", words: 180, concepts: "4-6", gotchas: "2-5",
     note: `The reader will own this code and debug it at 2am: about 2,500 words in all. Deep means MORE COVERAGE, not
 longer paragraphs: cover the branches, early returns, fallbacks and error paths that change the answer, each in its
 own step, with a concrete example where the logic needs one. "nextSteps" is required (2-3 real files where callers,
@@ -195,15 +198,15 @@ export const SCREENS: Record<LensDepth, {
 }> = {
   overview: {
     size: "about 500 words in all", steps: "3", paras: "2-4 sentences, at most 60 words", opening: "about 120 words",
-    concepts: "0-2", gotchas: "0-2", checks: "none: no pitfalls or check questions in an overview", maxSteps: 4,
+    concepts: "3", gotchas: "0-2", checks: "none: no pitfalls or check questions in an overview", maxSteps: 4,
   },
   standard: {
     size: "about 1,200 words in all", steps: "4-6", paras: "one or two short paragraphs, about 100 words", opening: "about 250 words",
-    concepts: "2-4", gotchas: "1-3", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 7,
+    concepts: "3-5", gotchas: "1-3", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 7,
   },
   deep: {
     size: "about 2,500 words in all", steps: "6-8", paras: "two or three short paragraphs, about 180 words", opening: "about 450 words",
-    concepts: "3-6", gotchas: "2-5", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 9,
+    concepts: "4-6", gotchas: "2-5", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 9,
   },
 };
 
@@ -232,7 +235,8 @@ covers how this code is really used.
 Word budget for the finished page: ${d.size}, with ${d.steps} steps. The budget is firm: choose what to leave out,
 so that what stays can be said well. Cover what the question needs: the branches, fallbacks, error paths and
 defaults that change the answer, not every line. Plan each point for ONE place in the lesson; if the intuition
-shows it, no step repeats it, and a term a step explains gets no term card. Pitfalls and checks: ${d.checks}. A step that does not help answer the question is a candidate for "alsoNoticed" instead. Each step is
+shows it, no step repeats it. Terms the reader needs go in "concepts" (at least 3); steps then use them without
+defining them again. Pitfalls and checks: ${d.checks}. A step that does not help answer the question is a candidate for "alsoNoticed" instead. Each step is
 ONE idea, titled as a CLAIM the reader learns ("Layer 1 only sees manifests, so code edits never bust it"), not a
 label. Keep titles short (under 14 words) so the outline can be skimmed.
 

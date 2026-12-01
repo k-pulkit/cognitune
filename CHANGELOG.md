@@ -17,9 +17,9 @@ Fixes:
   standard about 1,200, deep about 2,500), with fewer steps (3, 4-6, 6-8). Deep now means more of the code
   covered, not longer paragraphs.
 - Each point is said once: the summary only adds to the one-sentence idea (and is left out when the answer table
-  says it), the intuition is one small example or one diagram instead of both, and a term a step explains gets
-  no term card. Pitfalls and check questions appear only where they are real, on at most half the steps, and
-  not in an overview. At most one code citation per paragraph, and a list of filler phrases is ruled out.
+  says it), the intuition is one small example or one diagram instead of both, and terms are defined once, in
+  the term cards (at least 3), not again in the steps. Every paragraph about specific code still cites its lines. Pitfalls and check questions appear only where they are real, on at most half the steps, and
+  not in an overview. A list of filler phrases is ruled out.
 - The server holds the shape when a model overshoots: extra steps, terms, gotchas and side notes are cut to the
   depth's limits, and summary sentences that repeat the one-sentence idea are dropped.
 - The same rules for the rest: walkthroughs have 4-8 blocks of about 80 words with a short example only where it

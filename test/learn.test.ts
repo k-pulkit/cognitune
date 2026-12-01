@@ -329,7 +329,7 @@ describe("learning features", () => {
     const j = await job("/lenses", { files: [add()], kind: "explain", depth: "overview" });
     const l = await get(`/lenses/${j.resultId}`);
     expect(l.deepDives.every((d: { check?: unknown; pitfall?: unknown }) => !d.check && !d.pitfall)).toBe(true);
-    expect(l.concepts.length).toBeLessThanOrEqual(2);
+    expect(l.concepts.length).toBeLessThanOrEqual(3);
 
     const dive = (i: number) => ({ title: `s${i}`, body: "b", pitfall: "p", check: { q: "q", a: "a" } });
     const t = tighten({ ...l, depth: "standard", deepDives: [1, 2, 3, 4, 5].map(dive), gotchas: ["a", "b", "c", "d", "e"] });

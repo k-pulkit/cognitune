@@ -1125,8 +1125,8 @@ async function inParallel<T>(jobs: (() => Promise<T>)[], limit: number): Promise
 // ---- length: the prompts set word budgets; these caps hold the shape when a model overshoots --------
 
 const CAPS: Record<P.LensDepth, { concepts: number; gotchas: number; noticed: number; checks: boolean }> = {
-  overview: { concepts: 2, gotchas: 2, noticed: 3, checks: false },
-  standard: { concepts: 4, gotchas: 3, noticed: 4, checks: true },
+  overview: { concepts: 3, gotchas: 2, noticed: 3, checks: false },
+  standard: { concepts: 5, gotchas: 3, noticed: 4, checks: true },
   deep: { concepts: 6, gotchas: 5, noticed: 5, checks: true },
 };
 
