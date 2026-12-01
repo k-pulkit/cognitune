@@ -277,7 +277,7 @@ export function LensPage() {
         <div data-block={l.tldr ? "tldr" : "summary"}>
           <div className="mt-10 border-l-[3px] border-accent py-1 pl-5">
             <div className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-accent">The idea in one sentence</div>
-            <p className="read-lead mt-2"><Inline code={code}>{l.tldr || l.summary}</Inline></p>
+            <p className="read mt-2"><Inline code={code}>{l.tldr || l.summary}</Inline></p>
           </div>
           {l.whyItMatters && (
             <p className="read mt-6"><strong>Why it matters.</strong> <Inline code={code}>{l.whyItMatters}</Inline></p>

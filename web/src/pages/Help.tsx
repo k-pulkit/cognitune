@@ -155,6 +155,7 @@ const GROUPS: Group[] = [
           "Library shelves group what you made by topic, on every tab (lenses, quizzes, walks, practice, bug hunts, teach-backs, tutor chats); one set of shelves serves them all. New items land on Unshelved; Organize asks the agent to place only those, so shelves you have do not shift. A shelf can be quizzed, reworked (its lenses are sorted again, except ones you placed), merged or renamed. By code area groups them by folder instead, with no model.",
           "On a lens, the shelf button moves it by hand, or asks the agent with your steer, which weighs more than the content. Either way it is pinned there.",
           "Beside an open file in Explore or Changes, Related lists what you made for that file; the Library icon opens all of it, filtered to that file.",
+          "Zoom the whole app with Ctrl+= and Ctrl+- (Ctrl+0 resets), or the − 100% + control in the status bar.",
         ],
       },
       {

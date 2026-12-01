@@ -9,9 +9,13 @@ New:
   like "Retry and backoff" holds its lenses, quizzes and walkthroughs. A quiz made from a lens starts on the
   lens's shelf. Every tile has a move button: put it on a shelf yourself, or ask the agent with a steer. Rework,
   merge and remove act on everything on the shelf, and a shelf quiz uses the files of everything on it.
+- **Zoom the whole app**, like Ctrl+/- in VS Code: Ctrl+= in, Ctrl+- out, Ctrl+0 back to 100%, or the "− 100% +"
+  control in the status bar. It scales text, spacing and code together and is remembered. Inside VS Code the
+  keys zoom the cognitune panel, not the whole window.
 
 Fixes:
 
+- A lens's "The idea in one sentence" is the same size as the rest of the text.
 - **Shorter, tighter lenses.** Lenses ran two to three times longer than meant: an overview took 8-9 minutes to
   read, a standard lens about 16. Each depth now has a word budget for the whole page (overview about 500 words,
   standard about 1,200, deep about 2,500), with fewer steps (3, 4-6, 6-8). Deep now means more of the code

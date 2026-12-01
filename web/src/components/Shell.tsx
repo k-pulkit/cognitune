@@ -11,6 +11,7 @@ import type { AgentInfo, Card, Job, JobKind, Project } from "@core/types";
 import { get, relTime, watchedJobs } from "@/lib/api";
 import { Spinner } from "./ui";
 import { useTheme, type ThemePref } from "@/lib/theme";
+import { useZoom } from "@/lib/zoom";
 import { Palette, ShortcutHelp } from "./Palette";
 
 export function Logo({ className }: { className?: string }) {
@@ -282,6 +283,7 @@ export function Shell() {
         >
           <Command className="h-3 w-3" /> Ctrl K
         </button>
+        <ZoomControl />
         <button onClick={() => setPref(NEXT[pref])} title={`Theme: ${pref} (click to change)`} className="flex items-center gap-1 px-1.5 hover:bg-raised">
           <ThemeIcon className="h-3 w-3" /> <span className="capitalize">{pref}</span>
         </button>
@@ -305,5 +307,18 @@ export function Shell() {
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
     </div>
+  );
+}
+
+/** Status-bar zoom: minus, the level (click to reset), plus. Ctrl+= / Ctrl+- / Ctrl+0 do the same. */
+function ZoomControl() {
+  const { zoom, setZoom, step } = useZoom();
+  const btn = "px-1 hover:bg-raised hover:text-ink";
+  return (
+    <span className="flex items-center" title="Zoom the whole app. Ctrl+= in, Ctrl+- out, Ctrl+0 back to 100%">
+      <button className={btn} onClick={() => step(-1)} aria-label="Zoom out">−</button>
+      <button className={clsx(btn, "tabular-nums", zoom !== 1 && "text-accent")} onClick={() => setZoom(1)} aria-label="Reset zoom">{Math.round(zoom * 100)}%</button>
+      <button className={btn} onClick={() => step(1)} aria-label="Zoom in">+</button>
+    </span>
   );
 }
