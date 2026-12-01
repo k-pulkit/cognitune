@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+New:
+
+- **Shelves on every Library tab**: quizzes, teach-backs, walkthroughs, practice, bug hunts and tutor chats get the
+  same Organize, Shelves and By code area views as lenses. One set of topic shelves serves every tab, so a topic
+  like "Retry and backoff" holds its lenses, quizzes and walkthroughs. A quiz made from a lens starts on the
+  lens's shelf. Every tile has a move button: put it on a shelf yourself, or ask the agent with a steer. Rework,
+  merge and remove act on everything on the shelf, and a shelf quiz uses the files of everything on it.
+
 Fixes:
 
 - **Shorter, tighter lenses.** Lenses ran two to three times longer than meant: an overview took 8-9 minutes to

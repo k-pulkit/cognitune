@@ -28,7 +28,7 @@ export const SCHEMAS = {
   lensSteps: z.object({ steps: z.array(z.object({ body: text })).min(1) }),
   lensRevise: z.object({ block: z.record(z.unknown()) }),
   walkRevise: z.object({ block: z.record(z.unknown()) }),
-  shelve: z.object({ place: z.array(z.object({ lens: text, shelf: text })) }),
+  shelve: z.object({ place: z.array(z.object({ shelf: text }).and(z.union([z.object({ item: text }), z.object({ lens: text })]))) }),
   shelveOne: z.object({ shelf: text }),
   lensUpdate: z.object({
     note: text.optional(),

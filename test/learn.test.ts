@@ -298,6 +298,27 @@ describe("learning features", () => {
     expect((await get(`/quizzes/${q.resultId}`)).title).toMatch(/^Fake topic: /);
   });
 
+  it("shelves for other kinds: organize walks, a quiz on a lens inherits its shelf, move by hand", async () => {
+    const lens = (await job("/lenses", { files: [add()], kind: "explain" })).resultId;
+    await job("/shelves/organize", {});
+    const shelf = (await get(`/lenses/${lens}`)).shelf;
+    expect(shelf).toBeTruthy();
+
+    const q = (await job("/quizzes", { lensId: lens })).resultId;
+    expect((await get(`/quizzes/${q}`)).shelf).toBe(shelf);
+
+    const w = (await job("/walks", { file: add() })).resultId;
+    expect((await get(`/walks/${w}`)).shelf).toBeUndefined();
+    await job("/shelves/organize", { kind: "walks" });
+    expect((await get(`/walks/${w}`)).shelf).toBe(shelf); // the fake agent's "Fake topic" already exists
+
+    const moved = await (await send(`/walks/${w}/shelf`, { shelf: null }, "PUT")).json();
+    expect(moved.shelf).toBeUndefined();
+    expect((await send("/shelves/organize", { kind: "notes" })).status).toBe(400);
+    await job(`/walks/${w}/reshelve`, { steer: "new please" });
+    expect((await get(`/walks/${w}`)).shelfPinned).toBe(true);
+  });
+
   it("tighten: drops summary sentences that repeat the idea, caps lists, and limits pitfalls and checks", async () => {
     const idea = "`activate` gained two guards: it refuses unknown upstream models and ignores other divisions.";
     expect(dropRepeats("`activate` gained two guards: it refuses unknown upstream models and ignores other divisions. The first can break one-at-a-time deploys.", idea))

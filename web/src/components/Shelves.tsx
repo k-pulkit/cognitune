@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, FolderTree, Inbox, Library, ListChecks, Merge, Pencil, Sparkles, Wand2, X } from "lucide-react";
-import type { Lens, Shelf } from "@core/types";
+import { ChevronRight, FolderInput, FolderTree, Inbox, Library, ListChecks, Merge, Pencil, Sparkles, Wand2, X } from "lucide-react";
+import type { Lens, Shelf, ShelfKind, Shelved } from "@core/types";
 import { api, del, get, patch, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { Combobox } from "@/components/Combobox";
@@ -42,11 +42,28 @@ export function useShelves(pid: string) {
   return useQuery({ queryKey: ["shelves", pid], queryFn: () => get<Shelf[]>(`/projects/${pid}/shelves`) });
 }
 
+/** What a Library tab calls its items, for labels ("lenses", "quizzes"...). */
+const NOUN: Record<ShelfKind, [string, string]> = {
+  lenses: ["lens", "lenses"], quizzes: ["quiz", "quizzes"], teachbacks: ["teach-back", "teach-backs"], walks: ["walkthrough", "walkthroughs"],
+  practice: ["practice", "practices"], hunts: ["bug hunt", "bug hunts"], threads: ["tutor chat", "tutor chats"],
+};
+
+type Item = Shelved & { id: string };
+
 /**
- * The Lenses tab, grouped: by topic shelves (the agent names them; Organize places only unshelved lenses), or by
- * the code area the lens covers (free, from its files). Each shelf can be quizzed, reworked, merged or renamed.
+ * A Library tab, grouped: by topic shelves (the agent names them; Organize places only unshelved items), or by
+ * the code area the item covers (free, from its files). One set of shelves serves every tab. Each shelf can be
+ * quizzed, reworked, merged or renamed, and each item moved by hand.
  */
-export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Lens) => ReactNode }) {
+export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
+  kind: ShelfKind;
+  items: T[];
+  render: (x: T) => ReactNode;
+  filesOf: (x: T) => (string | undefined)[];
+}) {
+  const lenses = items;
+  const [one, many] = NOUN[kind];
+  const [moving, setMoving] = useState<T | null>(null);
   const { project, rel } = useProject();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -54,7 +71,7 @@ export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Le
   const shelves = useShelves(project.id);
   const organize = useJob();
   const quiz = useJob();
-  const viewKey = `cognitune.shelfView.${project.id}`;
+  const viewKey = `cognitune.shelfView.${project.id}`; // one view choice for every tab
   const foldKey = `cognitune.shelfFold.${project.id}`;
   const [view, setView] = useState<"shelves" | "area">(() => remembered(viewKey, "shelves"));
   const [folded, setFolded] = useState<string[]>(() => remembered(foldKey, []));
@@ -67,29 +84,30 @@ export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Le
   const unshelvedCount = lenses.filter((l) => !l.shelf || !ids.has(l.shelf)).length;
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["shelves", project.id] });
-    void qc.invalidateQueries({ queryKey: ["lenses", project.id] });
+    void qc.invalidateQueries({ queryKey: [kind, project.id] });
+    void qc.invalidateQueries({ queryKey: ["related"] });
   };
 
   const groups = useMemo(() => {
     if (view === "area") {
-      const by = new Map<string, Lens[]>();
+      const by = new Map<string, T[]>();
       for (const l of lenses) {
-        const a = areaOf(l.files, rel);
+        const a = areaOf(filesOf(l).filter((f): f is string => !!f), rel);
         by.set(a, [...(by.get(a) ?? []), l]);
       }
       return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([a, ls]) => ({
-        key: `area:${a}`, name: a || "Across the project", about: a ? "" : "Lenses whose files sit in different top-level folders.", lenses: ls, shelf: undefined as Shelf | undefined,
+        key: `area:${a}`, name: a || "Across the project", about: a ? "" : `${many[0].toUpperCase()}${many.slice(1)} whose files sit in different top-level folders.`, lenses: ls, shelf: undefined as Shelf | undefined,
       }));
     }
-    const out = [] as { key: string; name: string; about: string; lenses: Lens[]; shelf?: Shelf }[];
+    const out = [] as { key: string; name: string; about: string; lenses: T[]; shelf?: Shelf }[];
     const loose = lenses.filter((l) => !l.shelf || !ids.has(l.shelf));
-    if (loose.length) out.push({ key: UNSHELVED, name: "Unshelved", about: "New lenses land here. Organize puts them on shelves.", lenses: loose });
+    if (loose.length) out.push({ key: UNSHELVED, name: "Unshelved", about: `New ${many} land here. Organize puts them on shelves.`, lenses: loose });
     for (const s of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
       const on = lenses.filter((l) => l.shelf === s.id);
       if (on.length) out.push({ key: s.id, name: s.name, about: s.about, lenses: on, shelf: s });
     }
     return out;
-  }, [view, lenses, list, ids, rel]);
+  }, [view, lenses, list, ids, rel, filesOf, many]);
 
   const toggle = (key: string) => {
     const next = folded.includes(key) ? folded.filter((k) => k !== key) : [...folded, key];
@@ -98,7 +116,7 @@ export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Le
   };
   const runOrganize = (path: string, shelfId?: string) => {
     setBusyShelf(shelfId ?? null);
-    void organize.run(path, {}, () => {
+    void organize.run(path, shelfId ? {} : { kind }, () => {
       setBusyShelf(null);
       refresh();
     });
@@ -119,11 +137,11 @@ export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Le
           <>
             <Button size="sm" variant={unshelvedCount ? "primary" : "secondary"} icon={<Sparkles className="h-3.5 w-3.5" />}
               disabled={organize.busy || !unshelvedCount} onClick={() => runOrganize(`${base}/shelves/organize`)}
-              title="The agent puts each unshelved lens on a shelf by topic. Lenses already on a shelf are not moved.">
+              title={`The agent puts each unshelved ${one} on a shelf by topic. ${many[0].toUpperCase()}${many.slice(1)} already on a shelf are not moved.`}>
               Organize{unshelvedCount ? ` ${unshelvedCount} unshelved` : ""}
             </Button>
             <span className="text-[12.5px] text-muted">
-              {unshelvedCount ? "Shelved lenses stay where they are." : list.length ? "Everything is on a shelf." : ""}
+              {unshelvedCount ? `Shelved ${many} stay where they are. The shelves are shared by every tab.` : list.length ? "Everything is on a shelf." : ""}
             </span>
           </>
         )}
@@ -152,13 +170,13 @@ export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Le
                       onClick={() => quiz.run(`${base}/quizzes`, { shelfId: s.id }, (j) => nav(`/p/${project.id}/quiz/${j.resultId}`))}>
                       <ListChecks className="h-3.5 w-3.5" />
                     </IconBtn>
-                    <IconBtn title="Rework this shelf: its lenses (except the ones you placed) go back to Unshelved and are sorted again"
+                    <IconBtn title="Rework this shelf: everything on it, in every tab (except what you placed), goes back to Unshelved and is sorted again"
                       disabled={organize.busy} onClick={() => runOrganize(`${base}/shelves/${s.id}/rework`, s.id)}>
                       <Wand2 className="h-3.5 w-3.5" />
                     </IconBtn>
                     <IconBtn title="Merge this shelf into another" disabled={list.length < 2} onClick={() => setMerging(s)}><Merge className="h-3.5 w-3.5" /></IconBtn>
                     <IconBtn title="Rename" onClick={() => setRenaming(s)}><Pencil className="h-3.5 w-3.5" /></IconBtn>
-                    <IconBtn title="Remove the shelf: its lenses go back to Unshelved"
+                    <IconBtn title="Remove the shelf: everything on it, in every tab, goes back to Unshelved"
                       onClick={async () => {
                         await del(`${base}/shelves/${s.id}`);
                         refresh();
@@ -169,13 +187,27 @@ export function LensShelves({ lenses, render }: { lenses: Lens[]; render: (l: Le
                 )}
               </div>
               {(busyShelf === s?.id && organize.busy && organize.job) && <div className="mt-3"><JobProgress kind="shelve" elapsed={organize.elapsed} /></div>}
-              {open && <div className="mt-3 grid gap-3 md:grid-cols-2">{g.lenses.map((l) => render(l))}</div>}
+              {open && (
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  {g.lenses.map((l) => (
+                    <div key={l.id} className="group/tile relative">
+                      {render(l)}
+                      <button
+                        className="absolute bottom-2 right-2 rounded-md border border-line bg-panel p-1.5 text-muted opacity-0 shadow-soft transition hover:text-accent group-hover/tile:opacity-100 focus:opacity-100"
+                        title={`Move this ${one} to a shelf`} aria-label={`Move this ${one} to a shelf`} onClick={() => setMoving(l)}>
+                        <FolderInput className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           );
         })}
       </div>
       {quiz.busy && quiz.job && <div className="mt-4"><JobProgress kind="quiz" elapsed={quiz.elapsed} /></div>}
 
+      {moving && <ShelfDialog kind={kind} item={moving} onClose={() => setMoving(null)} onChanged={refresh} />}
       {renaming && <RenameShelf shelf={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />}
       {merging && (
         <MergeShelf shelf={merging} others={list.filter((x) => x.id !== merging.id)} onClose={() => setMerging(null)}
@@ -238,28 +270,51 @@ function MergeShelf({ shelf, others, onClose, onMerged }: { shelf: Shelf; others
   );
 }
 
-/**
- * On a lens page: which shelf it sits on, and a way to change it, by hand (pinned) or by asking the agent with a
- * steer that weighs more than the content.
- */
-export function ShelfControl({ lens, onChanged }: { lens: Lens; onChanged: () => void }) {
+/** The shelf picker for one item: move it by hand (pinned), or ask the agent with a steer that weighs most. */
+export function ShelfDialog({ kind, item, onClose, onChanged }: { kind: ShelfKind; item: Item; onClose: () => void; onChanged: () => void }) {
   const { project } = useProject();
   const qc = useQueryClient();
   const shelves = useShelves(project.id);
   const job = useJob();
-  const [open, setOpen] = useState(false);
   const [steer, setSteer] = useState("");
+  const [one] = NOUN[kind];
   const list = shelves.data ?? [];
-  const current = list.find((s) => s.id === lens.shelf);
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["shelves", project.id] });
     onChanged();
+    onClose();
   };
   const move = async (shelf: string | null) => {
-    await api(`/projects/${project.id}/lenses/${lens.id}/shelf`, { method: "PUT", json: { shelf } });
+    await api(`/projects/${project.id}/${kind}/${item.id}/shelf`, { method: "PUT", json: { shelf } });
     done();
-    setOpen(false);
   };
+  return (
+    <Modal title={`Shelf for this ${one}`} onClose={onClose}>
+      <div className="label">Put it on a shelf yourself</div>
+      <Combobox value={item.shelf ?? ""} onChange={(v) => void move(v || null)} placeholder="Pick a shelf"
+        options={[{ value: "", label: "Unshelved", hint: "Organize may place it later" }, ...list.map((s) => ({ value: s.id, label: s.name, hint: s.about }))]} />
+      <div className="label mt-5">Or ask the agent</div>
+      <textarea className="input min-h-[64px] resize-y text-[14px]" value={steer} onChange={(e) => setSteer(e.target.value)}
+        placeholder={`Optional: what is this ${one} really about, or where should it go? e.g. This is about failure handling, not the queue. Your steer weighs more than the content.`} />
+      <div className="mt-3 flex items-center gap-3">
+        <Button size="sm" variant="primary" className="shrink-0" icon={<Sparkles className="h-3.5 w-3.5" />} disabled={job.busy}
+          onClick={() => job.run(`/projects/${project.id}/${kind}/${item.id}/reshelve`, { steer: steer.trim() || undefined }, done)}>
+          Find its shelf
+        </Button>
+        <span className="text-[12.5px] text-muted">It may pick an existing shelf or make a new one. Either way it stays there until you move it.</span>
+      </div>
+      {job.busy && job.job && <div className="mt-3"><JobProgress kind="shelve" elapsed={job.elapsed} /></div>}
+      {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+    </Modal>
+  );
+}
+
+/** On a lens page: the shelf it sits on, as a button that opens the shelf picker. */
+export function ShelfControl({ lens, onChanged }: { lens: Lens; onChanged: () => void }) {
+  const { project } = useProject();
+  const shelves = useShelves(project.id);
+  const [open, setOpen] = useState(false);
+  const current = (shelves.data ?? []).find((s) => s.id === lens.shelf);
   return (
     <span className="relative inline-flex">
       <button className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-muted hover:bg-raised hover:text-ink"
@@ -268,29 +323,7 @@ export function ShelfControl({ lens, onChanged }: { lens: Lens; onChanged: () =>
         {current ? <Library className="h-3.5 w-3.5 text-accent" /> : <Inbox className="h-3.5 w-3.5" />}
         {current ? current.name : "Unshelved"}
       </button>
-      {open && (
-        <Modal title="Shelf for this lens" onClose={() => setOpen(false)}>
-          <div className="label">Put it on a shelf yourself</div>
-          <Combobox value={lens.shelf ?? ""} onChange={(v) => void move(v || null)} placeholder="Pick a shelf"
-            options={[{ value: "", label: "Unshelved", hint: "Organize may place it later" }, ...list.map((s) => ({ value: s.id, label: s.name, hint: s.about }))]} />
-          <div className="label mt-5">Or ask the agent</div>
-          <textarea className="input min-h-[64px] resize-y text-[14px]" value={steer} onChange={(e) => setSteer(e.target.value)}
-            placeholder="Optional: what is this lens really about, or where should it go? e.g. This is about failure handling, not the queue. Your steer weighs more than the content." />
-          <div className="mt-3 flex items-center gap-3">
-            <Button size="sm" variant="primary" className="shrink-0" icon={<Sparkles className="h-3.5 w-3.5" />} disabled={job.busy}
-              onClick={() => job.run(`/projects/${project.id}/lenses/${lens.id}/reshelve`, { steer: steer.trim() || undefined }, () => {
-                done();
-                setSteer("");
-                setOpen(false);
-              })}>
-              Find its shelf
-            </Button>
-            <span className="text-[12.5px] text-muted">It may pick an existing shelf or make a new one. Either way it stays there until you move it.</span>
-          </div>
-          {job.busy && job.job && <div className="mt-3"><JobProgress kind="shelve" elapsed={job.elapsed} /></div>}
-          {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
-        </Modal>
-      )}
+      {open && <ShelfDialog kind="lenses" item={lens} onClose={() => setOpen(false)} onChanged={onChanged} />}
     </span>
   );
 }

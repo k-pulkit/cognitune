@@ -140,6 +140,17 @@ export interface RelatedItem {
   note?: string;
 }
 
+/** Anything that can sit on a Library shelf (lenses carry the same two fields). */
+export interface Shelved {
+  /** The shelf it sits on; missing (or a shelf that is gone) = Unshelved. */
+  shelf?: string;
+  /** Placed by the reader: Organize and shelf rework leave it alone. */
+  shelfPinned?: boolean;
+}
+
+/** The Library collections that use shelves; all share one set of topic shelves. */
+export type ShelfKind = "lenses" | "quizzes" | "teachbacks" | "walks" | "practice" | "hunts" | "threads";
+
 /** A topic group of lenses in the Library, named by the agent (Organize) or the reader. */
 export interface Shelf {
   id: string;
@@ -224,7 +235,7 @@ export interface Attempt {
   score: number;
 }
 
-export interface Quiz {
+export interface Quiz extends Shelved {
   id: string;
   projectId: string;
   createdAt: string;
@@ -263,7 +274,7 @@ export interface PracticeFile {
   attempt: string;
 }
 
-export interface Practice {
+export interface Practice extends Shelved {
   id: string;
   projectId: string;
   createdAt: string;
@@ -411,7 +422,7 @@ export interface Misconception {
 
 // ---- produce-first activities ------------------------------------------
 
-export interface Teachback {
+export interface Teachback extends Shelved {
   id: string;
   projectId: string;
   createdAt: string;
@@ -431,7 +442,7 @@ export interface ChatMessage {
   hintLevel?: number;
 }
 
-export interface Thread {
+export interface Thread extends Shelved {
   id: string;
   projectId: string;
   createdAt: string;
@@ -457,7 +468,7 @@ export interface WalkBlock {
   feedback?: string;
 }
 
-export interface Walk {
+export interface Walk extends Shelved {
   id: string;
   projectId: string;
   createdAt: string;
@@ -480,7 +491,7 @@ export interface HuntMark {
   why: string;
 }
 
-export interface Hunt {
+export interface Hunt extends Shelved {
   id: string;
   projectId: string;
   createdAt: string;

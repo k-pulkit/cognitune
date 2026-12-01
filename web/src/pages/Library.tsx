@@ -10,7 +10,7 @@ import { del, get, patch, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { shortPath } from "@/lib/path";
 import { CardDialog } from "@/components/CardDialog";
-import { LensShelves } from "@/components/Shelves";
+import { ShelvedList } from "@/components/Shelves";
 import { Badge, Button, Empty, ErrorNote, JobProgress, Score, Tabs, untilText } from "@/components/ui";
 
 type Tab = "lenses" | "quizzes" | "practice" | "teachbacks" | "walks" | "hunts" | "threads" | "cards" | "weak" | "glossary" | "notes";
@@ -154,8 +154,10 @@ export function LibraryPage() {
           </div>
         )}
         {tab === "lenses" && !!D.lenses?.length && (
-          <LensShelves
-            lenses={D.lenses.filter((l) => match(l.title, l.summary, l.kind, l.question, ...l.files))}
+          <ShelvedList
+            kind="lenses"
+            items={D.lenses.filter((l) => match(l.title, l.summary, l.kind, l.question, ...l.files))}
+            filesOf={(l) => l.files}
             render={(l) => (
               <Link key={l.id} to={`${p}/lens/${l.id}`} className={tile}>
                 <div className="flex items-center gap-2">
@@ -171,8 +173,9 @@ export function LibraryPage() {
             )}
           />
         )}
-        <div className="grid gap-3 md:grid-cols-2">
-          {tab === "quizzes" && D.quizzes?.filter((x) => match(x.title, ...x.files)).map((x) => {
+        {tab === "quizzes" && !!D.quizzes?.length && (
+          <ShelvedList kind="quizzes" items={D.quizzes.filter((x) => match(x.title, ...x.files))} filesOf={(x) => x.files}
+            render={(x) => {
             const best = x.attempts.length ? Math.max(...x.attempts.map((a) => a.score)) : null;
             return (
               <Link key={x.id} to={`${p}/quiz/${x.id}`} className={tile}>
@@ -185,8 +188,11 @@ export function LibraryPage() {
                 {files(x.files)}
               </Link>
             );
-          })}
-          {tab === "teachbacks" && D.teach?.filter((t) => match(t.text, ...t.files)).map((t) => (
+          }} />
+        )}
+        {tab === "teachbacks" && !!D.teach?.length && (
+          <ShelvedList kind="teachbacks" items={D.teach.filter((t) => match(t.text, ...t.files))} filesOf={(t) => t.files}
+            render={(t) => (
             <Link key={t.id} to={`${p}/teach/${t.id}`} className={tile}>
               <div className="flex items-center gap-2">
                 {t.grade && <Badge tone={t.grade.score >= 4 ? "good" : t.grade.score >= 3 ? "warn" : "bad"}>{t.grade.score}/5</Badge>}
@@ -195,8 +201,11 @@ export function LibraryPage() {
               <p className="mt-2 line-clamp-3 text-[14px]">{t.text}</p>
               {files(t.files)}
             </Link>
-          ))}
-          {tab === "walks" && D.walks?.filter((w) => match(w.file, ...w.blocks.map((b) => b.title))).map((w) => {
+          )} />
+        )}
+        {tab === "walks" && !!D.walks?.length && (
+          <ShelvedList kind="walks" items={D.walks.filter((w) => match(w.file, ...w.blocks.map((b) => b.title)))} filesOf={(w) => [w.file]}
+            render={(w) => {
             const done = w.blocks.filter((b) => b.verdict).length;
             return (
               <Link key={w.id} to={`${p}/walk/${w.id}`} className={tile}>
@@ -207,8 +216,11 @@ export function LibraryPage() {
                 <div className="mt-2 truncate font-mono text-sm">{rel(w.file)}</div>
               </Link>
             );
-          })}
-          {tab === "practice" && D.practice?.filter((x) => match(x.file)).map((x) => {
+          }} />
+        )}
+        {tab === "practice" && !!D.practice?.length && (
+          <ShelvedList kind="practice" items={D.practice.filter((x) => match(x.file))} filesOf={(x) => [x.file]}
+            render={(x) => {
             const right = x.review?.holes.filter((h) => h.verdict === "right").length;
             return (
               <Link key={x.id} to={`${p}/practice/${x.id}`} className={tile}>
@@ -221,8 +233,11 @@ export function LibraryPage() {
                 <div className="mt-2 truncate font-mono text-sm">{rel(x.file)}</div>
               </Link>
             );
-          })}
-          {tab === "hunts" && D.hunts?.filter((h) => match(h.file)).map((h) => (
+          }} />
+        )}
+        {tab === "hunts" && !!D.hunts?.length && (
+          <ShelvedList kind="hunts" items={D.hunts.filter((h) => match(h.file))} filesOf={(h) => [h.file]}
+            render={(h) => (
             <Link key={h.id} to={`${p}/hunt/${h.id}`} className={tile}>
               <div className="flex items-center gap-2">
                 <Badge tone="bad">{["", "easy", "medium", "hard"][h.level]}</Badge>
@@ -231,14 +246,24 @@ export function LibraryPage() {
               </div>
               <div className="mt-2 truncate font-mono text-sm">{rel(h.file)}</div>
             </Link>
-          ))}
-          {tab === "threads" && D.threads?.filter((t) => match(t.title, ...t.messages.map((m) => m.text))).map((t) => (
+          )} />
+        )}
+        {tab === "threads" && !!D.threads?.length && (
+          <ShelvedList kind="threads" items={D.threads.filter((t) => match(t.title, ...t.messages.map((m) => m.text)))} filesOf={(t) => t.files}
+            render={(t) => (
             <Link key={t.id} to={`${p}/tutor/${t.id}`} className={tile}>
               <div className="flex items-center gap-2"><Badge>{t.messages.length} messages</Badge>{when(t.createdAt)}</div>
               <div className="mt-2 line-clamp-2 font-medium leading-snug">{t.title}</div>
               {files(t.files)}
             </Link>
-          ))}
+          )} />
+        )}
+        <div className="grid gap-3 md:grid-cols-2">
+          
+          
+          
+          
+          
           {tab === "cards" && D.cards?.filter((c) => match(c.front, c.back, c.file)).map((c) => (
             <div key={c.id} className="card group p-4">
               <div className="flex items-center gap-2">

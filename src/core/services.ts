@@ -8,7 +8,7 @@ import { THREAD_MESSAGE_CAP, ReplyCache } from "./storage.js";
 import { newId, type Store } from "./store.js";
 import type {
   Answer, Attempt, DeepDive, DiffSpec, FileProgress, LensEdit, Grade, Hole, HoleReview, Hunt, LearningPath, Lens, PlantedBug, Practice, PracticeFile,
-  Project, Quiz, Shelf, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
+  Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
 
@@ -461,16 +461,27 @@ export class Learn {
   }
 
   // ---- shelves ----------------------------------------------------------
+  // One set of topic shelves for every kind of item; each Library tab shows its own items on them.
 
-  /** Shelves with how many lenses each holds, and the lenses that sit on no (existing) shelf. */
-  private shelfState(pid: string) {
+  private shelvedItems(pid: string, kind: ShelfKind): (Shelved & { id: string })[] {
+    return this.store.list(pid, kind) as (Shelved & { id: string })[];
+  }
+
+  /** Shelves with how many items (of every kind) each holds, and the items of `kind` on no existing shelf. */
+  private shelfState(pid: string, kind: ShelfKind = "lenses") {
     const shelves = this.store.list(pid, "shelves");
     const ids = new Set(shelves.map((s) => s.id));
-    const lenses = this.store.list(pid, "lenses");
     const count = new Map<string, number>();
-    for (const l of lenses) if (l.shelf && ids.has(l.shelf)) count.set(l.shelf, (count.get(l.shelf) ?? 0) + 1);
+    for (const k of SHELF_KINDS) for (const x of this.shelvedItems(pid, k)) if (x.shelf && ids.has(x.shelf)) count.set(x.shelf, (count.get(x.shelf) ?? 0) + 1);
     const text = shelves.map((s) => `${s.id} | ${s.name} | ${s.about} | ${count.get(s.id) ?? 0}`).join("\n");
-    return { shelves, ids, lenses, text, unshelved: lenses.filter((l) => !l.shelf || !ids.has(l.shelf)) };
+    const items = this.shelvedItems(pid, kind);
+    return { shelves, ids, count, text, unshelved: items.filter((x) => !x.shelf || !ids.has(x.shelf)) };
+  }
+
+  /** Shelves that hold nothing of any kind are noise; they go. */
+  private dropEmptyShelves(pid: string) {
+    const st = this.shelfState(pid);
+    for (const s of st.shelves) if (!st.count.get(s.id)) this.store.archive(pid, "shelves", s.id);
   }
 
   private newShelf(pid: string, name: string, about: string): Shelf {
@@ -480,103 +491,173 @@ export class Learn {
     return this.store.put(pid, "shelves", { id: newId(), projectId: pid, createdAt: now(), name: name.slice(0, 60), about: about.slice(0, 300) });
   }
 
-  /** A lens as the shelving agent sees it: what it is about, not the whole lesson. */
-  private lensCard(ws: Workspace, l: Lens, full = false): string {
-    return [
-      `- id: ${l.id}`,
-      `  title: ${l.title}`,
-      l.tldr && `  idea: ${l.tldr}`,
-      `  question: ${l.question}`,
-      `  files: ${l.files.slice(0, 8).map((f) => ws.rel(f)).join(", ")}`,
-      full && l.summary && `  summary: ${l.summary.slice(0, 600)}`,
-      full && `  steps: ${l.deepDives.map((d) => d.title).join(" / ").slice(0, 1200)}`,
-    ].filter(Boolean).join("\n");
+  private putShelved(pid: string, kind: ShelfKind, item: Shelved & { id: string }) {
+    this.store.put(pid, kind, item as never);
+  }
+
+  /** An item as the shelving agent sees it: what it is about, not the whole thing. */
+  private itemCard(ws: Workspace, kind: ShelfKind, x: unknown, full = false): string {
+    const files = (fs: (string | undefined)[]) => `  files: ${fs.filter((f): f is string => !!f).slice(0, 8).map((f) => ws.rel(f)).join(", ")}`;
+    const clip = (t: string | undefined, n: number) => (t ?? "").replace(/\s+/g, " ").slice(0, n);
+    const id = (x as { id: string }).id;
+    const lines: (string | false | undefined)[] = [`- id: ${id}`];
+    switch (kind) {
+      case "lenses": {
+        const l = x as Lens;
+        lines.push(`  kind: lens`, `  title: ${l.title}`, l.tldr && `  idea: ${l.tldr}`, `  question: ${l.question}`, files(l.files),
+          full && l.summary && `  summary: ${clip(l.summary, 600)}`, full && `  steps: ${clip(l.deepDives.map((d) => d.title).join(" / "), 1200)}`);
+        break;
+      }
+      case "quizzes": {
+        const q = x as Quiz;
+        lines.push(`  kind: quiz`, `  title: ${q.title}`, `  asks: ${clip(q.questions.slice(0, full ? 6 : 3).map((k) => k.prompt).join(" / "), full ? 900 : 400)}`, files(q.files));
+        break;
+      }
+      case "teachbacks": {
+        const t = x as Teachback;
+        lines.push(`  kind: teach-back (the learner explained the code)`, `  text: ${clip(t.text, full ? 800 : 300)}`, files(t.files));
+        break;
+      }
+      case "walks": {
+        const w = x as Walk;
+        lines.push(`  kind: walkthrough of one file`, `  blocks: ${clip(w.blocks.map((b) => b.title).join(" / "), full ? 900 : 400)}`, files([w.file]));
+        break;
+      }
+      case "practice": {
+        const p = x as Practice;
+        lines.push(`  kind: practice (write parts of the code back)`, `  holes: ${clip(p.holes.map((h) => h.intent).join(" / "), 400)}`, files([p.file, ...(p.files ?? []).map((f) => f.path)]));
+        break;
+      }
+      case "hunts": {
+        const h = x as Hunt;
+        lines.push(`  kind: bug hunt in one file`, files([h.file]));
+        break;
+      }
+      case "threads": {
+        const t = x as Thread;
+        lines.push(`  kind: tutor chat`, `  title: ${t.title}`, full && `  first: ${clip(t.messages[0]?.text, 500)}`, files(t.files));
+        break;
+      }
+    }
+    return lines.filter(Boolean).join("\n");
   }
 
   /**
-   * Put every unshelved lens on a shelf: existing shelves stay as they are, the agent adds shelves only when
-   * none fits. Lenses that are already shelved are not sent, so a second run does not reshuffle anything.
+   * Put every unshelved item of one kind on a shelf: existing shelves stay as they are, the agent adds shelves only
+   * when none fits. Shelved items are not sent, so a second run does not reshuffle anything. A quiz made from a
+   * lens goes on that lens's shelf without asking.
    */
-  async organize(project: Project): Promise<{ id: string; placed: number; created: number }> {
+  async organize(project: Project, kind: ShelfKind = "lenses"): Promise<{ id: string; placed: number; created: number }> {
     const ws = new Workspace(project);
     const pid = project.id;
-    const todo = this.shelfState(pid).unshelved;
     let placed = 0;
     let created = 0;
+    let todo = this.shelfState(pid, kind).unshelved;
+    if (kind === "quizzes") {
+      const ids = this.shelfState(pid).ids;
+      for (const q of todo as Quiz[]) {
+        const shelf = q.lensId ? this.store.get(pid, "lenses", q.lensId)?.shelf : undefined;
+        if (shelf && ids.has(shelf)) {
+          this.putShelved(pid, kind, { ...q, shelf, shelfPinned: false });
+          placed++;
+        }
+      }
+      todo = this.shelfState(pid, kind).unshelved;
+    }
     // A big backlog goes in batches; each batch sees the shelves the last one made.
     for (let i = 0; i < todo.length; i += 40) {
       const batch = todo.slice(i, i + 40);
-      const st = this.shelfState(pid);
+      const st = this.shelfState(pid, kind);
       const raw = await this.ask<{ newShelves?: unknown[]; place: unknown[] }>(
-        ws, ["shelve"], P.shelveSystem(), P.shelvePrompt(st.text, batch.map((l) => this.lensCard(ws, l)).join("\n")),
+        ws, ["shelve"], P.shelveSystem(), P.shelvePrompt(st.text, batch.map((x) => this.itemCard(ws, kind, x)).join("\n")),
       );
       const keys = new Map<string, string>();
-      for (const n of arr(raw.newShelves).map((x) => x as Record<string, unknown>)) {
+      for (const n of arr(raw.newShelves).map((v) => v as Record<string, unknown>)) {
         const name = str(n.name, 60).trim();
         if (!name) continue;
         const before = this.store.list(pid, "shelves").length;
         keys.set(str(n.key, 40), this.newShelf(pid, name, str(n.about, 300)).id);
         if (this.store.list(pid, "shelves").length > before) created++;
       }
-      const want = new Set(batch.map((l) => l.id));
+      const want = new Set(batch.map((x) => x.id));
       const ids = new Set(this.store.list(pid, "shelves").map((s) => s.id));
-      for (const pl of arr(raw.place).map((x) => x as Record<string, unknown>)) {
-        const lid = str(pl.lens, 40);
+      for (const pl of arr(raw.place).map((v) => v as Record<string, unknown>)) {
+        const xid = str(pl.lens, 40) || str(pl.item, 40);
         const target = keys.get(str(pl.shelf, 40)) ?? str(pl.shelf, 40);
-        const l = want.has(lid) ? this.store.get(pid, "lenses", lid) : undefined;
-        if (!l || !ids.has(target)) continue;
-        want.delete(lid);
-        this.store.put(pid, "lenses", { ...l, shelf: target, shelfPinned: false });
+        const x = want.has(xid) ? (this.store.get(pid, kind, xid) as (Shelved & { id: string }) | undefined) : undefined;
+        if (!x || !ids.has(target)) continue;
+        want.delete(xid);
+        this.putShelved(pid, kind, { ...x, shelf: target, shelfPinned: false });
         placed++;
       }
     }
-    // A shelf the agent made but filled with nothing is noise.
-    const st = this.shelfState(pid);
-    for (const s of st.shelves) if (!st.lenses.some((l) => l.shelf === s.id)) this.store.archive(pid, "shelves", s.id);
+    this.dropEmptyShelves(pid);
     return { id: "", placed, created };
   }
 
-  /** Take a shelf apart and sort its lenses again; lenses you placed yourself stay where they are. */
+  /** Take a shelf apart and sort what is on it again (every kind); items you placed yourself stay put. */
   async reworkShelf(project: Project, shelfId: string): Promise<{ id: string; placed: number; created: number }> {
     const pid = project.id;
     if (!this.store.get(pid, "shelves", shelfId)) throw new Error("shelf not found");
-    const on = this.store.list(pid, "lenses").filter((l) => l.shelf === shelfId);
-    for (const l of on) if (!l.shelfPinned) this.store.put(pid, "lenses", { ...l, shelf: undefined, shelfPinned: false });
+    const kinds: ShelfKind[] = [];
+    let pinned = false;
+    for (const k of SHELF_KINDS) {
+      for (const x of this.shelvedItems(pid, k).filter((i) => i.shelf === shelfId)) {
+        if (x.shelfPinned) pinned = true;
+        else {
+          this.putShelved(pid, k, { ...x, shelf: undefined, shelfPinned: false });
+          if (!kinds.includes(k)) kinds.push(k);
+        }
+      }
+    }
     // With nothing pinned left on it, the shelf itself goes too, so the agent can name the topic afresh.
-    if (on.every((l) => !l.shelfPinned)) this.store.archive(pid, "shelves", shelfId);
-    return this.organize(project);
+    if (!pinned) this.store.archive(pid, "shelves", shelfId);
+    const total = { id: "", placed: 0, created: 0 };
+    for (const k of kinds) {
+      const r = await this.organize(project, k);
+      total.placed += r.placed;
+      total.created += r.created;
+    }
+    return total;
   }
 
-  /** Move every lens from the other shelves onto `into`, and drop the emptied shelves. */
+  /** Move everything from the other shelves onto `into`, and drop the emptied shelves. */
   mergeShelves(project: Project, into: string, from: string[]): Shelf {
     const pid = project.id;
     const target = this.store.get(pid, "shelves", into);
     if (!target) throw new Error("shelf not found");
     const gone = new Set(from.filter((id) => id !== into && this.store.get(pid, "shelves", id)));
     if (!gone.size) throw new Error("pick a shelf to merge");
-    for (const l of this.store.list(pid, "lenses")) if (l.shelf && gone.has(l.shelf)) this.store.put(pid, "lenses", { ...l, shelf: into });
+    for (const k of SHELF_KINDS) for (const x of this.shelvedItems(pid, k)) if (x.shelf && gone.has(x.shelf)) this.putShelved(pid, k, { ...x, shelf: into });
     for (const id of gone) this.store.archive(pid, "shelves", id);
     return target;
   }
 
-  /** Put a lens on a shelf by hand (pinned), or back on Unshelved (null; unpinned, so Organize may place it). */
-  moveLens(project: Project, lensId: string, shelfId: string | null): Lens {
+  /** Put an item on a shelf by hand (pinned), or back on Unshelved (null; unpinned, so Organize may place it). */
+  moveItem(project: Project, kind: ShelfKind, id: string, shelfId: string | null): Shelved & { id: string } {
     const pid = project.id;
-    const l = this.store.get(pid, "lenses", lensId);
-    if (!l) throw new Error("lens not found");
+    const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
+    if (!x) throw new Error("item not found");
     if (shelfId && !this.store.get(pid, "shelves", shelfId)) throw new Error("shelf not found");
-    return this.store.put(pid, "lenses", { ...l, shelf: shelfId ?? undefined, shelfPinned: !!shelfId });
+    const next = { ...x, shelf: shelfId ?? undefined, shelfPinned: !!shelfId };
+    this.putShelved(pid, kind, next);
+    if (x.shelf && x.shelf !== shelfId) this.dropEmptyShelves(pid);
+    return next;
   }
 
-  /** Ask the agent where one lens belongs, with the reader's steer weighing most. The result is pinned. */
-  async reshelve(project: Project, lensId: string, steer?: string): Promise<Lens> {
+  moveLens(project: Project, lensId: string, shelfId: string | null): Lens {
+    return this.moveItem(project, "lenses", lensId, shelfId) as Lens;
+  }
+
+  /** Ask the agent where one item belongs, with the reader's steer weighing most. The result is pinned. */
+  async reshelve(project: Project, kind: ShelfKind, id: string, steer?: string): Promise<{ id: string }> {
     const ws = new Workspace(project);
     const pid = project.id;
-    const l = this.store.get(pid, "lenses", lensId);
-    if (!l) throw new Error("lens not found");
+    const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
+    if (!x) throw new Error("item not found");
     const st = this.shelfState(pid);
     const raw = await this.ask<Record<string, unknown>>(
-      ws, ["shelveOne"], P.shelveOneSystem(), P.shelveOnePrompt(st.text, this.lensCard(ws, l, true), steer?.trim().slice(0, 1000) || undefined),
+      ws, ["shelveOne"], P.shelveOneSystem(), P.shelveOnePrompt(st.text, this.itemCard(ws, kind, x, true), steer?.trim().slice(0, 1000) || undefined),
     );
     let target = str(raw.shelf, 40);
     if (target === "new" || !st.ids.has(target)) {
@@ -584,10 +665,9 @@ export class Learn {
       if (!name) throw new Error("the model did not pick a shelf");
       target = this.newShelf(pid, name, str(raw.about, 300)).id;
     }
-    const old = l.shelf;
-    const next = this.store.put(pid, "lenses", { ...l, shelf: target, shelfPinned: true });
-    // The lens's old shelf, if now empty, goes.
-    if (old && old !== target && !this.store.list(pid, "lenses").some((x) => x.shelf === old)) this.store.archive(pid, "shelves", old);
+    const next = { ...x, shelf: target, shelfPinned: true };
+    this.putShelved(pid, kind, next);
+    if (x.shelf && x.shelf !== target) this.dropEmptyShelves(pid);
     return next;
   }
 
@@ -604,10 +684,14 @@ export class Learn {
       const shelf = this.store.get(project.id, "shelves", req.shelfId);
       if (!shelf) throw new Error("shelf not found");
       const on = this.store.list(project.id, "lenses").filter((l) => l.shelf === shelf.id);
-      if (!on.length) throw new Error("this shelf has no lenses");
-      const read = on.map((l) => `- ${l.title}: ${l.tldr ?? l.summary.slice(0, 300)}`).join("\n");
-      const q = await this.quiz(project, { files: [...new Set(on.flatMap((l) => l.files))].slice(0, 20), count: req.count ?? Math.min(8, on.length + 3), lensSummary: read });
-      return this.store.put(project.id, "quizzes", { ...q, title: `${shelf.name}: ${q.title}` });
+      // Files from everything on the shelf; what was read, from its lenses.
+      const other = SHELF_KINDS.filter((k) => k !== "lenses" && k !== "quizzes").flatMap((k) => this.shelvedItems(project.id, k).filter((x) => x.shelf === shelf.id))
+        .flatMap((x) => { const o = x as { files?: unknown; file?: unknown }; return [...(Array.isArray(o.files) ? o.files.map((f) => (typeof f === "string" ? f : (f as { path: string }).path)) : []), ...(typeof o.file === "string" ? [o.file] : [])]; });
+      const files = [...new Set([...on.flatMap((l) => l.files), ...other])].slice(0, 20);
+      if (!files.length) throw new Error("this shelf has nothing to quiz on yet");
+      const read = on.map((l) => `- ${l.title}: ${l.tldr ?? l.summary.slice(0, 300)}`).join("\n") || undefined;
+      const q = await this.quiz(project, { files, count: req.count ?? Math.min(8, Math.max(4, on.length + 3)), lensSummary: read });
+      return this.store.put(project.id, "quizzes", { ...q, title: `${shelf.name}: ${q.title}`, shelf: shelf.id });
     }
     const lens = req.lensId ? this.store.get(project.id, "lenses", req.lensId) : undefined;
     const pick = req.weakIds?.length ? new Set(req.weakIds) : undefined;
@@ -643,6 +727,8 @@ export class Learn {
       lensId: lens?.id,
       questions,
       attempts: [],
+      // A quiz on a lens sits on the lens's shelf.
+      shelf: lens?.shelf,
     };
     return this.store.put(project.id, "quizzes", quiz);
   }
@@ -1082,6 +1168,8 @@ export function tighten(l: Lens): Lens {
 }
 
 // ---- lens blocks: the parts of a lens that can be rewritten on their own -----------------------
+
+const SHELF_KINDS: readonly ShelfKind[] = ["lenses", "quizzes", "teachbacks", "walks", "practice", "hunts", "threads"];
 
 const LENS_BLOCKS = ["tldr", "summary", "verdict", "intuition", "concepts", "gotchas", "alsoNoticed"] as const;
 const MAX_EDITS = 10;

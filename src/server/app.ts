@@ -11,7 +11,7 @@ import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { newId, type Collection, type Store } from "../core/store.js";
 import type {
-  AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings,
+  AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind,
 } from "../core/types.js";
 import { browse, Workspace } from "../core/workspace.js";
 import { lensMarkdown, quizMarkdown } from "./export.js";
@@ -236,10 +236,17 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     if (b.name !== undefined && !name) return fail(c, 400, "a shelf needs a name");
     return c.json(store.put(p.id, "shelves", { ...s, name: name ?? s.name, about: b.about?.trim().slice(0, 300) ?? s.about }));
   });
-  /** Put every unshelved lens on a shelf. Shelved lenses are left alone. */
-  api.post("/projects/:pid/shelves/organize", (c) => {
+  const SHELF_KINDS: ShelfKind[] = ["lenses", "quizzes", "teachbacks", "walks", "practice", "hunts", "threads"];
+  const shelfKind = (k: string | undefined): ShelfKind => {
+    if (!k) return "lenses";
+    if (!SHELF_KINDS.includes(k as ShelfKind)) throw new HttpError(400, `not a shelf kind: ${k}`);
+    return k as ShelfKind;
+  };
+  /** Put every unshelved item of one kind (default lenses) on a shelf. Shelved items are left alone. */
+  api.post("/projects/:pid/shelves/organize", async (c) => {
     const p = project(c);
-    return startJob(c, "shelve", p, (l) => l.organize(p), { label: "Organize lenses" });
+    const kind = shelfKind((await body<{ kind?: string }>(c).catch(() => ({}) as { kind?: string })).kind);
+    return startJob(c, "shelve", p, (l) => l.organize(p, kind), { label: `Organize ${kind === "threads" ? "tutor chats" : kind}` });
   });
   api.post("/projects/:pid/shelves/:id/rework", (c) => {
     const p = project(c);
@@ -252,17 +259,19 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const { from } = await body<{ from?: string[] }>(c);
     return c.json(offline().mergeShelves(p, c.req.param("id"), from ?? []));
   });
-  api.put("/projects/:pid/lenses/:id/shelf", async (c) => {
+  /** Move an item to a shelf by hand (pinned), or to Unshelved with null. `:kind` is a collection (lenses, quizzes...). */
+  api.put("/projects/:pid/:kind{lenses|quizzes|teachbacks|walks|practice|hunts|threads}/:id/shelf", async (c) => {
     const p = project(c);
     const { shelf } = await body<{ shelf?: string | null }>(c);
-    return c.json(offline().moveLens(p, c.req.param("id"), shelf ?? null));
+    return c.json(offline().moveItem(p, shelfKind(c.req.param("kind")), c.req.param("id"), shelf ?? null));
   });
-  api.post("/projects/:pid/lenses/:id/reshelve", async (c) => {
+  api.post("/projects/:pid/:kind{lenses|quizzes|teachbacks|walks|practice|hunts|threads}/:id/reshelve", async (c) => {
     const p = project(c);
+    const kind = shelfKind(c.req.param("kind"));
     const id = c.req.param("id");
-    if (!store.get(p.id, "lenses", id)) return fail(c, 404, "lens not found");
+    if (!store.get(p.id, kind, id)) return fail(c, 404, "item not found");
     const { steer } = await body<{ steer?: string }>(c);
-    return startJob(c, "shelve", p, (l) => l.reshelve(p, id, steer), { label: `Re-shelve · ${titleOf(p.id, "lenses", id)}`, target: id });
+    return startJob(c, "shelve", p, (l) => l.reshelve(p, kind, id, steer), { label: `Re-shelve · ${titleOf(p.id, kind, id) || kind}`, target: id });
   });
 
   /** Rewrite one block of a lens in place (from a selection and an instruction); undo takes it back. */
