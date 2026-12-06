@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Fixes:
+
+- VS Code: the panel no longer stays blank after the server under it goes away. With several windows open, the
+  server belongs to the window that started it; when that window reloads (a VS Code update reloads every window)
+  or swaps in a newer server, the other windows' panels showed a dead page until you closed them. The extension
+  now notices: it starts a server again and reloads the panel, and a panel whose app never came up is reloaded
+  the next time you open it.
+
 ## 0.6.0 (2026-12-06)
 
 New:
