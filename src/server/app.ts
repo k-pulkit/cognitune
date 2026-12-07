@@ -13,6 +13,7 @@ import { newId, type Collection, type Store } from "../core/store.js";
 import type {
   AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind,
 } from "../core/types.js";
+import { projectNames } from "../core/nameIndex.js";
 import { browse, Workspace } from "../core/workspace.js";
 import { lensMarkdown, quizMarkdown } from "./export.js";
 
@@ -156,6 +157,18 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   api.get("/projects/:pid/tree", (c) => c.json(new Workspace(project(c)).tree()));
   api.get("/projects/:pid/file", (c) => c.json(new Workspace(project(c)).read(c.req.query("path") ?? "")));
+  // Names in the project's code, for completions; `exclude` (repeatable) leaves files out.
+  api.get("/projects/:pid/names", (c) => {
+    const ws = new Workspace(project(c));
+    const exclude = (c.req.queries("exclude") ?? []).flatMap((f) => {
+      try {
+        return [ws.guard(f)];
+      } catch {
+        return [];
+      }
+    });
+    return c.json(projectNames(ws, exclude));
+  });
   api.get("/projects/:pid/repos", (c) => c.json(new Workspace(project(c)).repos()));
   api.get("/projects/:pid/refs", (c) => c.json(new Workspace(project(c)).refs(c.req.query("repo") || undefined)));
   api.get("/projects/:pid/diff", (c) => {

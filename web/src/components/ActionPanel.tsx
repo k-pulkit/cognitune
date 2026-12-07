@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NameBox } from "@/components/NameBox";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -311,13 +312,13 @@ export function ActionPanel({
           <>
             <section>
               <div className="label">Explain it to a new teammate</div>
-              <textarea
-                className="input min-h-[180px] resize-y"
+              <NameBox
+                minHeight={180}
                 placeholder="What does this code do, how, and why this way? What would surprise someone? Write it before you look anything up."
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={setText}
               />
-              <p className="mt-1 text-xs text-muted">Graded 1-5 against the code: what you got right, what you missed, what is wrong. 4+ counts as understood.</p>
+              <p className="mt-1 text-xs text-muted">Type a name like state. or start_ for completions from the repo. Graded 1-5 against the code: what you got right, what you missed, what is wrong. 4+ counts as understood.</p>
             </section>
             <Button variant="primary" className="w-full" icon={<GraduationCap className="h-4 w-4" />} disabled={noFiles || job.busy || text.trim().length < 20} onClick={() => one("teachbacks", { files, text, diff }, "teach")}>
               Grade my explanation

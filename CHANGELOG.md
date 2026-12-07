@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+New:
+
+- **Name completions from the whole repo** in the practice editor, the teach-back box and the bug-hunt reasons.
+  Type `state.` for the attributes seen after `state` anywhere in the repo, or start a name for the functions,
+  classes and variables it uses. Names in the file you are editing come first. In a practice, the original
+  versions of the files with holes are left out, so completion never hands you a hole's answer. In the
+  teach-back and bug-hunt boxes ordinary words do not open the list; Ctrl+Space shows every name.
+- **The rest of the repo in the practice tree**: under the practice's own files, a Repo section lets you open any
+  file read-only to read around the code. A practice file opens your copy.
+
 ## 0.6.1 (2026-12-06)
 
 Fixes:

@@ -43,7 +43,8 @@ export function FileTree({
 }: {
   roots: TreeNode[];
   selected: string[];
-  onToggle: (paths: string[], on: boolean) => void;
+  /** Without it the tree has no tick boxes: browse only. */
+  onToggle?: (paths: string[], on: boolean) => void;
   openFile: string | null;
   onOpen: (path: string) => void;
   levels?: Map<string, FileLevel>;
@@ -116,7 +117,7 @@ export function FileTree({
           }}
         >
           <ChevronRight className={clsx("h-3.5 w-3.5 shrink-0 text-muted transition", n.kind === "file" && "invisible", isOpen && "rotate-90")} />
-          <input
+          {onToggle && <input
             type="checkbox"
             className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[rgb(var(--accent))]"
             checked={all}
@@ -126,7 +127,7 @@ export function FileTree({
             onClick={(e) => e.stopPropagation()}
             onChange={() => onToggle(files, !all)}
             title={n.kind === "dir" ? `Tick all ${files.length} files` : "Use as context"}
-          />
+          />}
           <Icon className={clsx("h-4 w-4 shrink-0", "text-muted")} />
           <span className="truncate">{n.name}</span>
           {level && level !== "new" && <span title={level} className={clsx("ml-auto h-1.5 w-1.5 shrink-0 rounded-full", LEVEL_DOT[level])} />}

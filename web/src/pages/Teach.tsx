@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NameBox } from "@/components/NameBox";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, CircleDashed, FileCode2, GraduationCap, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -82,7 +83,7 @@ export function TeachPage() {
             <Button className="mt-3" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setAgain("")}>Try again</Button>
           ) : (
             <>
-              <textarea className="input mt-3 min-h-[160px]" value={again} onChange={(e) => setAgain(e.target.value)} autoFocus />
+              <NameBox className="mt-3" minHeight={160} value={again} onChange={setAgain} autoFocus />
               <Button
                 variant="primary"
                 className="mt-2"

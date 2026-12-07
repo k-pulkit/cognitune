@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NameBox } from "@/components/NameBox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bug, CheckCircle2, CircleAlert, CircleDashed, Search, Trash2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -91,11 +92,13 @@ export function HuntPage() {
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <input
-                  className="input mt-2"
+                <NameBox
+                  className="mt-2"
+                  minHeight={0}
+                  single
                   placeholder="What is wrong, and what does it break?"
                   value={m.why}
-                  onChange={(e) => save(list.map((x, j) => (j === i ? { ...x, why: e.target.value } : x)))}
+                  onChange={(v) => save(list.map((x, j) => (j === i ? { ...x, why: v } : x)))}
                 />
               </div>
             ))}

@@ -10,7 +10,10 @@ import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state"
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { ArrowLeft, Check, Eye, EyeOff, FileCode2, Folder, Lightbulb, Lock, RotateCcw, Send, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Hole, Practice, PracticeFile } from "@core/types";
+import type { FileContent, Hole, Practice, PracticeFile, TreeNode } from "@core/types";
+import { namesIn, type Names } from "@core/names";
+import { nameSource, useNames } from "@/lib/complete";
+import { FileTree } from "@/components/FileTree";
 import { del, get, put, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { useIsDark } from "@/lib/theme";
@@ -136,6 +139,29 @@ export function PracticePage() {
   const view = useRef<EditorView | null>(null);
   const jump = useRef<Hole | null>(null);
   const lang = useLanguage(cur ?? undefined);
+  // The rest of the repo, to read around (opens read-only; a practice file opens your copy).
+  const repoTree = useQuery({ queryKey: ["tree", project.id, project.contexts], queryFn: () => get<TreeNode[]>(`/projects/${project.id}/tree`) });
+  const inPractice = !!cur && files.some((f) => f.path === cur);
+  const repoFile = useQuery({
+    queryKey: ["file", project.id, cur],
+    queryFn: () => get<FileContent>(`/projects/${project.id}/file?path=${encodeURIComponent(cur!)}`),
+    enabled: !!cur && !!p && !inPractice,
+  });
+  // Completions: names from the repo, minus the originals of the files with holes (a name used only
+  // inside a hole stays hidden), plus the other practice files as you have them now.
+  const holed = useMemo(() => files.filter((f) => holes.some((h) => h.file === f.path)).map((f) => f.path), [files, holes]);
+  const names = useNames(holed);
+  const others = useRef<Names | undefined>();
+  others.current = useMemo(
+    () => (texts ? namesIn(files.filter((f) => f.path !== cur).map((f) => texts[f.path] ?? f.attempt).join("\n")) : undefined),
+    [texts, files, cur],
+  );
+  // One source object for the editor's life: CodeMirror matches results to the source that made them,
+  // so a new function per lookup would leave every result unclaimed and the list would never open.
+  const completions = useMemo(() => {
+    const data = [{ autocomplete: nameSource(names, { extra: others }) }];
+    return EditorState.languageData.of(() => data);
+  }, [names]);
 
   useEffect(() => {
     if (!p || texts) return;
@@ -156,8 +182,8 @@ export function PracticePage() {
   const holesIn = (file: string) => holes.filter((h) => h.file === file);
   const editable = !!cur && holesIn(cur).length > 0;
   const extensions = useMemo(
-    () => [...lang, holeLines, ...(editable ? [] : [EditorState.readOnly.of(true), EditorView.editable.of(false)])],
-    [lang, editable],
+    () => [...lang, completions, holeLines, ...(editable ? [] : [EditorState.readOnly.of(true), EditorView.editable.of(false)])],
+    [lang, completions, editable],
   );
 
   if (pr.isLoading) return <div className="p-8"><Spinner /></div>;
@@ -165,7 +191,7 @@ export function PracticePage() {
   if (!texts || !cur) return <div className="p-8"><Spinner /></div>;
 
   const reviewOf = (hid: number) => p.review?.holes.find((r) => r.id === hid);
-  const curFile = files.find((f) => f.path === cur)!;
+  const curFile = files.find((f) => f.path === cur);
 
   const onChange = (v: string) => {
     setTexts((t) => ({ ...t!, [cur]: v }));
@@ -245,8 +271,12 @@ export function PracticePage() {
   const left = (
     <div className="flex h-full flex-col bg-side">
       <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Files · {files.length}</div>
-      <div className="min-h-0 flex-1 overflow-auto pb-3">{[...tree.kids.values()].map((k) => fileRow(k, 0))}</div>
-      <p className="border-t border-line px-3 py-2 text-[11px] text-muted">Numbers are holes to fill. <Lock className="inline h-3 w-3" /> files are context, read only.</p>
+      <div className="max-h-[45%] shrink-0 overflow-auto pb-2">{[...tree.kids.values()].map((k) => fileRow(k, 0))}</div>
+      <p className="border-y border-line px-3 py-2 text-[11px] text-muted">Numbers are holes to fill. <Lock className="inline h-3 w-3" /> files are context, read only.</p>
+      <div className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted" title="Read around the code. Files open read-only; a practice file opens your copy.">Repo</div>
+      <div className="min-h-0 flex-1">
+        {repoTree.data && <FileTree roots={repoTree.data} selected={[]} openFile={cur} onOpen={open} />}
+      </div>
     </div>
   );
 
@@ -258,7 +288,7 @@ export function PracticePage() {
         {editable ? (
           <span className="flex shrink-0 items-center gap-1">{saved ? <><Check className="h-3.5 w-3.5 text-good" /> saved</> : "saving..."}</span>
         ) : (
-          <span className="flex shrink-0 items-center gap-1"><Lock className="h-3 w-3" /> context, read only</span>
+          <span className="flex shrink-0 items-center gap-1"><Lock className="h-3 w-3" /> {curFile ? "context, read only" : "from the repo, read only"}</span>
         )}
         <span className="ml-auto hidden shrink-0 lg:inline">A copy in cognitune; your folder is not touched</span>
       </div>
@@ -266,7 +296,7 @@ export function PracticePage() {
         <div className="absolute inset-0">
           <CodeMirror
             key={cur}
-            value={texts[cur] ?? curFile.attempt}
+            value={curFile ? texts[cur] ?? curFile.attempt : repoFile.data?.text ?? ""}
             onChange={onChange}
             theme={dark ? oneDark : "light"}
             extensions={extensions}
@@ -289,7 +319,7 @@ export function PracticePage() {
     <div className="flex h-full flex-col bg-panel">
       <div className="border-b border-line px-3 py-1.5 text-xs font-medium">Original (holes marked)</div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <CodeView text={curFile.original} lang={guessLang(cur)} marks={holesIn(cur).map((h) => ({ from: h.startLine, to: h.endLine, cls: "hole" }))} />
+        <CodeView text={curFile?.original ?? ""} lang={guessLang(cur)} marks={holesIn(cur).map((h) => ({ from: h.startLine, to: h.endLine, cls: "hole" }))} />
       </div>
     </div>
   );
@@ -384,7 +414,7 @@ export function PracticePage() {
     </div>
   );
 
-  const center = showOriginal ? <Split id="practice-orig" side="right" initial={520} min={300} max={1000} left={editor} right={original} /> : editor;
+  const center = showOriginal && curFile ? <Split id="practice-orig" side="right" initial={520} min={300} max={1000} left={editor} right={original} /> : editor;
   return (
     <Split
       id="practice-holes"
