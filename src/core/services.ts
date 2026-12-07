@@ -1,10 +1,11 @@
+import type { z } from "zod/v4";
 import type { Agent } from "./agent/index.js";
 import {
   makeCard, openMisconceptions, progress as progressOf, recordMisconception, resolveMisconception,
 } from "./insights.js";
 import * as P from "./prompts.js";
-import type { TaskName } from "./schemas.js";
-import { askStructured, issueOf } from "./structured.js";
+import { check, parseJson, run, systemPrompt, type Task } from "./model.js";
+import * as T from "./tasks.js";
 import { THREAD_MESSAGE_CAP, ReplyCache } from "./storage.js";
 import { newId, type Store } from "./store.js";
 import type {
@@ -45,32 +46,31 @@ export class Learn {
   }
 
   /**
-   * One model call, parsed and checked. `cache` reuses an earlier reply to the exact same prompt
-   * (a lens on an unchanged file is free the second time).
+   * One task, one checked value (see model.ts). `cache` reuses an earlier reply to the exact same
+   * prompt (a lens on an unchanged file is free the second time); `plan` runs the outline planner
+   * first when "Plan first" is on.
    */
-  private async ask<T>(
-    ws: Workspace, tasks: TaskName[], system: string, prompt0: string, opts: { cache?: boolean; plan?: boolean; role?: "plan" | "write" } = {},
-  ): Promise<T> {
+  private async ask<S extends z.ZodType>(
+    ws: Workspace, t: Task<S>, prompt0: string, opts: { cache?: boolean; plan?: boolean } = {},
+  ): Promise<z.output<S>> {
     // The cache first: a hit needs no planner call either.
-    const key = opts.cache ? this.cache.key(this.agent.name, system, prompt0) : "";
+    const key = opts.cache ? this.cache.key(this.agent.name, systemPrompt(t), prompt0) : "";
     const hit = key ? this.cache.get(key) : undefined;
     if (hit) {
       try {
-        const v = P.parseJson<T>(hit);
-        if (!issueOf(tasks, v)) return v;
+        const c = check(t, parseJson(hit));
+        if ("value" in c) return c.value;
       } catch {
-        /* bad entry: ask again */
+        /* a bad entry: ask again */
       }
     }
     let prompt = prompt0;
     if (opts.plan && this.settings()["generate.plan"]) {
       // Plan first, then write: the planner (a stronger model when one is set) outlines, the writer follows.
-      const o = await this.ask<{ outline: string }>(ws, ["plan"], P.planSystem(system), prompt0, { role: "plan" });
+      const o = await this.ask(ws, T.plan(t), prompt0);
       prompt = `${prompt0}\n\nPLAN (from the planner; follow it):\n${o.outline}`;
     }
-    const { value, text } = await askStructured<T>(
-      this.agent, { system, prompt, cwd: ws.project.root, role: opts.role }, tasks, { native: this.settings()["agent.structured"] },
-    );
+    const { value, text } = await run(this.agent, t, prompt, { cwd: ws.project.root, native: this.settings()["agent.structured"] });
     if (key) this.cache.set(key, text);
     return value;
   }
@@ -151,12 +151,11 @@ export class Learn {
       steer,
       notes: this.notes(ws, files),
     };
-    const tasks: TaskName[] = ["lens", ...(sketch ? ["lensSketch" as const] : []), ...(trace ? ["lensTrace" as const] : [])];
     const cache = !old && !sketch;
     const raw = this.settings()["generate.plan"]
       ? await this.lensStaged(ws, { question, files, depth, extras, sketch: !!sketch, trace, cache })
-      : await this.ask<Record<string, unknown>>(
-          ws, tasks, P.lensSystem({ sketch: !!sketch, trace, depth }), P.lensPrompt(question, this.bundle(ws, files), extras), { cache },
+      : await this.ask(
+          ws, T.lens({ sketch: !!sketch, trace, depth }), P.lensPrompt(question, this.bundle(ws, files), extras), { cache },
         );
     const lens: Lens = {
       id: newId(),
@@ -224,8 +223,8 @@ export class Learn {
       l.gotchas?.length && `Gotchas:\n${l.gotchas.map((g) => `- ${g}`).join("\n")}`,
       ...(l.followUps ?? []).map((f) => `Earlier follow-up: ${f.question}\nAnswer: ${f.answer.slice(0, 1200)}`),
     ].filter(Boolean).join("\n\n").slice(0, 12_000);
-    const raw = await this.ask<Record<string, unknown>>(
-      ws, ["lensMore"], P.lensMoreSystem(l.depth), P.lensMorePrompt(question, lesson, this.bundle(ws, files), this.notes(ws, files)),
+    const raw = await this.ask(
+      ws, T.lensMore({ depth: l.depth }), P.lensMorePrompt(question, lesson, this.bundle(ws, files), this.notes(ws, files)),
     );
     const known = new Set(l.concepts.map((c) => c.term.toLowerCase()));
     const concepts = arr(raw.concepts).map((c) => {
@@ -263,8 +262,8 @@ export class Learn {
     if (!instruction) throw new Error("say how to change it first");
     const block = String(req.block ?? "");
     if (!blockIds(l).includes(block)) throw new Error(`this lens has no block "${block}"`);
-    const raw = await this.ask<{ block: Record<string, unknown> }>(
-      ws, ["lensRevise"], P.lensReviseSystem(l.depth),
+    const raw = await this.ask(
+      ws, T.lensRevise({ depth: l.depth, block }),
       P.lensRevisePrompt({
         question: l.question, lesson: lessonText(l, ws, { skip: block, max: 16_000 }), id: block, block: blockForModel(l, block, ws),
         selection: req.selection?.trim().slice(0, 2000) || undefined, instruction, code: this.bundle(ws, l.files),
@@ -299,15 +298,14 @@ export class Learn {
     const reason = x.rework
       ? "The reader asked for a rework with the steer below. The code may also have changed; check it."
       : `The code changed since the lesson was written${changedFiles.length ? `, in: ${changedFiles.map((f) => ws.rel(f)).join(", ")}` : ""}.`;
-    const plan = await this.ask<Record<string, unknown>>(
-      ws, ["lensUpdate"], P.lensUpdateSystem(depth),
+    const plan = await this.ask(
+      ws, T.lensUpdate({ depth }),
       P.lensUpdatePrompt({ question: old.question, blocks: lessonText(old, ws, { max: 40_000 }), reason, steer: x.steer, code }),
-      { role: "plan" },
     );
     const steerNote = x.steer ? `\nThe reader's steer for the whole lesson: ${x.steer}` : "";
     const lesson = lessonText(old, ws, { max: 16_000 });
-    const reviseOne = (base: Lens, block: string, change: string) => () => this.ask<{ block: Record<string, unknown> }>(
-      ws, ["lensRevise"], P.lensReviseSystem(depth),
+    const reviseOne = (base: Lens, block: string, change: string) => () => this.ask(
+      ws, T.lensRevise({ depth, block }),
       P.lensRevisePrompt({ question: old.question, lesson, id: block, block: blockForModel(base, block, ws), instruction: change + steerNote, code }),
     ).then((r) => ({ block, raw: r.block ?? {} }));
 
@@ -338,8 +336,8 @@ export class Learn {
     const stepJobs = slots.flatMap((sl, i) => (sl.change ? [reviseOne(draft, `step:${i}`, sl.change)] : []));
     const freshAt = slots.flatMap((sl, i) => (sl.fresh ? [i] : []));
     const freshJob = freshAt.length
-      ? [() => this.ask<{ steps: Record<string, unknown>[] }>(
-          ws, ["lensSteps"], P.lensStepsSystem({ depth }),
+      ? [() => this.ask(
+          ws, T.lensSteps({ depth }),
           P.lensWritePrompt(old.question, { title: old.title, tldr: old.tldr, steps: freshAt.map((i) => slots[i].fresh) }, code, {
             steps: [0, freshAt.length - 1], titles: draft.deepDives.map((d) => d.title), steer: x.steer,
           }),
@@ -400,24 +398,23 @@ export class Learn {
     x: { question: string; files: string[]; depth: P.LensDepth; extras: P.LensExtras; sketch: boolean; trace: boolean; cache: boolean },
   ): Promise<Record<string, unknown>> {
     const code = this.bundle(ws, x.files);
-    const plan = await this.ask<Record<string, unknown>>(
-      ws, ["lensPlan"], P.lensPlanSystem({ depth: x.depth, trace: x.trace }), P.lensPrompt(x.question, code, x.extras),
-      { cache: x.cache, role: "plan" },
+    const plan = await this.ask(
+      ws, T.lensPlan({ depth: x.depth }), P.lensPrompt(x.question, code, x.extras),
+      { cache: x.cache },
     );
     // The plan may run over the budget; more steps than the depth allows is the main cause of a long page.
     const planned = arr(plan.steps).map((st) => st as Record<string, unknown>).slice(0, P.SCREENS[x.depth].maxSteps);
-    const introTasks: TaskName[] = ["lensIntro", ...(x.sketch ? ["lensSketch" as const] : []), ...(x.trace ? ["lensTrace" as const] : [])];
     const chunk = x.depth === "overview" ? 4 : 3;
     const ranges: [number, number][] = [];
     for (let i = 0; i < planned.length; i += chunk) ranges.push([i, Math.min(planned.length, i + chunk) - 1]);
 
     const jobs: (() => Promise<unknown>)[] = [
-      () => this.ask<Record<string, unknown>>(
-        ws, introTasks, P.lensIntroSystem({ depth: x.depth, sketch: x.sketch, trace: x.trace }),
+      () => this.ask(
+        ws, T.lensIntro({ depth: x.depth, sketch: x.sketch, trace: x.trace }),
         P.lensWritePrompt(x.question, plan, code, { extras: x.extras }), { cache: x.cache },
       ),
-      ...ranges.map((r) => () => this.ask<{ steps: Record<string, unknown>[] }>(
-        ws, ["lensSteps"], P.lensStepsSystem({ depth: x.depth }),
+      ...ranges.map((r) => () => this.ask(
+        ws, T.lensSteps({ depth: x.depth }),
         P.lensWritePrompt(x.question, plan, code, { steps: r, titles: planned.slice(0, r[0]).map((st) => str(st.title, 200)), steer: x.extras.steer }), { cache: x.cache },
       )),
     ];
@@ -557,8 +554,8 @@ export class Learn {
     for (let i = 0; i < todo.length; i += 40) {
       const batch = todo.slice(i, i + 40);
       const st = this.shelfState(pid, kind);
-      const raw = await this.ask<{ newShelves?: unknown[]; place: unknown[] }>(
-        ws, ["shelve"], P.shelveSystem(), P.shelvePrompt(st.text, batch.map((x) => this.itemCard(ws, kind, x)).join("\n")),
+      const raw = await this.ask(
+        ws, T.shelve(), P.shelvePrompt(st.text, batch.map((x) => this.itemCard(ws, kind, x)).join("\n")),
       );
       const keys = new Map<string, string>();
       for (const n of arr(raw.newShelves).map((v) => v as Record<string, unknown>)) {
@@ -571,7 +568,7 @@ export class Learn {
       const want = new Set(batch.map((x) => x.id));
       const ids = new Set(this.store.list(pid, "shelves").map((s) => s.id));
       for (const pl of arr(raw.place).map((v) => v as Record<string, unknown>)) {
-        const xid = str(pl.lens, 40) || str(pl.item, 40);
+        const xid = str(pl.item, 40);
         const target = keys.get(str(pl.shelf, 40)) ?? str(pl.shelf, 40);
         const x = want.has(xid) ? (this.store.get(pid, kind, xid) as (Shelved & { id: string }) | undefined) : undefined;
         if (!x || !ids.has(target)) continue;
@@ -645,9 +642,8 @@ export class Learn {
     const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
     if (!x) throw new Error("item not found");
     const st = this.shelfState(pid);
-    // shelveOne may go native: every field read from this reply must be in SCHEMAS.shelveOne (see COMPLETE).
-    const raw = await this.ask<Record<string, unknown>>(
-      ws, ["shelveOne"], P.shelveOneSystem(), P.shelveOnePrompt(st.text, this.itemCard(ws, kind, x, true), steer?.trim().slice(0, 1000) || undefined),
+    const raw = await this.ask(
+      ws, T.shelveOne(), P.shelveOnePrompt(st.text, this.itemCard(ws, kind, x, true), steer?.trim().slice(0, 1000) || undefined),
     );
     let target = str(raw.shelf, 40);
     if (target === "new" || !st.ids.has(target)) {
@@ -691,8 +687,8 @@ export class Learn {
     const files = [...new Set((req.files.length ? req.files : lens?.files ?? weakFiles).map((f) => ws.guard(f)))];
     if (!files.length && !weak.length) throw new Error("pick at least one file");
     const n = Math.min(Math.max(req.count ?? (weak.length || this.settings()["quiz.questions"]), 1), 10);
-    const raw = await this.ask<Record<string, unknown>>(
-      ws, ["quiz"], P.quizSystem(n),
+    const raw = await this.ask(
+      ws, T.quiz(n),
       P.quizPrompt(this.bundle(ws, files), this.diffText(ws, req.diff ?? lens?.diff, files), req.lensSummary ?? lens?.summary, weak.map((m) => ({ id: m.id, text: m.text }))),
       { plan: true },
     );
@@ -729,8 +725,7 @@ export class Learn {
     if (!quiz) throw new Error("quiz not found");
     const byId = new Map(answers.map((a) => [a.qid, a]));
     const items = quiz.questions.map((q) => ({ qid: q.id, question: q.prompt, answer: str(byId.get(q.id)?.answer, 4000) }));
-    // grade may go native: every field read from this reply must be in SCHEMAS.grade (see COMPLETE).
-    const raw = await this.ask<{ grades?: unknown[] }>(ws, ["grade"], P.gradeSystem(), P.gradePrompt(items, this.bundle(ws, quiz.files)));
+    const raw = await this.ask(ws, T.grade(), P.gradePrompt(items, this.bundle(ws, quiz.files)));
     const got = new Map(arr(raw.grades).map((g) => {
       const o = g as Record<string, unknown>;
       return [str(o.qid, 20), o] as const;
@@ -791,7 +786,7 @@ export class Learn {
       (concept ? `CONCEPT TO PRACTISE: ${concept}\n\n` : "") +
       `CODE FILES (holes may be cut from these):\n${this.bundle(ws, code)}` +
       (paths.length > code.length ? `\n\nCONTEXT FILES (read only, no holes):\n${this.bundle(ws, paths.filter((f) => DATA.test(f)))}` : "");
-    const raw = await this.ask<{ concept?: unknown; holes?: unknown[] }>(ws, ["practice"], P.practiceSystem(level, !!concept, code.length > 1), prompt, { plan: true });
+    const raw = await this.ask(ws, T.practice(level, !!concept, code.length > 1), prompt, { plan: true });
     // Match each hole to a file by the path the model saw; one code file needs no path.
     const byFile = new Map<string, unknown[]>();
     for (const h of arr(raw.holes)) {
@@ -840,7 +835,7 @@ export class Learn {
     const parts = p.files!
       .map((f) => ({ rel: ws.rel(f.path), original: f.original, attempt: f.attempt, holes: p.holes.filter((h) => h.file === f.path) }))
       .filter((f) => f.holes.length);
-    const raw = await this.ask<{ summary?: unknown; holes?: unknown[] }>(ws, ["review"], P.reviewSystem(), P.reviewPrompt(parts));
+    const raw = await this.ask(ws, T.review(), P.reviewPrompt(parts));
     const got2 = new Map(arr(raw.holes).map((h) => [num((h as Record<string, unknown>).id), h as Record<string, unknown>]));
     const holes: HoleReview[] = p.holes.map((h) => {
       const o = got2.get(h.id) ?? {};
@@ -858,9 +853,8 @@ export class Learn {
     if (!files.length) throw new Error("pick at least one file");
     const text = (req.text ?? "").trim().slice(0, 20_000);
     if (text.length < 20) throw new Error("write a few sentences first");
-    // teachback may go native: every field read from this reply must be in SCHEMAS.teachback (see COMPLETE).
-    const raw = await this.ask<Record<string, unknown>>(
-      ws, ["teachback"], P.teachbackSystem(), P.teachbackPrompt(text, this.bundle(ws, files), this.diffText(ws, req.diff, files)),
+    const raw = await this.ask(
+      ws, T.teachback(), P.teachbackPrompt(text, this.bundle(ws, files), this.diffText(ws, req.diff, files)),
     );
     const t: Teachback = {
       id: newId(), projectId: project.id, createdAt: now(), files, fileHashes: this.hashes(ws, files), text, diff: req.diff,
@@ -900,9 +894,8 @@ export class Learn {
     // The hint ladder climbs one step per tutor turn, and starts again after a "tell me".
     const since = t.messages.slice(t.messages.map((m) => m.hintLevel === 4).lastIndexOf(true) + 1);
     const level = Math.min(3, since.filter((m) => m.role === "tutor").length + 1);
-    // tutor may go native: every field read from this reply must be in SCHEMAS.tutor (see COMPLETE).
-    const raw = await this.ask<{ reply?: unknown }>(
-      ws, ["tutor"], P.tutorSystem(level, tell),
+    const raw = await this.ask(
+      ws, T.tutor(level, tell),
       P.tutorPrompt(t.messages, this.bundle(ws, t.files), this.notes(ws, t.files), this.diffText(ws, t.diff, t.files)),
     );
     t.messages.push({ role: "tutor", text: str(raw.reply, 8000), at: now(), hintLevel: tell ? 4 : level });
@@ -922,13 +915,13 @@ export class Learn {
     let rawBlocks: unknown[];
     if (this.settings()["generate.plan"]) {
       // Planner picks the blocks and the examples; the writer teaches a few blocks per call, side by side.
-      const plan = await this.ask<{ blocks: Record<string, unknown>[] }>(ws, ["walkPlan"], P.walkPlanSystem(), `CODE:\n${code}`, { cache: true, role: "plan" });
+      const plan = await this.ask(ws, T.walkPlan(), `CODE:\n${code}`, { cache: true });
       const planned = arr(plan.blocks).slice(0, 14).map((b) => b as Record<string, unknown>);
       const ranges: [number, number][] = [];
       for (let i = 0; i < planned.length; i += 3) ranges.push([i, Math.min(planned.length, i + 3) - 1]);
       const written = await inParallel(
-        ranges.map((r) => () => this.ask<{ blocks: Record<string, unknown>[] }>(
-          ws, ["walkBlocks"], P.walkBlocksSystem(),
+        ranges.map((r) => () => this.ask(
+          ws, T.walkBlocks(),
           P.walkWritePrompt({ blocks: planned }, r, planned.slice(0, r[0]).map((b) => str(b.title, 160)), code), { cache: true },
         )),
         3,
@@ -940,7 +933,7 @@ export class Learn {
       }));
       rawBlocks = planned.map((b, i) => ({ ...b, ...(byIndex.get(i) ?? {}), question: str(byIndex.get(i)?.question, 800) || str(b.question, 800) }));
     } else {
-      rawBlocks = (await this.ask<{ blocks?: unknown[] }>(ws, ["walk"], P.walkSystem(), `CODE:\n${code}`, { cache: true })).blocks ?? [];
+      rawBlocks = (await this.ask(ws, T.walk(), `CODE:\n${code}`, { cache: true })).blocks ?? [];
     }
     const blocks = arr(rawBlocks).map((b) => {
       const o = b as Record<string, unknown>;
@@ -964,8 +957,8 @@ export class Learn {
     const instruction = (req.instruction ?? "").trim().slice(0, 2000);
     if (!instruction) throw new Error("say how to change it first");
     const lesson = w.blocks.map((x, i) => `${i === req.block ? ">> " : ""}Block ${i + 1}, lines ${x.startLine}-${x.endLine}: ${x.title}. ${x.why}`).join("\n");
-    const raw = await this.ask<{ block: Record<string, unknown> }>(
-      ws, ["walkRevise"], P.walkReviseSystem(),
+    const raw = await this.ask(
+      ws, T.walkRevise(),
       P.lensRevisePrompt({
         question: `Walk through ${ws.rel(w.file)} block by block`, lesson, id: `block ${req.block + 1} (lines ${b.startLine}-${b.endLine})`,
         block: { title: b.title, why: b.why, explain: b.explain ?? "", example: b.example ?? "" },
@@ -1005,8 +998,7 @@ export class Learn {
     if (!b) throw new Error("block not found");
     const text = ws.read(w.file).text.split("\n");
     const block = text.slice(b.startLine - 1, b.endLine).map((l, i) => `${String(b.startLine + i).padStart(4)}| ${l}`).join("\n");
-    // walkcheck may go native: every field read from this reply must be in SCHEMAS.walkcheck (see COMPLETE).
-    const raw = await this.ask<Record<string, unknown>>(ws, ["walkcheck"], P.walkcheckSystem(), P.walkcheckPrompt(b.question, answer, block, this.bundle(ws, [w.file])));
+    const raw = await this.ask(ws, T.walkcheck(), P.walkcheckPrompt(b.question, answer, block, this.bundle(ws, [w.file])));
     b.answer = answer.slice(0, 4000);
     b.verdict = answer.trim() ? verdict(raw.verdict) : "wrong";
     b.feedback = str(raw.feedback, 1500);
@@ -1024,7 +1016,7 @@ export class Learn {
     const file = ws.guard(req.file);
     const content = ws.read(file);
     const level = Math.min(3, Math.max(1, Math.round(req.level || 1))) as Hunt["level"];
-    const raw = await this.ask<{ bugs?: unknown[] }>(ws, ["hunt"], P.huntSystem(level), `CODE:\n${this.bundle(ws, [file])}`, { plan: true });
+    const raw = await this.ask(ws, T.hunt(level), `CODE:\n${this.bundle(ws, [file])}`, { plan: true });
     const { text, planted } = plantBugs(content.text, arr(raw.bugs));
     if (!planted.length) throw new Error("the model's bugs did not match the file; try again");
     return this.store.put(project.id, "hunts", {
@@ -1052,8 +1044,8 @@ export class Learn {
     let fa = new Map<number, string>();
     if (found.length || falseAlarms.length) {
       const numbered = h.text.split("\n").map((l, i) => `${String(i + 1).padStart(4)}| ${l}`).join("\n");
-      const raw = await this.ask<{ found?: unknown[]; falseAlarms?: unknown[] }>(
-        ws, ["huntgrade"], P.huntgradeSystem(),
+      const raw = await this.ask(
+        ws, T.huntgrade(),
         P.huntgradePrompt(h.planted, found.map((f) => ({ line: f.mark.line, why: f.mark.why, bugLine: f.bug.line })), falseAlarms, numbered),
       );
       fb = new Map(arr(raw.found).map((x) => [num((x as Record<string, unknown>).line) ?? 0, str((x as Record<string, unknown>).feedback, 1000)]));
@@ -1080,8 +1072,8 @@ export class Learn {
       .filter((f) => /(^|\/)(readme|architecture|contributing|design)[^/]*\.md$/i.test(ws.rel(f)))
       .slice(0, 3);
     const docText = docs.length ? ws.bundle(docs, 24_000) : "";
-    const raw = await this.ask<Record<string, unknown>>(
-      ws, ["path"], P.pathSystem(), P.pathPrompt(rels, req.hubs.slice(0, 20).map((f) => ws.rel(f)), docText, req.goal?.trim()),
+    const raw = await this.ask(
+      ws, T.path(), P.pathPrompt(rels, req.hubs.slice(0, 20).map((f) => ws.rel(f)), docText, req.goal?.trim()),
       { cache: true, plan: true },
     );
     const stops = arr(raw.stops).map((s) => {

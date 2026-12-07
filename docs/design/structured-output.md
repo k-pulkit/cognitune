@@ -1,6 +1,8 @@
 # Structured output
 
-Status: accepted (2026-12-07). Picks as recommended; see "Decisions".
+Status: superseded (2026-12-07) by [model-calls.md](model-calls.md): one task object per task, and
+every task may go native. `schemas.ts`, `structured.ts`, `COMPLETE` and the drift guard below are gone.
+Kept for the verified facts about the Claude CLI.
 
 ## Contents
 
@@ -154,6 +156,75 @@ today's behaviour everywhere. In Settings > Model.
 - Claude adapter: the arguments carry `--json-schema` only when a schema is set; the reply is read
   from `structured_output`; `is_error` and a missing field throw. A fake `claude` script stands in.
 - Opt-in: `COGNITUNE_TEST_CLAUDE=1` runs one real `claude -p --json-schema` call.
+
+## Phase 2: planner calls
+
+Status: built (2026-12-07), with `lensUpdate` added; then replaced the same day by [model-calls.md](model-calls.md).
+
+### Why the planners
+
+With "Plan first" on (the default), a stronger model plans each lens and walkthrough before the
+writer writes it. The short outline planner (`plan`) is already native. The two structured planners
+are not:
+
+| Task | What it decides | Prompt asks for | Schema lists |
+|---|---|---|---|
+| `lensPlan` | the lesson's steps: file, lines, title, what each covers, pitfall, part | 11 top-level fields; 11 per step; concepts, intuition, next steps | `title`, `tldr`, `steps[].title` |
+| `walkPlan` | the reading order: blocks with lines, title, what each covers, a question idea | 6 per block | `startLine`, `endLine`, `title` |
+| `lensUpdate` | on a refresh or rework at the same depth (always, not only with "Plan first"): which blocks change, and the new step list | note, title, tldr, whyItMatters, blocks; steps that keep, rewrite or add | `note`, `blocks`, `steps` as open records |
+
+A planner reply is short and full of structure (line numbers, file paths, lists), which is what
+native output is good at, and a bad plan spoils the whole item: a step planned at the wrong lines
+gives a whole step of wrong links. The long lesson text stays prompted.
+
+### What "complete" means for a planner
+
+The services read a few fields directly (`lensStaged` reads `title`, `tldr`, `whyItMatters`,
+`verdict`, `alsoNoticed`, `concepts`, `gotchas`, `nextSteps`, and per step `title`, `file`, `line`,
+`startLine`, `endLine`, `covers`, `why`, `pitfall`, `part`). But the **whole plan** is also sent to
+the writer calls as JSON (`lensWritePrompt`, `walkWritePrompt`). So a complete planner schema lists
+every field the planner prompt asks for, not only the ones the code reads: `reader`, `intuition`,
+and per step `example`, `edge` and `check` reach the writer only through the plan.
+
+### Steps
+
+1. **Complete the two schemas** from the prompts' JSON shapes (`lensPlanSystem`, `walkPlanSystem`).
+   Required: only what the services cannot do without (`title`, `tldr`, `steps` with `title`, `file`,
+   `startLine`, `endLine`; walk `blocks` with `startLine`, `endLine`, `title`). Everything else
+   `nullish`, as for the first complete tasks, so the prompted path takes the same replies as today.
+2. **A drift guard for every complete task.** A test reads the keys out of each complete task's
+   prompt "JSON shape" block and checks the task's schema lists all of them (nested ones too). A
+   prompt that gains a field without the schema fails the test, so a native reply can never drop a
+   field silently. This also covers the six tasks already native.
+3. **Add `lensPlan`, `walkPlan` and `lensUpdate` to `COMPLETE`.** A `lensUpdate` step is one flat
+   object with every field optional (`keep`, `from`, `new`, `change` and the planned step's fields),
+   since the prompt mixes three kinds of step.
+4. **Tests.** The fake agent's native mode keeps only the fields the schema lists, as the Claude CLI
+   does. A staged lens, its rework and a walkthrough through the native fake come out equal to the
+   prompted run. Removing one field (`part`) from a schema fails both this test and the drift guard.
+
+The drift guard found one gap in the first set at once: the `shelveOne` prompt asks for `why`,
+which the schema did not list. Nothing reads it, but it is the model's reason, so it is now listed.
+5. **One real check, by hand.** Make the same lens on the demo repo with structured replies on and
+   off (haiku as writer and planner, so it stays cheap): compare the plan's fields, the step links,
+   and the time.
+
+### Decisions
+
+- **The reply cache stays as it is.** Both planners are cached. A cached prompted reply has every
+  field; a cached native reply has every field the schema lists, which the drift guard makes the
+  same set. So either reply serves either path, and the cache key does not need the path.
+- **No step-count limit in the schema.** The depth's step budget stays in the prompt, and the
+  services already cut extra steps (`SCREENS[depth].maxSteps`).
+- **Trace and sketch** are not in the plan (they are written by the intro call), so the plan has one
+  shape for every lens.
+
+### Risks
+
+- A planner reads files with tools before it answers; with a schema the answer arrives as one more
+  turn. Expected cost: about a second on a call that takes 30-90 s with the planning model.
+- If the real check shows the native plan is worse (thinner `covers`, fewer steps), keep the
+  planners prompted and keep only the drift guard.
 
 ## Later
 

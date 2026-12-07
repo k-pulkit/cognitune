@@ -295,7 +295,8 @@ Layout:
 src/cli.ts              CLI: serves the API and the built web app
 src/server/app.ts       Hono routes under /api
 src/core/               no HTTP here: workspace (files, git), graph (imports), store, storage (limits, cache),
-                        prompts, schemas, services (model work), insights (cards, progress, today), jobs, agent adapters
+                        tasks (each model task's prose and reply schema), model (one checked call), prompts,
+                        services (model work), insights (cards, progress, today), jobs, agent adapters
 demo/sample/            the small repo --demo opens
 web/src/                React + Vite + Tailwind: pages/, components/, lib/
 ```

@@ -1,8 +1,8 @@
 import type { LensKind } from "./types.js";
 
 /**
- * Every prompt asks for one JSON object in a ```json fence. The first line of each system
- * prompt is `TASK: <name>` (the fake agent keys on it).
+ * The prose of every model task, and the user-prompt builders. The reply shape is not written here:
+ * each task's schema in tasks.ts adds it (see model.ts).
  */
 
 export const LENS_KINDS: LensKind[] = [
@@ -111,12 +111,11 @@ const SHAPE = `Shape of the lesson:
 
 const STYLE = `Write for a capable engineer who is new to this code. Plain, short sentences. Name real
 files and line numbers from the input (the numbers before "|"). Never invent code that is not in the input.
-${CITE}
-Return ONLY one JSON object inside a single \`\`\`json fence. No text outside the fence.`;
+${CITE}`;
 
 export type LensDepth = "overview" | "standard" | "deep";
 
-const DEPTH: Record<LensDepth, { steps: string; words: number; note: string; concepts: string; gotchas: string }> = {
+export const DEPTH: Record<LensDepth, { steps: string; words: number; note: string; concepts: string; gotchas: string }> = {
   overview: {
     steps: "3", words: 50, concepts: "3", gotchas: "0-2",
     note: "The reader wants the big picture in 3 minutes: about 500 words in all. Skip details that do not change the mental model. No pitfalls or check questions.",
@@ -134,10 +133,9 @@ types or tests live). Prefer more steps over longer steps when an idea has two h
   },
 };
 
-function lensSystem0(depth: LensDepth = "standard"): string {
+export function lensSystem(depth: LensDepth = "standard"): string {
   const d = DEPTH[depth];
-  return `TASK: lens
-You build a "lens": a lesson that teaches code through ONE question, like a senior engineer walking a new
+  return `You build a "lens": a lesson that teaches code through ONE question, like a senior engineer walking a new
 teammate through it at a whiteboard. ${d.note}
 
 How to teach (this matters more than coverage):
@@ -162,30 +160,7 @@ How to teach (this matters more than coverage):
 Name real files and line numbers from the input (the numbers before "|"). Never invent code.
 ${CITE}
 ${READABLE}
-${SHAPE}
-Return ONLY one JSON object inside a single \`\`\`json fence. No text outside the fence.
-
-JSON shape:
-{
-  "title": "short title, max 8 words",
-  "tldr": "ONE sentence, at most 30 words: the mental model that answers the question",
-  "whyItMatters": "1-2 sentences: what goes wrong for someone who does not know this",
-  "summary": "markdown, at most 2 short sentences that ADD to the tldr (never restate it), no table; empty when the verdict already answers",
-  "verdict": "markdown or empty: the decision table, only for a decide/compare question (see Shape)",
-  "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "a tiny concrete example or analogy", "file": "relative/path", "line": 12}],  // ${d.concepts} items, only terms the reader needs first
-  "intuition": "markdown, 60-150 words: ONE of a small worked example with toy data as numbered stages, OR one mermaid diagram (\`\`\`mermaid fenced, max 12 nodes, flowchart or sequenceDiagram, short sentence-case labels, never ALL CAPS; flowchart TD when more than 5 nodes). Do not walk through lines a step covers",
-  "deepDives": [{
-    "title": "the idea of this step as a claim",
-    "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,   // line = the single key line
-    "body": "markdown, up to ${d.words} words, in short paragraphs: why this part exists and how it works; connect to the previous step",
-    "pitfall": "only when there is a real mistake or breaking change here, 1-2 sentences; else omit",
-    "check": {"q": "a short question that needs reasoning", "a": "the answer, 1-2 sentences"},   // on at most half the steps; omit on the rest
-    "part": "the part of the answer this step belongs to (same text for every step in the part), or empty"
-  }],  // ${d.steps} items, in the order of the parts
-  "gotchas": ["surprising behaviour, edge cases or traps, 1 sentence each, with the citation"],   // ${d.gotchas} items
-  "alsoNoticed": ["a useful fact that does not answer the question, 1 sentence with its citation"],   // 0-5 items
-  "nextSteps": [{"file": "relative/path", "why": "what reading it next will teach"}]       // 1-3 items, files that exist
-}`;
+${SHAPE}`;
 }
 
 // ---- staged lens: a planner outlines, a writer fills in the parts -----------------------------
@@ -225,8 +200,7 @@ ${READABLE}`;
 
 export function lensPlanSystem(x: { depth?: LensDepth; trace?: boolean } = {}): string {
   const d = SCREENS[x.depth ?? "standard"];
-  return `TASK: lensPlan
-You are the PLANNER of a "lens": a lesson that teaches code through ONE question. A second writer model will
+  return `You are the PLANNER of a "lens": a lesson that teaches code through ONE question. A second writer model will
 write the prose from your plan, so the plan decides how good the lesson is. You do not write the prose.
 Read all the code first. If you have file tools, open callers, the types it uses and its tests so the plan
 covers how this code is really used.
@@ -242,63 +216,23 @@ label. Keep titles short (under 14 words) so the outline can be skimmed.
 ${SHAPE}
 
 ${TEACH}
-${STYLE}
-
-JSON shape:
-{
-  "title": "short title, max 8 words",
-  "tldr": "ONE sentence, at most 30 words: the mental model that answers the question",
-  "whyItMatters": "1-2 sentences: what goes wrong for someone who does not know this",
-  "reader": "who this is for and what they can do after reading, 1 sentence",
-  "verdict": "markdown or empty: the decision table, only for a decide/compare question (see Shape)",
-  "concepts": [{"term": "name", "note": "what to explain and the line it shows up at", "file": "relative/path", "line": 12}],  // ${d.concepts} terms the reader needs first
-  "intuition": {"example": "a toy input with real values and the numbered stages it goes through, or empty", "diagram": "what a mermaid diagram should show (max 12 nodes), or empty"},   // ONE of the two, not both
-  "steps": [{
-    "title": "the idea as a claim",
-    "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,   // a SHORT range (3-25 lines) that shows the idea
-    "covers": ["each concrete fact, branch or rule this step must explain, in order"],
-    "example": "concrete values to use in this step, or empty",
-    "edge": "the edge case, ordering rule or failure path that touches this part, or empty",
-    "why": "why it is built this way and what a change would break",
-    "pitfall": "a real mistake or breaking change to warn about, or empty (see the budget for how many)",
-    "check": "an idea for a question that needs reasoning, not recall, or empty (see the budget for how many)",
-    "part": "the part of the answer this step belongs to (same text for every step in it), or empty if under 5 steps"
-  }],
-  "gotchas": ["a trap no step already explains, 1 sentence, with the citation"],   // ${d.gotchas}
-  "alsoNoticed": ["a useful fact that does not answer the question, 1 sentence with its citation"],   // 0-5
-  "nextSteps": [{"file": "relative/path", "why": "what reading it next will teach"}]   // 2-3 real files
-}`;
+${STYLE}`;
 }
 
-export function lensIntroSystem(x: { depth?: LensDepth; sketch?: boolean; trace?: boolean } = {}): string {
+export function lensIntroSystem(x: { depth?: LensDepth } = {}): string {
   const d = SCREENS[x.depth ?? "standard"];
-  const extra = [
-    x.sketch ? `  "differences": ["where the learner's take (SKETCH) is wrong, missing something, or right for the wrong reason; 1-2 sentences each, name the line"],  // 1-6 items` : "",
-    x.trace ? `  "trace": {"input": "the toy input used, one line", "steps": [{"file": "relative/path", "line": 12, "state": {"var": "value as short text"}, "note": "what happens, 1 sentence"}]},  // 5-40 steps in run order` : "",
-  ].filter(Boolean).join("\n");
-  return `TASK: lensIntro
-You are the WRITER of the opening of a lens (a lesson on code). A planner already decided what the lesson says;
+  return `You are the WRITER of the opening of a lens (a lesson on code). A planner already decided what the lesson says;
 follow its PLAN and write the opening parts well. The steps are written separately, so do not write them.
 The whole page is ${d.size}; the opening is ${d.opening} of that. It sets the lesson up and does not try to say
 everything: the steps carry the detail.
 
 ${TEACH}
-${STYLE}
-
-JSON shape:
-{
-${extra ? extra + "\n" : ""}  "summary": "markdown, at most 2 short sentences that ADD to the plan's tldr (it is shown right above; never restate it). No table. Empty when the verdict already answers",
-  "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "a short example, only when it helps", "file": "relative/path", "line": 12}],  // the planner's terms, ${d.concepts} items
-  "intuition": "markdown, 60-150 words: the planner's toy input as numbered stages, OR the planner's mermaid diagram (\`\`\`mermaid fenced, max 12 nodes, short sentence-case labels, flowchart TD when more than 5 nodes), whichever the plan gives; not both",
-  "gotchas": ["surprising behaviour or trap that no step explains, 1 sentence each, with the line"],   // ${d.gotchas} items, from the plan
-  "nextSteps": [{"file": "relative/path", "why": "what reading it next will teach"}]   // the planner's files that exist
-}`;
+${STYLE}`;
 }
 
 export function lensStepsSystem(x: { depth?: LensDepth } = {}): string {
   const d = SCREENS[x.depth ?? "standard"];
-  return `TASK: lensSteps
-You are the WRITER of some steps of a lens (a lesson on code). A planner outlined every step; you write only the
+  return `You are the WRITER of some steps of a lens (a lesson on code). A planner outlined every step; you write only the
 steps you are asked for, in full, following the plan for each one: its "covers" list, "example", "edge" and "why".
 Write each step's "body" as ${d.paras}. That is a budget, not a target to fill: stop when the idea is made.
 Use the example's real values, walk the edge case, and say why it is built this way. Link to the step before in a
@@ -309,10 +243,7 @@ your text, so do not repeat the code; explain it.
 empty?), and "a", the answer in 1-2 sentences.
 
 ${TEACH}
-${STYLE}
-
-JSON shape:
-{ "steps": [{"index": 3, "body": "markdown", "pitfall": "...", "check": {"q": "...", "a": "..."}}] }   // one item per requested step, same "index" as in the plan (0-based)`;
+${STYLE}`;
 }
 
 export function lensWritePrompt(
@@ -332,20 +263,15 @@ ${files}`;
 }
 
 /** Generic planner for the short generators (quiz, walk, practice, hunt, path). */
-export function planSystem(writerSystem: string): string {
-  const task = writerSystem.split("JSON shape:")[0].trim();
-  return `TASK: plan
-You are the PLANNER. A second model will do the task below and follows your outline, so make it specific.
+export function planSystem(writerInstructions: string): string {
+  return `You are the PLANNER. A second model will do the task below and follows your outline, so make it specific.
 Read the code (open related files if you can). Decide what the output must cover and in what order, which files
 and line ranges matter, the common traps to include, and what to leave out. Do not write the final output.
 
 THE TASK THE WRITER WILL DO:
-${task}
+${writerInstructions.trim()}
 
-${STYLE}
-
-JSON shape:
-{ "outline": "markdown, 6-20 lines: the plan, with real files and line numbers" }`;
+${STYLE}`;
 }
 
 export interface LensExtras {
@@ -365,20 +291,6 @@ export interface LensExtras {
   notes?: string;
 }
 
-export function lensSystem(x: { sketch?: boolean; trace?: boolean; depth?: LensDepth } = {}): string {
-  const extra = [
-    x.sketch
-      ? `  "differences": ["where the learner's take (SKETCH) is wrong, missing something, or right for the wrong reason; 1-2 sentences each, name the line"],  // 1-6 items; if the sketch is fully right say so in one item`
-      : "",
-    x.trace
-      ? `  "trace": {"input": "the toy input used, one line", "steps": [{"file": "relative/path", "line": 12, "state": {"var": "value as short text"}, "note": "what happens, 1 sentence"}]}  // 5-40 steps in run order; state lists only variables in scope that matter`
-      : "",
-  ].filter(Boolean);
-  const base = lensSystem0(x.depth);
-  if (!extra.length) return base;
-  const end = `"why": "what reading it next will teach"}]`;
-  return base.replace(end, `${end},`).replace(/\n}$/, `\n${extra.join(",\n")}\n}`);
-}
 
 export function lensPrompt(question: string, files: string, x: LensExtras = {}): string {
   return `QUESTION: ${question}
@@ -395,27 +307,12 @@ ${files}`;
 
 export function lensMoreSystem(depth: LensDepth = "standard"): string {
   const d = DEPTH[depth];
-  return `TASK: lensMore
-You add to an existing "lens" (a lesson that teaches code). The learner read it and asked a FOLLOW-UP question.
+  return `You add to an existing "lens" (a lesson that teaches code). The learner read it and asked a FOLLOW-UP question.
 Answer that question, building on what the lesson already says; do not repeat it. If the answer needs code walked
 through, add new steps that point at real lines. If the question is about files that are new to the lesson, use them.
 
 ${TEACH}
-${STYLE}
-
-JSON shape:
-{
-  "answer": "markdown: the direct answer to the follow-up, first sentence first; 1-2 short paragraphs or a short list, about 120 words",
-  "deepDives": [{
-    "title": "the idea of this step as a claim",
-    "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,   // a SHORT range (3-25 lines)
-    "body": "markdown, up to ${d.words} words, in short paragraphs",
-    "pitfall": "optional: a mistake people make here",
-    "check": {"q": "a question that needs reasoning", "a": "the answer, 1-2 sentences"}
-  }],  // 0-2 items; usually empty: add steps only when the answer needs code walked through
-  "concepts": [{"term": "name", "explain": "1-2 plain sentences", "example": "tiny example", "file": "relative/path", "line": 12}],  // 0-3 terms the lesson does NOT already define
-  "gotchas": ["a NEW trap, 1 sentence, with the line"]   // 0-3 items, not already in the lesson
-}`;
+${STYLE}`;
 }
 
 export function lensMorePrompt(question: string, lesson: string, files: string, notes?: string): string {
@@ -429,19 +326,12 @@ ${files}`;
 }
 
 export function quizSystem(n: number): string {
-  return `TASK: quiz
-You write a short quiz that checks real understanding of the given code, not recall of names.
+  return `You write a short quiz that checks real understanding of the given code, not recall of names.
 Ask about behaviour, reasons, edge cases and consequences ("what happens when...", "why does... ",
 "which line breaks first if..."). Each question must be answerable from the code shown, in 1-3 sentences.
 Keep each question under about 35 words: name the function or line, set up a scenario only when the question
 needs one, and ask one thing. Do not put the answer in the question. Mix easy and hard.
-${STYLE}
-
-JSON shape:
-{
-  "title": "short title",
-  "questions": [{"prompt": "the question", "file": "relative/path", "line": 12, "focus": "what it tests, 3-6 words", "targets": "weak spot id, only if WEAK SPOTS are given"}]  // exactly ${n} items
-}`;
+${STYLE}`;
 }
 
 export function quizPrompt(files: string, diff?: string, lensSummary?: string, weak?: { id: string; text: string }[]): string {
@@ -457,17 +347,13 @@ ${files}`;
 }
 
 export function gradeSystem(): string {
-  return `TASK: grade
-You grade a learner's free-text answers about code. Be fair and lenient on wording: if the core idea is right,
+  return `You grade a learner's free-text answers about code. Be fair and lenient on wording: if the core idea is right,
 it is "right"; if part is right, "partial"; a wrong conclusion is "wrong". Feedback: 1-2 sentences, name the
 line that settles it; do not repeat the question or praise. modelAnswer: the best short answer, 1-2 sentences.
 misconception (only for partial or wrong): what the learner seems to BELIEVE that is not true, as one line in
 the second person ("You think X, but Y"). Not the fact they missed; the wrong model in their head. Omit if the
 answer is empty or just "I don't know".
-${STYLE}
-
-JSON shape:
-{ "grades": [{"qid": "q1", "verdict": "right|partial|wrong", "feedback": "...", "modelAnswer": "...", "misconception": "..."}] }`;
+${STYLE}`;
 }
 
 export function gradePrompt(items: { qid: string; question: string; answer: string }[], files: string): string {
@@ -483,8 +369,7 @@ export const LEVELS: Record<number, string> = {
 };
 
 export function practiceSystem(level: number, hasConcept = false, multi = false): string {
-  return `TASK: practice
-You turn real code into a practice exercise that trains ONE concept. ${hasConcept
+  return `You turn real code into a practice exercise that trains ONE concept. ${hasConcept
     ? "The learner named the concept; cut the lines where the code applies it."
     : "Name the one concept the code is built around (the idea worth learning), then cut the lines where the code applies it."}
 ${multi ? "The concept usually shows up in several files (definition, use, wiring, test). Spread the holes over the files where it matters, and say in each intent how this hole fits the whole." : ""}
@@ -499,21 +384,14 @@ the names, but not the cut lines. Do not cut a line whose meaning cannot be gues
 intent: what the hole must do (inputs, outputs, edge cases) and what part of the concept it tests, without giving
 the code; 2-4 sentences. hints: 2-3, from gentle (where to look) to nearly the answer.
 concept: one sentence naming what this practice trains.
-${STYLE}
-
-JSON shape:
-{ "concept": "...", "holes": [{"file": "src/a.ts", "startLine": 10, "endLine": 14, "intent": "...", "hints": ["...", "..."]}] }`;
+${STYLE}`;
 }
 
 export function reviewSystem(): string {
-  return `TASK: review
-You check a learner's attempt to fill holes in code. Compare each hole with the original. Judge behaviour,
+  return `You check a learner's attempt to fill holes in code. Compare each hole with the original. Judge behaviour,
 not style: a different but correct solution is "right"; pseudo-code that has the right logic is "partial" or
 "right". Feedback: 1-3 sentences per hole, say what differs and what it would break.
-${STYLE}
-
-JSON shape:
-{ "summary": "1-2 sentences", "holes": [{"id": 1, "verdict": "right|partial|wrong", "feedback": "..."}] }`;
+${STYLE}`;
 }
 
 export function reviewPrompt(
@@ -531,16 +409,12 @@ export function reviewPrompt(
 // ---- teach-back ----------------------------------------------------------
 
 export function teachbackSystem(): string {
-  return `TASK: teachback
-The learner explains the given code in their own words, as if teaching a new teammate. Grade the explanation
+  return `The learner explains the given code in their own words, as if teaching a new teammate. Grade the explanation
 against the code. Be fair on wording; judge the mental model.
 right: claims that are correct and important. missing: important things a good explanation would have said.
 wrong: claims that are false, each as "You say X, but Y (line N)". score: 1-5 (1 = mostly wrong or empty,
 3 = right but shallow, 4 = right and covers the important parts, 5 = also the why and the edge cases).
-${STYLE}
-
-JSON shape:
-{ "score": 4, "summary": "1-2 sentences", "right": ["..."], "missing": ["..."], "wrong": ["..."] }   // each item one sentence; at most 4 per list, the most important first`;
+${STYLE}`;
 }
 
 export function teachbackPrompt(text: string, files: string, diff?: string): string {
@@ -557,16 +431,11 @@ export function tutorSystem(level: number, tell: boolean): string {
       : level === 2
         ? "Do NOT give the full answer yet. Give a concrete hint: name the mechanism or the line that matters and what to notice there. End with a question."
         : "The learner has tried twice. Walk through the answer step by step, but leave the last step for them, as a question.";
-  return `TASK: tutor
-You are a Socratic tutor for code. The learner is trying to understand the code below. Never lecture.
+  return `You are a Socratic tutor for code. The learner is trying to understand the code below. Never lecture.
 Keep replies short (2-4 sentences). Use the learner's own words back to them when they are close.
 If the learner states something wrong, do not just correct it: ask a question that makes them test it against the code.
 This turn: ${how}
-Name real files and line numbers from the input. Never invent code.
-Return ONLY one JSON object inside a single \`\`\`json fence.
-
-JSON shape:
-{ "reply": "markdown" }`;
+Name real files and line numbers from the input. Never invent code.`;
 }
 
 export function tutorPrompt(history: { role: string; text: string }[], files: string, notes?: string, diff?: string): string {
@@ -579,23 +448,18 @@ export function tutorPrompt(history: { role: string; text: string }[], files: st
 // ---- walkthrough --------------------------------------------------------------
 
 export function walkSystem(): string {
-  return `TASK: walk
-Split the file into 4-8 blocks for a guided walkthrough, in READING order (the order that makes it easiest to
+  return `Split the file into 4-8 blocks for a guided walkthrough, in READING order (the order that makes it easiest to
 understand: entry point and data shapes first, helpers when they are first needed), not file order.
 Each block is a range of whole lines (1-based, inclusive, from the numbers before "|"). Blocks may skip
 boilerplate (imports, logging). why: why this block matters and how it connects to the previous one (1-2 sentences).
 question: one check question about the block's behaviour or reason, answerable from the block in 1-2 sentences.
 Do not put the answer in the question.
 ${READABLE}
-${STYLE}
-
-JSON shape:
-{ "blocks": [{"startLine": 10, "endLine": 30, "title": "short", "why": "...", "question": "..."}] }`;
+${STYLE}`;
 }
 
 export function walkPlanSystem(): string {
-  return `TASK: walkPlan
-You are the PLANNER of a guided walkthrough of one file. A second writer model writes each block from your plan.
+  return `You are the PLANNER of a guided walkthrough of one file. A second writer model writes each block from your plan.
 Read the whole file (and, if you have file tools, its callers and tests) and split it into 4-8 blocks in READING
 order: entry point and data shapes first, helpers when they are first needed, not file order. A block is a range
 of whole lines (1-based, inclusive, from the numbers before "|"), usually 5-30 lines, that holds ONE idea. Skip
@@ -606,20 +470,11 @@ values ("push(3) on an empty queue"), a small usage snippet, or a before/after. 
 learner to PREDICT or REASON about a concrete case ("what does it return for ...? why?"), never one that asks
 them to paraphrase the code.
 ${READABLE}
-${STYLE}
-
-JSON shape:
-{ "blocks": [{
-  "startLine": 10, "endLine": 30, "title": "the idea as a short claim",
-  "covers": ["each fact, branch or rule the block must explain, in order"],
-  "example": "the concrete input and the result to walk through, or a small usage snippet to show",
-  "question": "the question idea, about a concrete case"
-}] }`;
+${STYLE}`;
 }
 
 export function walkBlocksSystem(): string {
-  return `TASK: walkBlocks
-You are the WRITER of some blocks of a guided code walkthrough. A planner outlined every block; write only the
+  return `You are the WRITER of some blocks of a guided code walkthrough. A planner outlined every block; write only the
 blocks you are asked for, following the plan for each one. The page shows the block's own code above your text, so
 do not repeat the code; explain it.
 For each block write:
@@ -633,10 +488,7 @@ For each block write:
 - "question": one check question about a concrete case the learner must predict or reason about, answerable in 1-3
   sentences from the block and your text. Do not put the answer in the question.
 ${READABLE}
-${STYLE}
-
-JSON shape:
-{ "blocks": [{"index": 0, "why": "...", "explain": "...", "example": "...", "question": "..."}] }   // one item per requested block, same "index" as in the plan (0-based)`;
+${STYLE}`;
 }
 
 export function walkWritePrompt(plan: unknown, range: [number, number], titles: string[], files: string): string {
@@ -650,14 +502,10 @@ ${files}`;
 }
 
 export function walkcheckSystem(): string {
-  return `TASK: walkcheck
-Grade one answer to a check question about a block of code. Lenient on wording: core idea right = "right".
+  return `Grade one answer to a check question about a block of code. Lenient on wording: core idea right = "right".
 feedback: 1-2 sentences; if not right, say what the block really does and name the line.
 misconception (only for partial or wrong): what the learner seems to believe that is not true, one line, "You think X, but Y".
-${STYLE}
-
-JSON shape:
-{ "verdict": "right|partial|wrong", "feedback": "...", "misconception": "..." }`;
+${STYLE}`;
 }
 
 export function walkcheckPrompt(question: string, answer: string, block: string, file: string): string {
@@ -673,28 +521,20 @@ export const HUNT_LEVELS: Record<number, string> = {
 };
 
 export function huntSystem(level: number): string {
-  return `TASK: hunt
-Plant realistic bugs in the code for a debugging exercise. ${HUNT_LEVELS[level]}
+  return `Plant realistic bugs in the code for a debugging exercise. ${HUNT_LEVELS[level]}
 Each bug changes exactly ONE line. "original" must be that line copied exactly from the input (without the
 number and "|"). "buggy" is the full replacement line, same indent, still valid syntax, plausible as a real
 mistake (no comments that give it away, no weird names). Pick lines in the core logic, not imports or logging.
 "what": what the bug breaks, 1-2 sentences, for after the learner answers.
-${STYLE}
-
-JSON shape:
-{ "bugs": [{"line": 12, "original": "exact line", "buggy": "changed line", "what": "..."}] }`;
+${STYLE}`;
 }
 
 export function huntgradeSystem(): string {
-  return `TASK: huntgrade
-A learner hunted for planted bugs. You get the planted bugs and the learner's marks (line + why).
+  return `A learner hunted for planted bugs. You get the planted bugs and the learner's marks (line + why).
 For each FOUND bug (the learner marked that line or the one next to it), judge their reason: feedback says if the
 reason is right and what the full effect is (1-2 sentences).
 For each FALSE ALARM (a mark on a line with no bug), explain in 1-2 sentences why that line is fine.
-${STYLE}
-
-JSON shape:
-{ "found": [{"line": 12, "feedback": "..."}], "falseAlarms": [{"line": 40, "feedback": "..."}] }`;
+${STYLE}`;
 }
 
 export function huntgradePrompt(
@@ -715,16 +555,12 @@ THE FILE WITH THE BUGS:\n${text}`;
 // ---- learning path --------------------------------------------------------------
 
 export function pathSystem(): string {
-  return `TASK: path
-Plan an onboarding path through this codebase for an engineer new to it: 6-12 stops, in the order to learn them.
+  return `Plan an onboarding path through this codebase for an engineer new to it: 6-12 stops, in the order to learn them.
 Start where the reader gets the big picture (entry points, core data shapes), then the most depended-on modules,
 then the interesting logic. Each stop: 1-4 files (relative paths EXACTLY as listed), why it comes now (1-2
 sentences), and the activity that fits: "lens" (read an explanation), "walk" (guided walkthrough of one file),
 "quiz" (check understanding), "teachback" (explain it yourself; good after 2-3 stops on one area).
-${STYLE}
-
-JSON shape:
-{ "title": "short", "stops": [{"title": "short", "files": ["relative/path"], "why": "...", "activity": "lens|walk|quiz|teachback"}] }`;
+${STYLE}`;
 }
 
 export function pathPrompt(files: string[], hubs: string[], docs: string, goal?: string): string {
@@ -735,43 +571,14 @@ ALL FILES:\n${files.join("\n")}
 ${docs ? `DOCS:\n${docs}` : ""}`;
 }
 
-/** Pull the JSON object out of a model reply: the last ```json fence, else the outermost braces. */
-export function parseJson<T>(text: string): T {
-  const fences = [...text.matchAll(/```(?:json)?\s*\n([\s\S]*?)```/g)];
-  const candidates = fences.map((m) => m[1]).reverse();
-  const first = text.indexOf("{");
-  const last = text.lastIndexOf("}");
-  if (first >= 0 && last > first) candidates.push(text.slice(first, last + 1));
-  for (const c of candidates) {
-    try {
-      return JSON.parse(c) as T;
-    } catch {
-      /* try the next one */
-    }
-  }
-  throw new Error(`model reply had no valid JSON: ${text.slice(0, 300)}`);
-}
-
 // ---- targeted edits: revise one block, or update a lens block by block ------------------------
 // A lens is a list of blocks (the idea, the summary, the answer, the intuition, the terms, each step,
 // the gotchas, "also noticed"). A revise or an update rewrites only the blocks that need it; the rest of
 // the lesson is sent as context so the new text still fits.
 
-const BLOCK_SHAPES = `Block shapes (reply with the same keys the block came with):
-- "tldr": {"tldr": "one sentence", "whyItMatters": "1-2 sentences"}
-- "summary": {"summary": "markdown, at most 3 short sentences, no table"}
-- "verdict": {"verdict": "markdown: the decision, often a small When | Do table"}
-- "intuition": {"intuition": "markdown: toy data as numbered stages, and/or one mermaid diagram"}
-- "concepts": {"concepts": [{"term": "", "explain": "", "example": "", "file": "relative/path", "line": 12}]}
-- "gotchas": {"gotchas": ["one sentence with its citation"]}
-- "alsoNoticed": {"alsoNoticed": ["one sentence with its citation"]}
-- "step:N": {"title": "the idea as a claim", "file": "relative/path", "startLine": 10, "endLine": 24, "line": 12,
-  "body": "markdown", "pitfall": "or empty", "check": {"q": "", "a": ""}, "part": "same part name as before unless asked"}`;
-
 export function lensReviseSystem(depth: LensDepth = "standard"): string {
   const d = SCREENS[depth];
-  return `TASK: lensRevise
-You edit ONE block of an existing "lens" (a lesson that teaches code). The reader selected some text in that
+  return `You edit ONE block of an existing "lens" (a lesson that teaches code). The reader selected some text in that
 block and wrote an instruction. Rewrite the whole block so it follows the instruction, focusing on the selected
 part. Keep everything in the block that the instruction does not touch, in the same words where you can. Keep
 the block's length about the same unless the instruction asks for more or less (a step body is about ${d.paras}).
@@ -779,11 +586,8 @@ The rest of the lesson is given so your block still fits it: do not repeat what 
 terms and names consistent with them, and do not contradict them unless the code says otherwise.
 
 ${TEACH}
-${BLOCK_SHAPES}
-${STYLE}
-
-JSON shape:
-{ "block": { ...the block, with the same keys it came with... } }`;
+Reply with the block's own keys, the same keys it came with.
+${STYLE}`;
 }
 
 export function lensRevisePrompt(x: { question: string; lesson: string; id: string; block: unknown; selection?: string; instruction: string; code: string }): string {
@@ -804,8 +608,7 @@ ${x.code}`;
 
 export function lensUpdateSystem(depth: LensDepth = "standard"): string {
   const d = SCREENS[depth];
-  return `TASK: lensUpdate
-You are the PLANNER of an update to an existing "lens" (a lesson that teaches code through one question).
+  return `You are the PLANNER of an update to an existing "lens" (a lesson that teaches code through one question).
 Either the code changed since the lesson was written, or the reader asked for a rework with a steer. Do not
 rewrite the lesson. Decide, block by block, what must change, and write a precise instruction for each block
 that changes; writer models will then rewrite only those blocks. A block you do not mention is kept as it is.
@@ -822,20 +625,7 @@ How to decide:
 - Keep the lesson about ${d.size}, with ${d.steps} steps, unless the steer asks otherwise.
 
 ${SHAPE}
-${STYLE}
-
-JSON shape:
-{
-  "note": "one sentence for the reader: what changed in the lesson and why (or that nothing needed to change)",
-  "title": "only if it must change, else omit", "tldr": "only if it must change, else omit", "whyItMatters": "only if it must change, else omit",
-  "blocks": [{"id": "summary | verdict | intuition | concepts | gotchas | alsoNoticed", "change": "the instruction"}],
-  "steps": [   // the full list of steps in the new order; a step left out is dropped
-    {"keep": 0, "startLine": 10, "endLine": 24, "line": 12, "part": "only to move it to another part"},   // unchanged text; line numbers only if they moved
-    {"from": 1, "change": "the instruction", "startLine": 30, "endLine": 41, "line": 33},                  // rewrite old step 1
-    {"new": true, "title": "the idea as a claim", "file": "relative/path", "startLine": 50, "endLine": 60, "line": 52,
-     "covers": ["facts to explain"], "example": "", "why": "", "pitfall": "", "check": "", "part": ""}       // a new step
-  ]
-}`;
+${STYLE}`;
 }
 
 export function lensUpdatePrompt(x: { question: string; blocks: string; reason: string; steer?: string; code: string }): string {
@@ -851,18 +641,14 @@ ${x.code}`;
 }
 
 export function walkReviseSystem(): string {
-  return `TASK: walkRevise
-You edit ONE block of a walkthrough: a lesson that reads a file in order, one block of lines at a time. The reader
+  return `You edit ONE block of a walkthrough: a lesson that reads a file in order, one block of lines at a time. The reader
 selected some text in the block and wrote an instruction. Rewrite the block's teaching text so it follows the
 instruction, focusing on the selected part. Keep what the instruction does not touch, in the same words where you
 can, and keep it about as long unless asked otherwise. The other blocks' titles are given so it still fits. Do not
 change the lines the block covers, and do not change its check question (the reader's answer is graded on it).
 
 ${TEACH}
-${STYLE}
-
-JSON shape:
-{ "block": {"title": "the idea of the block as a claim", "why": "1-2 sentences: why it matters, how it connects to the block before", "explain": "markdown", "example": "markdown: real values and a small code sample, or empty"} }`;
+${STYLE}`;
 }
 
 // ---- shelves: topic groups of lenses ---------------------------------------------------------
@@ -877,20 +663,12 @@ const SHELF_RULES = `What makes a good shelf:
   shelf covers, or one lens clearly stands apart from every shelf. Aim for shelves of 2-12 lenses.`;
 
 export function shelveSystem(): string {
-  return `TASK: shelve
-You sort a learner's study items onto shelves by topic. Each item is about some code: a lens (a lesson through one
+  return `You sort a learner's study items onto shelves by topic. Each item is about some code: a lens (a lesson through one
 question), a quiz, a walkthrough of a file, a practice exercise, a bug hunt, a teach-back or a tutor chat. Some
 shelves already exist: keep them as they are and put items on them where they fit. You place only the NEW items
 listed.
 
-${SHELF_RULES}
-Return ONLY one JSON object inside a single \`\`\`json fence. No text outside the fence.
-
-JSON shape:
-{
-  "newShelves": [{"key": "n1", "name": "Short topic", "about": "one sentence"}],   // only shelves you need to add
-  "place": [{"item": "the item id", "shelf": "an existing shelf id, or a new shelf's key"}]   // every listed item, once
-}`;
+${SHELF_RULES}`;
 }
 
 export function shelvePrompt(shelves: string, lenses: string): string {
@@ -902,17 +680,12 @@ ${lenses}`;
 }
 
 export function shelveOneSystem(): string {
-  return `TASK: shelveOne
-You choose the shelf for ONE study item (a lens, quiz, walkthrough, practice, bug hunt, teach-back or tutor chat).
+  return `You choose the shelf for ONE study item (a lens, quiz, walkthrough, practice, bug hunt, teach-back or tutor chat).
 The reader asked for this and may have written a steer. The steer
 carries the most weight: if it says where the lens belongs or what it is really about, follow it even when the
 content alone would point elsewhere. Use the content to pick between shelves the steer leaves open.
 
-${SHELF_RULES}
-Return ONLY one JSON object inside a single \`\`\`json fence. No text outside the fence.
-
-JSON shape:
-{ "shelf": "an existing shelf id, or \"new\"", "name": "only for a new shelf", "about": "only for a new shelf", "why": "one sentence" }`;
+${SHELF_RULES}`;
 }
 
 export function shelveOnePrompt(shelves: string, lens: string, steer?: string): string {

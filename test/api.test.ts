@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
 import { applyHoles, cleanHoles, scoreOf } from "../src/core/services.js";
-import { parseJson } from "../src/core/prompts.js";
+import { parseJson } from "../src/core/model.js";
 
 process.env.COGNITUNE_AGENT = "fake";
 

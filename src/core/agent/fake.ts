@@ -1,13 +1,27 @@
 import type { Agent, AgentRequest } from "./index.js";
 
 /**
- * Canned replies, keyed on the `TASK:` line of the system prompt. Used by tests and by
+ * Canned replies, keyed on the request's task name. Used by tests and by
  * `COGNITUNE_AGENT=fake` to try the UI without a model. Uses the first file and line it sees.
  */
+/** `value` cut down to what a JSON Schema lists, as a native backend returns it. */
+export function listedOnly(value: unknown, schema: unknown): unknown {
+  const s = (schema ?? {}) as Record<string, unknown>;
+  if (Array.isArray(value)) return s.items ? value.map((v) => listedOnly(v, s.items)) : value;
+  if (value && typeof value === "object" && s.properties) {
+    const props = s.properties as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(value).filter(([k]) => k in props).map(([k, v]) => [k, listedOnly(v, props[k])]));
+  }
+  return value;
+}
+
 export class FakeAgent implements Agent {
   readonly name = "fake";
 
-  /** `schemas`: act like a backend with native structured output (bare JSON back, nothing enforced). */
+  /**
+   * `schemas`: act like a backend with native structured output: bare JSON back, and, like the Claude
+   * CLI, only the fields the schema lists (nothing else is enforced).
+   */
   constructor(private readonly opts: { schemas?: boolean } = {}) {}
 
   canEnforceSchemas(): boolean {
@@ -15,13 +29,13 @@ export class FakeAgent implements Agent {
   }
 
   async complete(req: AgentRequest): Promise<string> {
-    const task = /^TASK: (\w+)/m.exec(req.system)?.[1] ?? "";
+    const task = req.task ?? "";
     const file = /=== FILE (\S+)/.exec(req.prompt)?.[1] ?? "file";
     if (process.env.COGNITUNE_FAKE_FAIL === task) throw new Error(`fake failure for ${task}`);
     const delay = Number(process.env.COGNITUNE_FAKE_DELAY_MS ?? 0);
     if (delay) await new Promise((r) => setTimeout(r, delay));
     const value = this.reply(task, file, req.prompt, req.system);
-    return req.schema ? JSON.stringify(value) : "```json\n" + JSON.stringify(value, null, 2) + "\n```";
+    return req.schema ? JSON.stringify(listedOnly(value, req.schema)) : "```json\n" + JSON.stringify(value, null, 2) + "\n```";
   }
 
   private reply(task: string, file: string, prompt: string, system: string): unknown {
@@ -95,7 +109,7 @@ export class FakeAgent implements Agent {
           blocks: [{ id: "summary", change: "Say the function now also logs." }],
           steps: [
             ...Array.from({ length: n }, (_, i) => (i === 1 ? { from: 1, change: "The logic moved down a line." } : { keep: i })),
-            { new: true, title: `A new step about ${file}`, file, startLine: 1, endLine: 3, line: 2, covers: ["the new line"], why: "It is new." },
+            { new: true, title: `A new step about ${file}`, file, startLine: 1, endLine: 3, line: 2, covers: ["the new line"], why: "It is new.", pitfall: "Do not drop it.", part: "New" },
           ],
         };
       }
@@ -118,13 +132,17 @@ export class FakeAgent implements Agent {
           title: `How ${file} works`,
           tldr: `The one idea: ${file} turns input into output in a single pass.`,
           whyItMatters: "Without this model you will change the wrong line.",
+          reader: "Someone about to change this file.",
+          verdict: "",
           concepts: [{ term: "Entry point", note: "Where the work starts.", file, line: 1 }],
           intuition: { example: "n = 3", diagram: "input to output" },
           steps: [1, 2, 3, 4].map((i) => ({
             title: `Step ${i} is one idea about ${file}`, file, startLine: i, endLine: i + 3, line: i,
-            covers: [`Fact ${i}`], example: "n = 3", edge: "", why: "It keeps the output stable.", pitfall: "", check: "what if empty?",
+            covers: [`Fact ${i}`], example: "n = 3", edge: "", why: "It keeps the output stable.",
+            pitfall: i === 2 ? "Do not reorder the calls." : "", check: "what if empty?", part: i <= 2 ? "Input" : "Output",
           })),
           gotchas: ["Line 3 runs even when the input is empty."],
+          alsoNoticed: ["Line 4 logs every call."],
           nextSteps: [{ file, why: "Read it again with the steps in mind." }],
         };
       case "lensIntro": {

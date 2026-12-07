@@ -111,7 +111,7 @@ describe("learning features", () => {
     expect(prompts.at(-1)).toContain("THE CHANGE BEING DISCUSSED");
   });
 
-  it("structured replies: a tutor turn sends its schema when the setting is on, a lens never does", async () => {
+  it("structured replies: every call sends its schema when the setting is on, none when it is off", async () => {
     const schemas: (object | undefined)[] = [];
     const fake = new FakeAgent({ schemas: true });
     const spy = { name: "spy", canEnforceSchemas: () => true, complete: async (r: Parameters<FakeAgent["complete"]>[0]) => (schemas.push(r.schema), fake.complete(r)) };
@@ -120,10 +120,55 @@ describe("learning features", () => {
     await learn.startThread(p, { files: [add()], text: "Why two()?" });
     expect(schemas.at(-1)).toMatchObject({ required: ["reply"] });
     await learn.lens(p, { files: [add()], kind: "explain" });
-    expect(schemas.at(-1)).toBeUndefined();
+    expect(schemas.length).toBeGreaterThan(2);
+    expect(schemas.every(Boolean)).toBe(true);
     store.saveSettings({ "agent.structured": false });
     await learn.startThread(p, { files: [add()], text: "And now?" });
     expect(schemas.at(-1)).toBeUndefined();
+  });
+
+  it("structured replies: a staged lens, its rework and a walkthrough come out the same native or prompted", async () => {
+    // The fake's native mode keeps only the fields the schema lists, as the Claude CLI does, so a planner
+    // field missing from its schema would make the two runs differ.
+    const run = async (fake: FakeAgent) => {
+      const s = new Store(mkdtempSync(join(tmpdir(), "cognitune-home-")));
+      const a = createApi(s);
+      const id = (await (await a.request("/projects", { method: "POST", body: JSON.stringify({ root }), headers: { "content-type": "application/json" } })).json()).id;
+      const learn = new Learn(s, fake);
+      const p = s.project(id)!;
+      const lens = await learn.lens(p, { files: [add()], kind: "explain" });
+      const rework = await learn.lens(p, { files: [add()], kind: "explain", refreshOf: lens.id, rework: true, steer: "shorter" });
+      const walk = await learn.walk(p, { file: add() });
+      const plain = (v: unknown) => JSON.parse(JSON.stringify(v, (k, x) => (["id", "projectId", "createdAt", "at", "updatedAt"].includes(k) ? undefined : x)));
+      return plain({ lens, rework, walk });
+    };
+    const native = await run(new FakeAgent({ schemas: true }));
+    const prompted = await run(new FakeAgent());
+    expect(native).toEqual(prompted);
+    // And the planner's fields really reach the page.
+    expect(native.lens.deepDives[1]).toMatchObject({ part: "Input", startLine: 2, endLine: 5 });
+    expect(native.lens.alsoNoticed).toEqual(["Line 4 logs every call."]);
+    expect(native.rework.deepDives.at(-1)).toMatchObject({ part: "New" });
+    expect(native.walk.blocks[0].question).toBeTruthy();
+  });
+
+  it("a writer's {example, diagram} intuition becomes one markdown block, without a retry", async () => {
+    const fake = new FakeAgent();
+    const calls: string[] = [];
+    const agent = {
+      name: "obj-intuition",
+      complete: async (r: Parameters<FakeAgent["complete"]>[0]) => {
+        const task = r.task ?? "";
+        calls.push(task);
+        const text = await fake.complete(r);
+        if (task !== "lensIntro") return text;
+        const v = JSON.parse(/```json\n([\s\S]*)\n```/.exec(text)![1]);
+        return "```json\n" + JSON.stringify({ ...v, intuition: { example: "", diagram: "```mermaid\nflowchart TD\n  A --> B\n```" } }) + "\n```";
+      },
+    };
+    const lens = await new Learn(store, agent).lens(store.project(pid)!, { files: [add()], kind: "explain" });
+    expect(lens.intuition).toBe("```mermaid\nflowchart TD\n  A --> B\n```");
+    expect(calls.filter((t) => t === "lensIntro")).toHaveLength(1);
   });
 
   it("schedules cards: again comes back sooner than easy", async () => {
@@ -215,7 +260,7 @@ describe("learning features", () => {
   it("refresh on changed code updates only the blocks the planner names, and keeps follow-ups", async () => {
     const seen: string[] = [];
     const fake = new FakeAgent();
-    const learn = new Learn(store, { name: "spy", complete: async (r) => (seen.push(/^TASK: (\w+)/m.exec(r.system)![1]), fake.complete(r)) });
+    const learn = new Learn(store, { name: "spy", complete: async (r) => (seen.push(r.task!), fake.complete(r)) });
     const p = store.project(pid)!;
     const first = await learn.lens(p, { files: [add()], kind: "explain" });
     await learn.lensMore(p, first.id, { question: "Why two?" });
@@ -363,7 +408,7 @@ describe("learning features", () => {
   it("builds a lens in parts: planner outlines, writer fills the opening and the steps", async () => {
     const seen: { task: string; role?: string; prompt: string }[] = [];
     const fake = new FakeAgent();
-    const learn = new Learn(store, { name: "spy", complete: async (r) => (seen.push({ task: /^TASK: (\w+)/m.exec(r.system)![1], role: r.role, prompt: r.prompt }), fake.complete(r)) });
+    const learn = new Learn(store, { name: "spy", complete: async (r) => (seen.push({ task: r.task!, role: r.role, prompt: r.prompt }), fake.complete(r)) });
     const l = await learn.lens(store.project(pid)!, { files: [add()], kind: "explain", depth: "deep" });
     const tasks = seen.map((x) => x.task);
     expect(tasks[0]).toBe("lensPlan");
@@ -381,7 +426,7 @@ describe("learning features", () => {
     const roles: (string | undefined)[] = [];
     const tasks: string[] = [];
     const fake = new FakeAgent();
-    const spy = { name: "spy", complete: async (r: Parameters<FakeAgent["complete"]>[0]) => (tasks.push(/^TASK: (\w+)/m.exec(r.system)![1]), roles.push(r.role), fake.complete(r)) };
+    const spy = { name: "spy", complete: async (r: Parameters<FakeAgent["complete"]>[0]) => (tasks.push(r.task!), roles.push(r.role), fake.complete(r)) };
     await new Learn(store, spy).quiz(store.project(pid)!, { files: [add()] });
     expect(tasks).toEqual(["plan", "quiz"]);
     expect(roles[0]).toBe("plan");

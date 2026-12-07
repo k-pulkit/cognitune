@@ -7,6 +7,8 @@ import { FakeAgent } from "./fake.js";
 import { SdkAgent } from "./sdk.js";
 
 export interface AgentRequest {
+  /** The task's name (logs and the fake agent); the model sees only system and prompt. */
+  task?: string;
   system: string;
   prompt: string;
   /** Folder the agent may read (claude CLI only; the SDK gets file text in the prompt). */
