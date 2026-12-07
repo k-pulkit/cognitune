@@ -9,6 +9,12 @@ New:
   classes and variables it uses. Names in the file you are editing come first. In a practice, the original
   versions of the files with holes are left out, so completion never hands you a hole's answer. In the
   teach-back and bug-hunt boxes ordinary words do not open the list; Ctrl+Space shows every name.
+- **Python help in the practice editor** from a real language server (Pyright): argument hints with types,
+  defaults and the docstring as you type inside `f(`, docs on hover, typed completions, and F12 to go to a
+  definition (in the repo, or in a library inside the project's `.venv`). Each repo in a folder of repos uses
+  its own `.venv`. The chip in the editor header installs Pyright into `~/.cognitune/lsp` with one click
+  (about 34 MB), or uses `pyright-langserver` from PATH or a command in Settings. Until it is ready, completions
+  use names from the repo. A keyboard button lists the editor shortcuts.
 - **The rest of the repo in the practice tree**: under the practice's own files, a Repo section lets you open any
   file read-only to read around the code. A practice file opens your copy.
 

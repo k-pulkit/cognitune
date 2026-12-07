@@ -6,6 +6,7 @@ import type { AgentInfo, Job, Settings, StorageItem, StorageUsage } from "@core/
 import { get, post, put, relTime } from "@/lib/api";
 import { Button, ErrorNote, Segmented } from "@/components/ui";
 import { useReadingFont, useTheme } from "@/lib/theme";
+import { LANGUAGES } from "@core/lsp/languages";
 
 interface Resp {
   settings: Settings;
@@ -192,6 +193,7 @@ export function SettingsPage() {
     onSuccess: (r) => {
       qc.setQueryData(["settings"], r);
       qc.invalidateQueries({ queryKey: ["health"] });
+      qc.invalidateQueries({ queryKey: ["lsp"] }); // language servers turned on or off, or a new command
       setDraft(r.settings);
     },
   });
@@ -310,6 +312,14 @@ export function SettingsPage() {
           <Field label="Attempts per quiz" hint="Older graded attempts are dropped; the best one is always kept.">
             <input type="number" min={1} className="input w-32" value={draft["storage.maxAttempts"]} onChange={(e) => set("storage.maxAttempts", Number(e.target.value))} />
           </Field>
+          {LANGUAGES.map((l) => (
+            <Field key={l.id} label={`${l.label} help`} hint={`Argument hints, docs on hover and go to definition in code editors. Command: leave empty to find ${l.label === "Python" ? "pyright-langserver" : "the server"} on PATH or use the one cognitune installs.`}>
+              <div className="flex items-center gap-2">
+                <Segmented value={draft[`lsp.${l.id}`] ? "on" : "off"} onChange={(v) => set(`lsp.${l.id}`, v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+                <input className="input w-56 font-mono" placeholder="command (optional)" value={draft[`lsp.${l.id}Command`]} onChange={(e) => set(`lsp.${l.id}Command`, e.target.value)} />
+              </div>
+            </Field>
+          ))}
         </div>
 
         {save.error && <div className="mt-4"><ErrorNote error={(save.error as Error).message} /></div>}

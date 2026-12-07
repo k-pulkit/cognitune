@@ -44,6 +44,12 @@ export const DEFAULT_SETTINGS: Settings = {
   "storage.archiveDays": 30,
   "storage.cacheMB": 50,
   "storage.maxAttempts": 20,
+  "lsp.python": true,
+  "lsp.pythonCommand": "",
+  "lsp.typescript": true,
+  "lsp.typescriptCommand": "",
+  "lsp.yaml": true,
+  "lsp.yamlCommand": "",
 };
 
 interface Collections {

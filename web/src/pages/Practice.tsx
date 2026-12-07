@@ -1,5 +1,5 @@
 import { ResumedJob } from "@/components/ResumedJob";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CodeMirror from "@uiw/react-codemirror";
@@ -14,6 +14,9 @@ import type { FileContent, Hole, Practice, PracticeFile, TreeNode } from "@core/
 import { namesIn, type Names } from "@core/names";
 import { nameSource, useNames } from "@/lib/complete";
 import { FileTree } from "@/components/FileTree";
+import { CodeIntelChip, ShortcutsHelp } from "@/components/CodeIntelChip";
+import { useCodeIntel } from "@/lib/lsp/useCodeIntel";
+import { fileUri } from "@/lib/lsp/workspace";
 import { del, get, put, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { useIsDark } from "@/lib/theme";
@@ -142,9 +145,14 @@ export function PracticePage() {
   // The rest of the repo, to read around (opens read-only; a practice file opens your copy).
   const repoTree = useQuery({ queryKey: ["tree", project.id, project.contexts], queryFn: () => get<TreeNode[]>(`/projects/${project.id}/tree`) });
   const inPractice = !!cur && files.some((f) => f.path === cur);
+  // Go to definition can lead outside the project (Pyright's bundled stubs); those are read through the LSP route.
+  const inProject = !!cur && [project.root, ...project.contexts].some((r) => cur.startsWith(`${r}/`));
   const repoFile = useQuery({
     queryKey: ["file", project.id, cur],
-    queryFn: () => get<FileContent>(`/projects/${project.id}/file?path=${encodeURIComponent(cur!)}`),
+    queryFn: () =>
+      inProject
+        ? get<FileContent>(`/projects/${project.id}/file?path=${encodeURIComponent(cur!)}`)
+        : get<{ text: string }>(`/projects/${project.id}/lsp/file?uri=${encodeURIComponent(fileUri(cur!))}`),
     enabled: !!cur && !!p && !inPractice,
   });
   // Completions: names from the repo, minus the originals of the files with holes (a name used only
@@ -162,6 +170,10 @@ export function PracticePage() {
     const data = [{ autocomplete: nameSource(names, { extra: others }) }];
     return EditorState.languageData.of(() => data);
   }, [names]);
+  // Language server help; name completions until it is ready. Go to definition opens the file here.
+  const openRef = useRef<(path: string) => void>();
+  const onOpen = useCallback((path: string) => openRef.current?.(path), []);
+  const { extensions: intelExt, intel } = useCodeIntel({ path: cur, fallback: completions, onOpen });
 
   useEffect(() => {
     if (!p || texts) return;
@@ -182,8 +194,8 @@ export function PracticePage() {
   const holesIn = (file: string) => holes.filter((h) => h.file === file);
   const editable = !!cur && holesIn(cur).length > 0;
   const extensions = useMemo(
-    () => [...lang, completions, holeLines, ...(editable ? [] : [EditorState.readOnly.of(true), EditorView.editable.of(false)])],
-    [lang, completions, editable],
+    () => [...lang, intelExt, holeLines, ...(editable ? [] : [EditorState.readOnly.of(true), EditorView.editable.of(false)])],
+    [lang, intelExt, editable],
   );
 
   if (pr.isLoading) return <div className="p-8"><Spinner /></div>;
@@ -206,6 +218,7 @@ export function PracticePage() {
     void flush();
     setCur(file);
   };
+  openRef.current = open;
 
   const goto = (h: Hole) => {
     setActive(h.id);
@@ -288,13 +301,20 @@ export function PracticePage() {
         {editable ? (
           <span className="flex shrink-0 items-center gap-1">{saved ? <><Check className="h-3.5 w-3.5 text-good" /> saved</> : "saving..."}</span>
         ) : (
-          <span className="flex shrink-0 items-center gap-1"><Lock className="h-3 w-3" /> {curFile ? "context, read only" : "from the repo, read only"}</span>
+          <span className="flex shrink-0 items-center gap-1"><Lock className="h-3 w-3" /> {curFile ? "context, read only" : inProject ? "from the repo, read only" : "library, read only"}</span>
         )}
-        <span className="ml-auto hidden shrink-0 lg:inline">A copy in cognitune; your folder is not touched</span>
+        <span className="ml-auto hidden shrink-0 xl:inline">A copy in cognitune; your folder is not touched</span>
+        <span className={clsx("flex shrink-0 items-center gap-1", "max-xl:ml-auto")}>
+          <CodeIntelChip intel={intel} />
+          <ShortcutsHelp />
+        </span>
       </div>
       <div className="relative min-h-0 flex-1 bg-panel">
         <div className="absolute inset-0">
-          <CodeMirror
+          {/* A repo file mounts once its text is here: go to definition places the cursor as soon as the editor opens. */}
+          {!curFile && !repoFile.data ? (
+            repoFile.error ? <div className="p-4"><ErrorNote error={(repoFile.error as Error).message} /></div> : <div className="p-4"><Spinner /></div>
+          ) : <CodeMirror
             key={cur}
             value={curFile ? texts[cur] ?? curFile.attempt : repoFile.data?.text ?? ""}
             onChange={onChange}
@@ -309,7 +329,7 @@ export function PracticePage() {
                 setTimeout(() => reveal(v, h), 0);
               }
             }}
-          />
+          />}
         </div>
       </div>
     </div>

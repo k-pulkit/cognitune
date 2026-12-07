@@ -1,0 +1,176 @@
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { findPython } from "../src/core/lsp/env.js";
+import { frame, FrameReader } from "../src/core/lsp/framing.js";
+import { languageOf } from "../src/core/lsp/languages.js";
+import { resolveLaunch } from "../src/core/lsp/resolve.js";
+import { CLOSE_SERVER_STOPPED, LspSession, type Peer } from "../src/core/lsp/session.js";
+import { SPECS, uriOf, type ServerSpec } from "../src/core/lsp/specs.js";
+import { sameOrigin } from "../src/server/lsp.js";
+
+const tmp = (p: string) => mkdtempSync(join(tmpdir(), p));
+const FAKE = join(__dirname, "fixtures", "fake-lsp.mjs");
+
+describe("LSP framing", () => {
+  it("reads messages however the chunks split, including multi-byte text", () => {
+    const got: string[] = [];
+    const r = new FrameReader((m) => got.push(m));
+    const a = frame(JSON.stringify({ text: "héllo ✓" }));
+    const b = frame(JSON.stringify({ n: 2 }));
+    const all = Buffer.concat([a, b]);
+    for (let i = 0; i < all.length; i += 7) r.push(all.subarray(i, i + 7));
+    expect(got.map((m) => JSON.parse(m))).toEqual([{ text: "héllo ✓" }, { n: 2 }]);
+  });
+});
+
+describe("project facts", () => {
+  it("finds the nearest venv between a folder and the project root", () => {
+    const root = tmp("cognitune-env-");
+    const pkg = join(root, "packages", "app");
+    mkdirSync(join(root, ".venv", "bin"), { recursive: true });
+    mkdirSync(join(pkg, ".venv", "bin"), { recursive: true });
+    writeFileSync(join(root, ".venv", "bin", "python"), "");
+    expect(findPython(root, pkg)).toBe(join(root, ".venv", "bin", "python"));
+    writeFileSync(join(pkg, ".venv", "bin", "python"), "");
+    expect(findPython(root, pkg)).toBe(join(pkg, ".venv", "bin", "python"));
+    expect(findPython(tmp("cognitune-env-none-"))).toBeNull();
+  });
+
+  it("maps file extensions to languages", () => {
+    expect(languageOf("/a/b.py")).toEqual({ lang: "python", languageId: "python" });
+    expect(languageOf("/a/README.md")).toBeNull();
+  });
+});
+
+describe("finding a language server", () => {
+  const spec = SPECS.python!;
+  it("uses the Settings command, then PATH, then the managed install", () => {
+    const home = tmp("cognitune-home-");
+    expect(resolveLaunch(home, spec, "/opt/pyright-langserver --verbose")).toMatchObject({ command: "/opt/pyright-langserver", args: ["--verbose", "--stdio"] });
+
+    const bin = tmp("cognitune-bin-");
+    writeFileSync(join(bin, spec.bin), "#!/bin/sh\n");
+    chmodSync(join(bin, spec.bin), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      expect(resolveLaunch(home, spec)?.command).toBe(join(bin, spec.bin));
+    } finally {
+      process.env.PATH = path;
+    }
+
+    const pkg = join(home, "lsp", "python", "node_modules", "pyright");
+    mkdirSync(join(pkg, "dist"), { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ bin: { "pyright-langserver": "dist/langserver.js" } }));
+    writeFileSync(join(pkg, "dist", "langserver.js"), "");
+    const onPath = process.env.PATH;
+    process.env.PATH = "/nonexistent";
+    try {
+      expect(resolveLaunch(home, spec)).toMatchObject({ command: process.execPath, args: [join(pkg, "dist", "langserver.js"), "--stdio"] });
+    } finally {
+      process.env.PATH = onPath;
+    }
+  });
+});
+
+describe("the session adapter", () => {
+  const root = tmp("cognitune-proj-");
+  mkdirSync(join(root, "repo-a", ".venv", "bin"), { recursive: true });
+  writeFileSync(join(root, "repo-a", ".venv", "bin", "python"), "");
+  const spec: ServerSpec = { ...SPECS.python!, args: [] };
+
+  function start() {
+    const got: Record<string, unknown>[] = [];
+    const closed: { code: number; reason: string }[] = [];
+    let ended = 0;
+    const peer: Peer = { send: (m) => got.push(JSON.parse(m)), close: (code, reason) => closed.push({ code, reason }) };
+    const s = new LspSession(peer, spec, { root, folders: [root, join(root, "repo-a")] }, { command: process.execPath, args: [FAKE], label: "fake" }, () => ended++);
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+      expect(ok()).toBe(true);
+    };
+    return { s, got, closed, until, ended: () => ended };
+  }
+
+  it("gives initialize the project's folders and answers settings requests itself", async () => {
+    const t = start();
+    t.s.fromPeer(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { processId: null, rootUri: null, capabilities: {} } }));
+    await t.until(() => t.got.length > 0);
+    const echo = (t.got[0].result as { echo: { rootUri: string; workspaceFolders: { uri: string }[]; capabilities: { workspace: { configuration: boolean } } } }).echo;
+    expect(echo.rootUri).toBe(uriOf(root));
+    expect(echo.workspaceFolders.map((f) => f.uri)).toEqual([uriOf(root), uriOf(join(root, "repo-a"))]);
+    expect(echo.capabilities.workspace.configuration).toBe(true);
+
+    t.s.fromPeer(JSON.stringify({ jsonrpc: "2.0", method: "initialized", params: { scope: uriOf(join(root, "repo-a")) } }));
+    await t.until(() => t.got.some((m) => m.method === "test/configAnswer"));
+    const answer = t.got.find((m) => m.method === "test/configAnswer")!.params as [{ pythonPath?: string }, { diagnosticMode: string }];
+    expect(answer[0].pythonPath).toBe(join(root, "repo-a", ".venv", "bin", "python"));
+    expect(answer[1].diagnosticMode).toBe("openFilesOnly");
+    // The configuration request itself never reached the browser.
+    expect(t.got.some((m) => m.method === "workspace/configuration")).toBe(false);
+
+    t.s.close();
+    await t.until(() => t.ended() === 1);
+    expect(t.closed).toEqual([]); // the browser closed first, so it is not told
+  });
+
+  it("tells the browser when the server stops on its own", async () => {
+    const t = start();
+    t.s.fromPeer(JSON.stringify({ jsonrpc: "2.0", method: "test/crash" }));
+    await t.until(() => t.closed.length === 1);
+    expect(t.closed[0].code).toBe(CLOSE_SERVER_STOPPED);
+    expect(t.closed[0].reason).toContain("exit 3");
+    expect(t.ended()).toBe(1);
+  });
+});
+
+describe("WebSocket origin check", () => {
+  const req = (origin?: string, host = "127.0.0.1:4711") => ({ headers: { origin, host } }) as unknown as IncomingMessage;
+  it("accepts only the app's own origin", () => {
+    expect(sameOrigin(req("http://127.0.0.1:4711"))).toBe(true);
+    expect(sameOrigin(req("https://evil.example"))).toBe(false);
+    expect(sameOrigin(req(undefined))).toBe(false);
+  });
+});
+
+// Real Pyright, when installed: set COGNITUNE_TEST_LSP to a folder holding python/node_modules/.bin/pyright-langserver.
+const real = process.env.COGNITUNE_TEST_LSP;
+describe.skipIf(!real || !existsSync(join(real ?? "", "python")))("real Pyright", () => {
+  it("shows a library method's parameters and docstring, found through the project's venv", async () => {
+    const root = tmp("cognitune-py-");
+    execFileSync("python3", ["-m", "venv", "--without-pip", join(root, ".venv")]);
+    const site = execFileSync(join(root, ".venv", "bin", "python"), ["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"]).toString().trim();
+    mkdirSync(join(site, "fakelib"), { recursive: true });
+    writeFileSync(join(site, "fakelib", "__init__.py"), 'class Model:\n    def model_copy(self, *, update: dict | None = None, deep: bool = False) -> "Model":\n        """Return a copy of the model, with `update` applied."""\n        return self\n');
+    const text = "from fakelib import Model\n\nModel().model_copy(";
+    const file = join(root, "main.py");
+    writeFileSync(file, text);
+
+    const got: { id?: number; result?: unknown }[] = [];
+    const peer: Peer = { send: (m) => got.push(JSON.parse(m)), close: () => {} };
+    const launch = { command: join(real!, "python", "node_modules", ".bin", "pyright-langserver"), args: ["--stdio"], label: "pyright" };
+    const s = new LspSession(peer, SPECS.python!, { root, folders: [root] }, launch);
+    const send = (m: object) => s.fromPeer(JSON.stringify({ jsonrpc: "2.0", ...m }));
+    const reply = async (id: number) => {
+      for (let i = 0; i < 300; i++) {
+        const r = got.find((m) => m.id === id);
+        if (r) return r.result;
+        await new Promise((res) => setTimeout(res, 50));
+      }
+      throw new Error(`no reply to ${id}`);
+    };
+    send({ id: 1, method: "initialize", params: { processId: null, rootUri: null, capabilities: { textDocument: { signatureHelp: { signatureInformation: { documentationFormat: ["markdown"] } } } } } });
+    await reply(1);
+    send({ method: "initialized", params: {} });
+    send({ method: "textDocument/didOpen", params: { textDocument: { uri: uriOf(file), languageId: "python", version: 1, text } } });
+    send({ id: 2, method: "textDocument/signatureHelp", params: { textDocument: { uri: uriOf(file) }, position: { line: 2, character: 19 } } });
+    const help = (await reply(2)) as { signatures: { label: string; documentation?: { value: string } | string }[] };
+    s.close();
+    expect(help.signatures[0].label).toMatch(/update: dict.*\| None = None, deep: bool = False/);
+    expect(JSON.stringify(help.signatures[0].documentation)).toContain("Return a copy of the model");
+  }, 30_000);
+});

@@ -5,7 +5,9 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import type { Server } from "node:http";
 import { createApi } from "./server/app.js";
+import { attachLsp, stopAllLsp } from "./server/lsp.js";
 import { Store } from "./core/store.js";
 
 const HELP = `cognitune - understand any codebase
@@ -93,6 +95,7 @@ const app = new Hono();
 // page from triggering it: a cross-origin request with it needs a CORS preflight, which this server never allows.
 app.post("/api/shutdown", (c) => {
   if (c.req.header("x-cognitune") !== "shutdown") return c.json({ error: "missing x-cognitune header" }, 400);
+  stopAllLsp();
   setTimeout(() => process.exit(0), 100);
   return c.json({ ok: true });
 });
@@ -120,8 +123,11 @@ if (opts.folder) {
   path = `/p/${store.openProject(root).id}/today`;
 }
 
-serve({ fetch: app.fetch, port: opts.port, hostname: opts.host }, (info) => {
+// Language servers also stop on their own when this process ends: each gets our pid in `initialize`.
+const server = serve({ fetch: app.fetch, port: opts.port, hostname: opts.host }, (info) => {
   const url = `http://${opts.host === "0.0.0.0" ? "localhost" : opts.host}:${info.port}${path}`;
   console.log(`cognitune running at ${url}\ndata: ${store.home}\nCtrl+C to stop.`);
   if (opts.open && web) openBrowser(url);
 });
+attachLsp(server as Server, store);
+

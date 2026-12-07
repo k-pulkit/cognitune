@@ -294,7 +294,7 @@ export interface Practice extends Shelved {
 
 export type JobKind =
   | "lens" | "quiz" | "grade" | "practice" | "review"
-  | "teachback" | "tutor" | "walk" | "walkcheck" | "hunt" | "huntgrade" | "path" | "shelve";
+  | "teachback" | "tutor" | "walk" | "walkcheck" | "hunt" | "huntgrade" | "path" | "shelve" | "lspinstall";
 
 export interface Job {
   id: string;
@@ -362,6 +362,13 @@ export interface Settings {
   "storage.cacheMB": number;
   /** Most graded attempts kept per quiz (the best one is always kept). */
   "storage.maxAttempts": number;
+  /** Language servers in code editors (argument hints, docs, completions). The command overrides where the server is found. */
+  "lsp.python": boolean;
+  "lsp.pythonCommand": string;
+  "lsp.typescript": boolean;
+  "lsp.typescriptCommand": string;
+  "lsp.yaml": boolean;
+  "lsp.yamlCommand": string;
 }
 
 export interface AgentInfo {
