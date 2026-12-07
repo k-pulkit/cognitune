@@ -6,6 +6,7 @@ import { useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import type { CodeIntel } from "@/lib/lsp/useCodeIntel";
 import { Spinner } from "@/components/ui";
+import { YamlSchemasButton } from "@/components/YamlSchemas";
 
 const chip = "inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px]";
 
@@ -37,7 +38,10 @@ export function CodeIntelChip({ intel }: { intel: CodeIntel | null }) {
     );
   }
   if (!conn || conn.state === "connecting") return <span className={clsx(chip, "text-muted")} title={server.command}><Spinner className="h-3 w-3" /> {label} starting…</span>;
-  if (conn.state === "ready") return <span className={clsx(chip, "text-good")} title={`${server.command}\nArgument hints, docs on hover, completions, F12 to go to definition.`}><Check className="h-3 w-3" /> {label}</span>;
+  if (conn.state === "ready") {
+    const ok = <span className={clsx(chip, "text-good")} title={`${server.command}\nArgument hints, docs on hover, completions, F12 to go to definition.`}><Check className="h-3 w-3" /> {label}</span>;
+    return intel.lang === "yaml" ? <>{ok}<YamlSchemasButton onSaved={intel.restart} /></> : ok;
+  }
   return (
     <button className={clsx(chip, "text-warn hover:bg-warn/10")} title={`${conn.reason}\nCompletions use names from the repo meanwhile.`} onClick={intel.restart}>
       <RotateCcw className="h-3 w-3" /> {label} stopped · Restart

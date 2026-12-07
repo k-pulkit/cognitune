@@ -128,7 +128,7 @@ export function attachLsp(server: Server, store: Store): void {
       const session = new LspSession(
         { send: (s) => ws.send(s), close: (code, reason) => ws.close(code, reason) },
         SPECS[lang]!,
-        { root: p.root, folders },
+        { root: p.root, folders, yamlSchemas: p.yamlSchemas },
         launch,
         () => sessions.delete(session),
       );

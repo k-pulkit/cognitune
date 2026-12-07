@@ -10,9 +10,7 @@ import { LENS_KINDS } from "../core/prompts.js";
 import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { newId, type Collection, type Store } from "../core/store.js";
-import type {
-  AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind,
-} from "../core/types.js";
+import type { AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
 import { projectNames } from "../core/nameIndex.js";
 import { lspRoutes } from "./lsp.js";
 import { browse, Workspace } from "../core/workspace.js";
@@ -143,7 +141,11 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   });
   api.patch("/projects/:pid", async (c) => {
     const p = project(c);
-    const patch = await body<{ name?: string; contexts?: string[] }>(c);
+    const patch = await body<{ name?: string; contexts?: string[]; yamlSchemas?: YamlSchema[] }>(c);
+    if (patch.yamlSchemas && !(Array.isArray(patch.yamlSchemas) && patch.yamlSchemas.every((s) => typeof s?.schema === "string" && typeof s?.files === "string"))) {
+      return fail(c, 400, "yamlSchemas must be a list of { schema, files }");
+    }
+    if (patch.yamlSchemas) patch.yamlSchemas = patch.yamlSchemas.map((s) => ({ schema: s.schema.trim(), files: s.files.trim() })).filter((s) => s.schema && s.files);
     for (const ctx of patch.contexts ?? []) {
       if (!existsSync(ctx) || !statSync(ctx).isDirectory()) return fail(c, 400, `not a folder: ${ctx}`);
     }

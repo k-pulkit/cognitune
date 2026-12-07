@@ -201,15 +201,62 @@ describe.skipIf(!real || !existsSync(join(real ?? "", "typescript")))("real Type
     send({ method: "initialized", params: {} });
     send({ method: "textDocument/didOpen", params: { textDocument: { uri: uriOf(file), languageId: "typescript", version: 1, text } } });
     // tsserver loads the project in the background; until then it answers null, and an editor asks again.
-    let help: { signatures: { label: string; documentation?: unknown }[] } | null = null;
+    type Help = { signatures: { label: string; documentation?: unknown }[] } | null;
+    let help: Help = null;
     for (let id = 2; id < 30 && !help?.signatures?.length; id++) {
       send({ id, method: "textDocument/signatureHelp", params: { textDocument: { uri: uriOf(file) }, position: { line: 1, character: 10 } } });
-      help = (await reply(id)) as typeof help;
+      help = (await reply(id)) as Help;
       if (!help?.signatures?.length) await new Promise((r) => setTimeout(r, 300));
     }
     if (!help) console.log(JSON.stringify(got.filter((m) => !("id" in m)).slice(-5)));
     s.close();
     expect(help!.signatures[0].label).toContain("attempt: number, baseMs?: number");
     expect(JSON.stringify(help!.signatures[0].documentation)).toContain("Milliseconds to wait");
+  }, 30_000);
+});
+
+describe.skipIf(!real || !existsSync(join(real ?? "", "yaml")))("real YAML server", () => {
+  it("documents keys from a project schema mapped by glob", async () => {
+    const root = tmp("cognitune-yaml-");
+    mkdirSync(join(root, "schemas"));
+    writeFileSync(join(root, "schemas", "job.json"), JSON.stringify({
+      type: "object",
+      properties: {
+        retries: { type: "integer", description: "How many times a failed run is retried." },
+        cadence: { type: "string", enum: ["15min", "hourly", "daily"], description: "How often the job runs." },
+      },
+    }));
+    const text = "retries: 3\ncad";
+    const file = join(root, "jobs", "load.job.yaml");
+    mkdirSync(join(root, "jobs"));
+    writeFileSync(file, text);
+    const got: { id?: number; result?: unknown }[] = [];
+    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, SPECS.yaml!, {
+      root, folders: [root], yamlSchemas: [{ schema: "schemas/job.json", files: "**/*.job.yaml" }],
+    }, { command: join(real!, "yaml", "node_modules", ".bin", "yaml-language-server"), args: ["--stdio"], label: "yaml" });
+    const send = (m: object) => s.fromPeer(JSON.stringify({ jsonrpc: "2.0", ...m }));
+    const reply = async (id: number) => {
+      for (let i = 0; i < 300; i++) {
+        const r = got.find((m) => m.id === id);
+        if (r) return r.result;
+        await new Promise((res) => setTimeout(res, 50));
+      }
+      throw new Error(`no reply to ${id}`);
+    };
+    send({ id: 1, method: "initialize", params: { processId: null, rootUri: null, capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } } } });
+    await reply(1);
+    send({ method: "initialized", params: {} });
+    send({ method: "textDocument/didOpen", params: { textDocument: { uri: uriOf(file), languageId: "yaml", version: 1, text } } });
+    let hover: { contents?: unknown } | null = null;
+    for (let id = 2; id < 30 && !JSON.stringify(hover ?? "").includes("retried"); id++) {
+      send({ id, method: "textDocument/hover", params: { textDocument: { uri: uriOf(file) }, position: { line: 0, character: 2 } } });
+      hover = (await reply(id)) as { contents?: unknown } | null;
+      if (!JSON.stringify(hover ?? "").includes("retried")) await new Promise((r) => setTimeout(r, 300));
+    }
+    send({ id: 40, method: "textDocument/completion", params: { textDocument: { uri: uriOf(file) }, position: { line: 1, character: 3 } } });
+    const done = (await reply(40)) as { items: { label: string }[] } | { label: string }[];
+    s.close();
+    expect(JSON.stringify(hover)).toContain("How many times a failed run is retried");
+    expect((Array.isArray(done) ? done : done.items).map((i) => i.label)).toContain("cadence");
   }, 30_000);
 });

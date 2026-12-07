@@ -1,4 +1,6 @@
+import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { YamlSchema } from "../types.js";
 import type { LspLanguage } from "./languages.js";
 import { findPython } from "./env.js";
 
@@ -7,6 +9,8 @@ export interface SessionContext {
   root: string;
   /** Folders the server treats as roots: the project root, or each repo in a folder of repos. */
   folders: string[];
+  /** The project's own YAML schemas. */
+  yamlSchemas?: YamlSchema[];
 }
 
 /** How to get, start and configure one language server. */
@@ -53,6 +57,25 @@ export const SPECS: Partial<Record<LspLanguage, ServerSpec>> = {
     // tsserver finds the nearest tsconfig.json per file, and the project's own `typescript` before ours.
     folders: (ctx) => [ctx.root],
     settings: () => null,
+  },
+  yaml: {
+    lang: "yaml",
+    packages: [{ name: "yaml-language-server", version: "2.0.0" }],
+    bin: "yaml-language-server",
+    args: ["--stdio"],
+    sizeMb: 21,
+    folders: (ctx) => [ctx.root],
+    settings(ctx, section) {
+      if (section !== "yaml") return null;
+      // The server's own format: { schema URL: glob or globs }. Project paths become file URLs.
+      const schemas: Record<string, string[]> = {};
+      for (const s of ctx.yamlSchemas ?? []) {
+        const url = /^[a-z]+:\/\//i.test(s.schema) ? s.schema : uriOf(isAbsolute(s.schema) ? s.schema : resolve(ctx.root, s.schema));
+        (schemas[url] ??= []).push(...s.files.split(",").map((f) => f.trim()).filter(Boolean));
+      }
+      // Off: validation (no squiggles in practice, as for the other languages) and formatting.
+      return { schemaStore: { enable: true }, schemas, hover: true, completion: true, validate: false, format: { enable: false } };
+    },
   },
 };
 

@@ -9,6 +9,14 @@ export interface Project {
   contexts: string[];
   addedAt: string;
   openedAt: string;
+  /** JSON schemas for YAML files, for the YAML language server (on top of SchemaStore's well-known files). */
+  yamlSchemas?: YamlSchema[];
+}
+
+/** A JSON schema (a URL, or a path relative to the project) and the files it describes (a glob). */
+export interface YamlSchema {
+  schema: string;
+  files: string;
 }
 
 export interface TreeNode {

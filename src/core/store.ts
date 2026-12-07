@@ -160,12 +160,13 @@ export class Store {
     return p;
   }
 
-  updateProject(id: string, patch: Partial<Pick<Project, "name" | "contexts">>): Project | undefined {
+  updateProject(id: string, patch: Partial<Pick<Project, "name" | "contexts" | "yamlSchemas">>): Project | undefined {
     const list = this.projects();
     const p = list.find((x) => x.id === id);
     if (!p) return undefined;
     if (patch.name) p.name = patch.name;
     if (patch.contexts) p.contexts = [...new Set(patch.contexts.map((c) => resolve(c)))].filter((c) => c !== p.root);
+    if (patch.yamlSchemas) p.yamlSchemas = patch.yamlSchemas;
     this.saveProjects(list);
     return p;
   }

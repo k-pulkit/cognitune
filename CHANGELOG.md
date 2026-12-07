@@ -17,6 +17,9 @@ New:
   use names from the repo. A keyboard button lists the editor shortcuts.
 - **TypeScript and JavaScript help** the same way (`typescript-language-server`, about 26 MB): argument hints
   and docs from JSDoc and types, using the project's own `typescript` when it has one.
+- **YAML help** (`yaml-language-server`, about 21 MB): key completions and docs on hover from JSON schemas.
+  Well-known files (GitHub workflows, docker-compose, Kubernetes...) match SchemaStore on their own; the
+  Schemas button in the editor header maps the project's own schemas to its files by glob.
 - **The rest of the repo in the practice tree**: under the practice's own files, a Repo section lets you open any
   file read-only to read around the code. A practice file opens your copy.
 
