@@ -4,6 +4,10 @@
 
 New:
 
+- **Structured replies** (Settings > Model, on by default): with the Claude CLI, short replies (grades, tutor
+  turns, walkthrough checks, teach-back grades, plans, shelf picks) use its `--json-schema` structured output, so
+  they cannot come back in the wrong shape. Other replies, and other model tools, are checked as before. About a
+  second slower per call.
 - **Whole file in Changes**: a Changes / Whole file switch next to Split / Unified shows every line of the open
   file side by side, with the changes marked. The choice is kept like the rest of the page.
 
@@ -11,6 +15,9 @@ Fixes:
 
 - Code colours in Explore, Changes and lesson code blocks now match the practice editor (One Light and One Dark
   instead of Solarized Light and Dark+), which reads much clearer in light mode.
+- Lens links: a bare line number in a lens step (`:111`) opened the last file named before it, not the step's
+  own file. Lenses now ask the model to name the file in every citation, and a bare line in a step means the
+  step's file.
 - Changes colours each side of a diff from the whole file, so a change inside a docstring or a long string no
   longer turns the rest of the diff into a string. Long lines wrap at spaces, not in the middle of a word.
 

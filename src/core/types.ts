@@ -355,6 +355,8 @@ export interface Settings {
   "agent.copilotCommand": string;
   "agent.copilotModel": string;
   "agent.timeoutSec": number;
+  /** Use a backend's own structured output where it has one and the task allows it (docs/design/structured-output.md). */
+  "agent.structured": boolean;
   "quiz.questions": number;
   "quiz.passMark": number;
   "context.maxBytes": number;

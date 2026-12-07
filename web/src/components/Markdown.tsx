@@ -159,7 +159,10 @@ const keepUrl = (url: string) => url;
  */
 export interface CodeLinks {
   resolve: (path: string) => string | undefined;
+  /** The file a bare line means (see linkifyCode). */
   current?: string;
+  /** `current` is this block's own file (a lens step or concept): bare lines stay on it. */
+  step?: boolean;
   open: (ref: CodeRef, e: React.MouseEvent) => void;
 }
 const CodeClick = createContext<CodeLinks | undefined>(undefined);
@@ -184,7 +187,7 @@ export const Markdown = memo(function Markdown({
   code?: CodeLinks;
 }) {
   const md = useMemo(
-    () => (code ? linkifyCode(arrows(children), code.resolve, code.current) : arrows(children)),
+    () => (code ? linkifyCode(arrows(children), code.resolve, code.current, code.step) : arrows(children)),
     [children, code],
   );
   return (
@@ -222,7 +225,7 @@ const INLINE: Components = {
  */
 export const Inline = memo(function Inline({ children, className, code }: { children: string; className?: string; code?: CodeLinks }) {
   const md = useMemo(
-    () => (code ? linkifyCode(arrows(children), code.resolve, code.current) : arrows(children)),
+    () => (code ? linkifyCode(arrows(children), code.resolve, code.current, code.step) : arrows(children)),
     [children, code],
   );
   return (

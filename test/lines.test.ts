@@ -45,7 +45,7 @@ it("leaves an ambiguous base name as text, but takes a full relative path", () =
 });
 
 it("in a step, 'lines 65-79' and `:12` mean the step's own file", () => {
-  const out = linkifyCode("Lines 65-79 build it; `:93` runs it.", resolve, files[1]);
+  const out = linkifyCode("Lines 65-79 build it; `:93` runs it.", resolve, files[1], true);
   expect(hrefs(out)).toEqual([{ file: files[1], from: 65, to: 79 }, { file: files[1], from: 93, to: 93 }]);
 });
 
@@ -59,12 +59,22 @@ it("without a known file, bare lines stay text", () => {
   expect(linkifyCode("line 12 and `:4`", resolve)).toBe("line 12 and `:4`");
 });
 
-it("in a step, 'lines N' stays on the step's file even after another file is named", () => {
-  const out = linkifyCode("Compare `get_latest_bronze_data.sql:58`. Lines 48-62 set it; `:9` is there.", resolve, files[1]);
+it("in a step, bare lines stay on the step's file even after another file is named", () => {
+  // A lens step about one file that first cites a caller, then the step's own lines without a path.
+  const out = linkifyCode("Compare `get_latest_bronze_data.sql:58`. Lines 48-62 set it; `:9` is there.", resolve, files[1], true);
   expect(hrefs(out)).toEqual([
     { file: files[0], from: 58, to: 58 },
-    { file: files[1], from: 48, to: 62 }, // the step's own file
-    { file: files[0], from: 9, to: 9 }, // a bare `:9` follows the file just named
+    { file: files[1], from: 48, to: 62 },
+    { file: files[1], from: 9, to: 9 },
+  ]);
+});
+
+it("outside a step (a single-file lens's gotchas), bare lines follow the file named before", () => {
+  const out = linkifyCode("`:3` here, but `get_latest_bronze_data.sql:58` and `:9` there.", resolve, files[1]);
+  expect(hrefs(out)).toEqual([
+    { file: files[1], from: 3, to: 3 },
+    { file: files[0], from: 58, to: 58 },
+    { file: files[0], from: 9, to: 9 },
   ]);
 });
 

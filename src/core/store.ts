@@ -35,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "agent.copilotCommand": "copilot",
   "agent.copilotModel": "",
   "agent.timeoutSec": 300,
+  "agent.structured": true,
   "quiz.questions": 4,
   "quiz.passMark": 0.67,
   "context.maxBytes": 160_000,

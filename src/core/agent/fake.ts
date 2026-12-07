@@ -7,13 +7,21 @@ import type { Agent, AgentRequest } from "./index.js";
 export class FakeAgent implements Agent {
   readonly name = "fake";
 
+  /** `schemas`: act like a backend with native structured output (bare JSON back, nothing enforced). */
+  constructor(private readonly opts: { schemas?: boolean } = {}) {}
+
+  canEnforceSchemas(): boolean {
+    return !!this.opts.schemas;
+  }
+
   async complete(req: AgentRequest): Promise<string> {
     const task = /^TASK: (\w+)/m.exec(req.system)?.[1] ?? "";
     const file = /=== FILE (\S+)/.exec(req.prompt)?.[1] ?? "file";
     if (process.env.COGNITUNE_FAKE_FAIL === task) throw new Error(`fake failure for ${task}`);
     const delay = Number(process.env.COGNITUNE_FAKE_DELAY_MS ?? 0);
     if (delay) await new Promise((r) => setTimeout(r, delay));
-    return "```json\n" + JSON.stringify(this.reply(task, file, req.prompt, req.system), null, 2) + "\n```";
+    const value = this.reply(task, file, req.prompt, req.system);
+    return req.schema ? JSON.stringify(value) : "```json\n" + JSON.stringify(value, null, 2) + "\n```";
   }
 
   private reply(task: string, file: string, prompt: string, system: string): unknown {

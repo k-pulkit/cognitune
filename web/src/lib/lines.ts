@@ -65,13 +65,16 @@ const SPAN_LINE = /^:(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const TEXT_FILE = /(^|[\s(])([\w@.+/-]*[\w-]\.[A-Za-z0-9]{1,8}):(\d+)(?:\s*[-–]\s*(\d+))?/g;
 
 /**
- * Lens prose cites code as `src/a.ts:12-20`, as a bare `:12` for the file named just before, or as
- * "lines 12-20" (in a step: that step's file, even after another file was named). Each becomes a link to `code:<file>@<from>-<to>`.
- * `resolve` maps a cited path (often just a base name) to a real file, or undefined to leave it as
- * text; `current` is the file a bare line means until a citation names another one.
+ * Lens prose cites code as `src/a.ts:12-20`; each becomes a link to `code:<file>@<from>-<to>`. The
+ * prompt asks for the file every time. When a model still writes a bare `:12` or "lines 12-20":
+ * - in a step (`step`: `current` is the step's own file), it means that file, even after another file
+ *   was named, which is how models write them;
+ * - elsewhere, the file named just before, starting from `current`.
+ * `resolve` maps a cited path (often just a base name) to a real file, or undefined to leave it as text.
  */
-export function linkifyCode(md: string, resolve: (path: string) => string | undefined, current?: string): string {
+export function linkifyCode(md: string, resolve: (path: string) => string | undefined, current?: string, step = false): string {
   let last = current;
+  const bare = () => (step ? current : last);
   const link = (label: string, file: string | undefined, from?: number, to?: number) => {
     if (!file) return null;
     return `[${label}](${codeHref({ file, from: from ?? 1, to: to ?? from ?? 1 })})`;
@@ -91,7 +94,7 @@ export function linkifyCode(md: string, resolve: (path: string) => string | unde
           return link(label, file, f[2] ? Number(f[2]) : undefined, f[3] ? Number(f[3]) : undefined) ?? part;
         }
         const l = SPAN_LINE.exec(inner);
-        if (l) return link(part, last, Number(l[1]), l[2] ? Number(l[2]) : undefined) ?? part;
+        if (l) return link(part, bare(), Number(l[1]), l[2] ? Number(l[2]) : undefined) ?? part;
         return part;
       }
       // Plain text: file.ext:12 first (it names a file), then "line(s) N" in the current file.
@@ -101,9 +104,9 @@ export function linkifyCode(md: string, resolve: (path: string) => string | unde
         last = file;
         return lead + link(whole.slice(lead.length), file, Number(a), b ? Number(b) : undefined);
       });
-      // "lines 12-20": the step's own file when there is one (as the prompt defines it), else the last named.
-      if (current ?? last) {
-        const file = (current ?? last)!;
+      // "lines 12-20", by the same rule as a bare `:12`.
+      const file = bare();
+      if (file) {
         text = linkifyLines(text).replace(/\]\(codeline:(\d+)-(\d+)\)/g, (_m, a: string, b: string) =>
           `](${codeHref({ file, from: Number(a), to: Number(b) })})`);
       }

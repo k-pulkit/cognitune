@@ -111,6 +111,21 @@ describe("learning features", () => {
     expect(prompts.at(-1)).toContain("THE CHANGE BEING DISCUSSED");
   });
 
+  it("structured replies: a tutor turn sends its schema when the setting is on, a lens never does", async () => {
+    const schemas: (object | undefined)[] = [];
+    const fake = new FakeAgent({ schemas: true });
+    const spy = { name: "spy", canEnforceSchemas: () => true, complete: async (r: Parameters<FakeAgent["complete"]>[0]) => (schemas.push(r.schema), fake.complete(r)) };
+    const learn = new Learn(store, spy);
+    const p = store.project(pid)!;
+    await learn.startThread(p, { files: [add()], text: "Why two()?" });
+    expect(schemas.at(-1)).toMatchObject({ required: ["reply"] });
+    await learn.lens(p, { files: [add()], kind: "explain" });
+    expect(schemas.at(-1)).toBeUndefined();
+    store.saveSettings({ "agent.structured": false });
+    await learn.startThread(p, { files: [add()], text: "And now?" });
+    expect(schemas.at(-1)).toBeUndefined();
+  });
+
   it("schedules cards: again comes back sooner than easy", async () => {
     const r = await send("/cards", { front: "What does add return?", back: "a + 2", file: add(), line: 4 });
     const card = await r.json();

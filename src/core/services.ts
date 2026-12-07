@@ -3,7 +3,8 @@ import {
   makeCard, openMisconceptions, progress as progressOf, recordMisconception, resolveMisconception,
 } from "./insights.js";
 import * as P from "./prompts.js";
-import { problems, type TaskName } from "./schemas.js";
+import type { TaskName } from "./schemas.js";
+import { askStructured, issueOf } from "./structured.js";
 import { THREAD_MESSAGE_CAP, ReplyCache } from "./storage.js";
 import { newId, type Store } from "./store.js";
 import type {
@@ -50,40 +51,28 @@ export class Learn {
   private async ask<T>(
     ws: Workspace, tasks: TaskName[], system: string, prompt0: string, opts: { cache?: boolean; plan?: boolean; role?: "plan" | "write" } = {},
   ): Promise<T> {
+    // The cache first: a hit needs no planner call either.
     const key = opts.cache ? this.cache.key(this.agent.name, system, prompt0) : "";
+    const hit = key ? this.cache.get(key) : undefined;
+    if (hit) {
+      try {
+        const v = P.parseJson<T>(hit);
+        if (!issueOf(tasks, v)) return v;
+      } catch {
+        /* bad entry: ask again */
+      }
+    }
     let prompt = prompt0;
     if (opts.plan && this.settings()["generate.plan"]) {
       // Plan first, then write: the planner (a stronger model when one is set) outlines, the writer follows.
       const o = await this.ask<{ outline: string }>(ws, ["plan"], P.planSystem(system), prompt0, { role: "plan" });
       prompt = `${prompt0}\n\nPLAN (from the planner; follow it):\n${o.outline}`;
     }
-    const hit = key ? this.cache.get(key) : undefined;
-    if (hit) {
-      try {
-        const v = P.parseJson<T>(hit);
-        if (tasks.every((t) => !problems(t, v))) return v;
-      } catch {
-        /* bad entry: ask again */
-      }
-    }
-    let text = await this.agent.complete({ system, prompt, cwd: ws.project.root, role: opts.role });
-    let value: T | undefined;
-    let issue: string | null = null;
-    try {
-      value = P.parseJson<T>(text);
-      issue = tasks.map((t) => problems(t, value)).find(Boolean) ?? null;
-    } catch (e) {
-      issue = e instanceof Error ? e.message.slice(0, 200) : "no JSON";
-    }
-    if (issue) {
-      const retry = `${prompt}\n\nYOUR LAST REPLY COULD NOT BE USED: ${issue}\nReply again with the full JSON object in the required shape.`;
-      text = await this.agent.complete({ system, prompt: retry, cwd: ws.project.root, role: opts.role });
-      value = P.parseJson<T>(text);
-      const again = tasks.map((t) => problems(t, value)).find(Boolean);
-      if (again) throw new Error(`the model reply did not have the expected shape: ${again}`);
-    }
+    const { value, text } = await askStructured<T>(
+      this.agent, { system, prompt, cwd: ws.project.root, role: opts.role }, tasks, { native: this.settings()["agent.structured"] },
+    );
     if (key) this.cache.set(key, text);
-    return value as T;
+    return value;
   }
 
   private bundle(ws: Workspace, files: string[]): string {
@@ -656,6 +645,7 @@ export class Learn {
     const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
     if (!x) throw new Error("item not found");
     const st = this.shelfState(pid);
+    // shelveOne may go native: every field read from this reply must be in SCHEMAS.shelveOne (see COMPLETE).
     const raw = await this.ask<Record<string, unknown>>(
       ws, ["shelveOne"], P.shelveOneSystem(), P.shelveOnePrompt(st.text, this.itemCard(ws, kind, x, true), steer?.trim().slice(0, 1000) || undefined),
     );
@@ -739,6 +729,7 @@ export class Learn {
     if (!quiz) throw new Error("quiz not found");
     const byId = new Map(answers.map((a) => [a.qid, a]));
     const items = quiz.questions.map((q) => ({ qid: q.id, question: q.prompt, answer: str(byId.get(q.id)?.answer, 4000) }));
+    // grade may go native: every field read from this reply must be in SCHEMAS.grade (see COMPLETE).
     const raw = await this.ask<{ grades?: unknown[] }>(ws, ["grade"], P.gradeSystem(), P.gradePrompt(items, this.bundle(ws, quiz.files)));
     const got = new Map(arr(raw.grades).map((g) => {
       const o = g as Record<string, unknown>;
@@ -867,6 +858,7 @@ export class Learn {
     if (!files.length) throw new Error("pick at least one file");
     const text = (req.text ?? "").trim().slice(0, 20_000);
     if (text.length < 20) throw new Error("write a few sentences first");
+    // teachback may go native: every field read from this reply must be in SCHEMAS.teachback (see COMPLETE).
     const raw = await this.ask<Record<string, unknown>>(
       ws, ["teachback"], P.teachbackSystem(), P.teachbackPrompt(text, this.bundle(ws, files), this.diffText(ws, req.diff, files)),
     );
@@ -908,6 +900,7 @@ export class Learn {
     // The hint ladder climbs one step per tutor turn, and starts again after a "tell me".
     const since = t.messages.slice(t.messages.map((m) => m.hintLevel === 4).lastIndexOf(true) + 1);
     const level = Math.min(3, since.filter((m) => m.role === "tutor").length + 1);
+    // tutor may go native: every field read from this reply must be in SCHEMAS.tutor (see COMPLETE).
     const raw = await this.ask<{ reply?: unknown }>(
       ws, ["tutor"], P.tutorSystem(level, tell),
       P.tutorPrompt(t.messages, this.bundle(ws, t.files), this.notes(ws, t.files), this.diffText(ws, t.diff, t.files)),
@@ -1012,6 +1005,7 @@ export class Learn {
     if (!b) throw new Error("block not found");
     const text = ws.read(w.file).text.split("\n");
     const block = text.slice(b.startLine - 1, b.endLine).map((l, i) => `${String(b.startLine + i).padStart(4)}| ${l}`).join("\n");
+    // walkcheck may go native: every field read from this reply must be in SCHEMAS.walkcheck (see COMPLETE).
     const raw = await this.ask<Record<string, unknown>>(ws, ["walkcheck"], P.walkcheckSystem(), P.walkcheckPrompt(b.question, answer, block, this.bundle(ws, [w.file])));
     b.answer = answer.slice(0, 4000);
     b.verdict = answer.trim() ? verdict(raw.verdict) : "wrong";

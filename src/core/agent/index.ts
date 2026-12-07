@@ -13,13 +13,23 @@ export interface AgentRequest {
   cwd: string;
   /** "plan" = outline the work (a stronger model if one is set); default = write. */
   role?: "plan" | "write";
+  /** A JSON Schema the reply must match. Only sent to an agent whose canEnforceSchemas() is true. */
+  schema?: Record<string, unknown>;
 }
 
 /** One model call, text in, text out. Adapters hide how the model is reached. */
 export interface Agent {
   readonly name: string;
   complete(req: AgentRequest): Promise<string>;
+  /** True when the agent enforces `req.schema` itself; its reply is then the JSON object as text. */
+  canEnforceSchemas?(): boolean;
 }
+
+/**
+ * A native structured call that ran but gave no usable data (an error result, no data field).
+ * The caller may ask again the prompted way; other errors (timeouts, login) are real failures.
+ */
+export class NativeOutputError extends Error {}
 
 function hasCommand(cmd: string): boolean {
   try {

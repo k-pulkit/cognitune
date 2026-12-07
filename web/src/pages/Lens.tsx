@@ -533,7 +533,7 @@ type Concept = Lens["concepts"][number];
 /** A concept card. It lifts on hover; a long one is clipped, and the expand button (or a click on the text) pops it out to read. */
 function ConceptCard({ c, onShow, onCard, code: base }: { c: Concept; onShow: () => void; onCard: () => void; code: CodeLinks }) {
   const [open, setOpen] = useState(false);
-  const code = useMemo<CodeLinks>(() => ({ ...base, current: c.file }), [base, c.file]);
+  const code = useMemo<CodeLinks>(() => ({ ...base, current: c.file, step: true }), [base, c.file]);
   const long = c.explain.length + (c.example?.length ?? 0) > 340;
   const body = (clip: boolean) => (
     <>
@@ -640,7 +640,7 @@ function Step({ d, n, text, rel, onShow, code: base, part, block }: {
 }) {
   const [answer, setAnswer] = useState(false);
   // In a step, "line 12" and `:12` mean the step's own file.
-  const code = useMemo<CodeLinks>(() => ({ ...base, current: d.file }), [base, d.file]);
+  const code = useMemo<CodeLinks>(() => ({ ...base, current: d.file, step: true }), [base, d.file]);
   const r = range(d);
   const snippet = useMemo(() => {
     if (!text || !r) return null;

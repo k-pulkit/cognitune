@@ -270,6 +270,9 @@ export function SettingsPage() {
           <Field label="Plan first" hint="On: plan, then write in parts (slower, much better). Off: one model call per item.">
             <Segmented value={draft["generate.plan"] ? "on" : "off"} onChange={(v) => set("generate.plan", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
           </Field>
+          <Field label="Structured replies" hint="On: when the model tool can enforce a reply's shape itself (the Claude CLI), short replies such as grades and tutor turns use it, so they cannot come back malformed. About a second slower per call. Off: every reply is checked after it arrives, and asked for again once if needed.">
+            <Segmented value={draft["agent.structured"] ? "on" : "off"} onChange={(v) => set("agent.structured", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+          </Field>
           <Field label="Codex" hint="Command and model for the OpenAI Codex CLI. Empty model = its default.">
             <div className="flex gap-2">
               <input className="input w-36 font-mono" value={draft["agent.codexCommand"]} onChange={(e) => set("agent.codexCommand", e.target.value)} />

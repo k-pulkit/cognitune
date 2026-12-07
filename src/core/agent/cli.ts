@@ -22,7 +22,8 @@ export function agentHome(): string {
 export function runCli(
   command: string,
   args: string[],
-  opts: { cwd: string; stdin?: string; timeoutMs: number; env?: NodeJS.ProcessEnv },
+  /** `keepFailedOutput`: resolve with stdout on a non-zero exit too, when there is any (a CLI that reports its error as a JSON result). */
+  opts: { cwd: string; stdin?: string; timeoutMs: number; env?: NodeJS.ProcessEnv; keepFailedOutput?: boolean },
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, stdio: ["pipe", "pipe", "pipe"] });
@@ -40,7 +41,7 @@ export function runCli(
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(out);
+      if (code === 0 || (opts.keepFailedOutput && out.trim())) resolve(out);
       else reject(new Error(`${command} exited ${code}: ${(err || out).trim().slice(-600)}`));
     });
     child.stdin.end(opts.stdin ?? "");

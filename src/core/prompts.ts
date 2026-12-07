@@ -64,9 +64,8 @@ export const LENS_KINDS: LensKind[] = [
 
 /** How lenses cite code, so the page can turn each citation into a link that opens the file at that line. */
 const CITE = `Cite code as \`relative/path/file.ext:12\` or \`relative/path/file.ext:12-20\`, in backticks, with the
-path as the input gives it. After naming a file once in a paragraph you may write \`:12-20\` for the same file.
-In a step's body, \`:12\` and "line 12" mean that step's own file. Elsewhere (summary, intuition, gotchas) always
-name the file. Never cite a line you did not see.`;
+path as the input gives it. Name the file in every citation, also when it is the step's own file or the file you
+cited a sentence ago: never a bare \`:12\` or "line 12". Never cite a line you did not see.`;
 
 /**
  * How every explanation reads (lenses and walkthroughs). The reader should follow it on the first read,
@@ -88,8 +87,8 @@ Keep it short. A tight page teaches more than a long one, because the reader fin
 - Every sentence must tell the reader something new that helps answer the question. Cut a sentence that restates
   the one before, announces what comes next, or sums up its own paragraph.
 - Do not narrate code the reader can see next to your text. Say what it is for and what to notice.
-- Cite as you go: every paragraph that talks about specific code names the lines it means (\`file.ts:12-20\`, or
-  \`:12-20\` for the step's own file), so the reader can click through. Usually one or two citations per
+- Cite as you go: every paragraph that talks about specific code names the lines it means, with the file each
+  time (\`path/file.ts:12-20\`), so the reader can click through. Usually one or two citations per
   paragraph; never more than two in one sentence.
 - Stay inside the word budget you are given. When you are over, drop the point that matters least; do not shave
   words off every sentence.
