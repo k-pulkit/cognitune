@@ -19,7 +19,8 @@ interface Ctx {
 
 const ProjectCtx = createContext<Ctx | null>(null);
 
-function load<T>(key: string, fallback: T): T {
+/** A value kept in sessionStorage: it lasts while this tab is open, across page changes. */
+export function load<T>(key: string, fallback: T): T {
   try {
     const v = sessionStorage.getItem(key);
     return v ? (JSON.parse(v) as T) : fallback;
@@ -28,7 +29,7 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
-function save(key: string, v: unknown) {
+export function save(key: string, v: unknown) {
   try {
     sessionStorage.setItem(key, JSON.stringify(v));
   } catch {

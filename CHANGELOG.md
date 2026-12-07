@@ -22,6 +22,9 @@ New:
   Schemas button in the editor header maps the project's own schemas to its files by glob.
 - **The rest of the repo in the practice tree**: under the practice's own files, a Repo section lets you open any
   file read-only to read around the code. A practice file opens your copy.
+- **Changes keeps your place**: the repo, From and To (for each repo), the ticked files, the open file and the
+  Split or Unified view stay as you left them when you go to another page and come back, while the tab or panel
+  is open.
 
 ## 0.6.1 (2026-12-06)
 

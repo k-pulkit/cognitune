@@ -6,7 +6,7 @@ import { ExternalLink, GitCompare } from "lucide-react";
 import type { DiffFile, DiffSpec, GitRepo } from "@core/types";
 import { get } from "@/lib/api";
 import { langOf } from "@/lib/path";
-import { useProject } from "@/lib/project";
+import { load, save, useProject } from "@/lib/project";
 import { ActionPanel } from "@/components/ActionPanel";
 import { Combobox, type ComboOption } from "@/components/Combobox";
 import { DiffView } from "@/components/DiffView";
@@ -23,6 +23,19 @@ interface Refs {
   commits: { sha: string; subject: string; when: string }[];
   current: string;
 }
+
+/** What the page remembers per project while the tab is open, so leaving and coming back keeps your place. */
+interface Saved {
+  repo?: string;
+  /** From and To for each repo. */
+  refs: Record<string, { base: string; head: string }>;
+  /** The last diff's ticks and open file; `key` names the diff they belong to. */
+  view?: { key: string; active: string | null; picked: string[]; paths: string[]; extra: string[] };
+  mode?: "split" | "unified";
+}
+
+const NEW_REFS = { base: "HEAD", head: "" };
+const specKey = (s: DiffSpec) => `${s.repo}|${s.base}|${s.head}`;
 
 const STATUS_TONE: Record<DiffFile["status"], string> = {
   added: "text-good",
@@ -48,45 +61,37 @@ function firstChange(patch: string): number | undefined {
 export function ChangesPage() {
   const { project, rel } = useProject();
   const repos = useQuery({ queryKey: ["repos", project.id, project.contexts], queryFn: () => get<GitRepo[]>(`/projects/${project.id}/repos`) });
-  const repoKey = `cognitune.repo.${project.id}`;
+  const saveKey = `cognitune.changes.${project.id}`;
+  const saved = useRef<Saved>(load<Saved>(saveKey, { refs: {} }));
+  const refsOf = (repo: string) => saved.current.refs[repo] ?? NEW_REFS;
   // ?repo=<path>: "Quiz me on uncommitted changes" from VS Code's source control view names the repo.
   const [params, setParams] = useSearchParams();
   const wantRepo = params.get("repo");
   const [spec, setSpec] = useState<DiffSpec>(() => {
-    let repo: string | undefined = wantRepo || undefined;
-    if (!repo) try {
-      repo = sessionStorage.getItem(repoKey) || undefined;
-    } catch {
-      /* ignore */
-    }
-    return { repo, base: "HEAD", head: "" };
+    const repo = wantRepo || saved.current.repo;
+    return { repo, ...(repo && !wantRepo ? refsOf(repo) : NEW_REFS) };
   });
-  const [active, setActive] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Ticks and the open file come back only for the same diff.
+  const view = saved.current.view?.key === specKey(spec) ? saved.current.view : undefined;
+  const [active, setActive] = useState<string | null>(view?.active ?? null);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(view?.picked));
   /** Files outside the diff added as context (docs, a session folder...). */
-  const [extra, setExtra] = useState<string[]>([]);
-  const [mode, setMode] = useState<"split" | "unified">("split");
+  const [extra, setExtra] = useState<string[]>(saved.current.view?.extra ?? []);
+  const [mode, setMode] = useState<"split" | "unified">(saved.current.mode ?? "split");
 
   // Use the remembered repo if it is still in the list, else the first one.
   const list = repos.data ?? [];
   const repo = list.find((r) => r.path === spec.repo) ?? list[0];
   useEffect(() => {
-    if (repo && repo.path !== spec.repo) setSpec((s) => ({ ...s, repo: repo.path }));
-  }, [repo, spec.repo]);
-  const pickRepo = (path: string) => {
-    try {
-      sessionStorage.setItem(repoKey, path);
-    } catch {
-      /* ignore */
-    }
-    // Refs differ per repo, so start again from HEAD vs the working tree.
-    setSpec({ repo: path, base: "HEAD", head: "" });
-  };
+    if (repo && repo.path !== spec.repo) setSpec({ repo: repo.path, ...refsOf(repo.path) });
+  }, [repo, spec.repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Switch repo: back to that repo's own From and To, or HEAD vs the working tree when `fresh`. */
+  const pickRepo = (path: string, fresh = false) => setSpec({ repo: path, ...(fresh ? NEW_REFS : refsOf(path)) });
 
   // The same command again while this page is open, maybe for another repo.
   useEffect(() => {
     if (!wantRepo) return;
-    pickRepo(wantRepo);
+    pickRepo(wantRepo, true);
     setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantRepo]);
@@ -102,9 +107,11 @@ export function ChangesPage() {
 
   const files = diff.data ?? [];
   // A new diff ticks every file. A refresh of the same diff keeps your ticks and ticks only new files.
-  const seen = useRef<{ key: string; paths: Set<string> }>({ key: "", paths: new Set() });
+  const seen = useRef<{ key: string; paths: Set<string> }>({ key: view?.key ?? "", paths: new Set(view?.paths) });
   useEffect(() => {
-    const key = `${spec.repo}|${spec.base}|${spec.head}`;
+    // Not loaded yet: an empty list here would forget the remembered ticks.
+    if (!diff.data) return;
+    const key = specKey(spec);
     const paths = files.map((f) => f.path);
     const prev = seen.current;
     if (prev.key === key) setPicked((p) => new Set(paths.filter((f) => p.has(f) || !prev.paths.has(f))));
@@ -112,6 +119,19 @@ export function ChangesPage() {
     seen.current = { key, paths: new Set(paths) };
     setActive((a) => (a && files.some((f) => f.path === a) ? a : files[0]?.path ?? null));
   }, [diff.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!spec.repo) return;
+    const s = saved.current;
+    s.repo = spec.repo;
+    s.refs = { ...s.refs, [spec.repo]: { base: spec.base, head: spec.head } };
+    s.mode = mode;
+    // Before the diff loads, `seen` still holds the last diff: keep its view as it was.
+    if (seen.current.key === specKey(spec)) {
+      s.view = { key: seen.current.key, active, picked: [...picked], paths: [...seen.current.paths], extra };
+    }
+    save(saveKey, s);
+  }, [saveKey, spec, active, picked, extra, mode]);
 
   const activeFile = useMemo(() => files.find((f) => f.path === active), [files, active]);
   const byPath = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
@@ -140,7 +160,7 @@ export function ChangesPage() {
             <div className="label">Repository ({list.length})</div>
             <Combobox
               value={repo?.path ?? ""}
-              onChange={pickRepo}
+              onChange={(v) => pickRepo(v)}
               options={list.map((r) => ({ value: r.path, label: r.name, hint: r.branch }))}
             />
           </div>
@@ -175,7 +195,7 @@ export function ChangesPage() {
         {diff.error && <div className="p-2"><ErrorNote error={(diff.error as Error).message} /></div>}
         {files.length > 0 && (
           <FileTree
-            key={`${spec.repo}|${spec.base}|${spec.head}`}
+            key={specKey(spec)}
             roots={tree}
             openAll
             onRefresh={() => {
