@@ -43,6 +43,17 @@ export const SPECS: Partial<Record<LspLanguage, ServerSpec>> = {
       return null;
     },
   },
+  typescript: {
+    lang: "typescript",
+    // typescript 7 is the native compiler, not yet supported by this server; 5.9 is the last JS release.
+    packages: [{ name: "typescript-language-server", version: "6.1.0" }, { name: "typescript", version: "5.9.3" }],
+    bin: "typescript-language-server",
+    args: ["--stdio"],
+    sizeMb: 26,
+    // tsserver finds the nearest tsconfig.json per file, and the project's own `typescript` before ours.
+    folders: (ctx) => [ctx.root],
+    settings: () => null,
+  },
 };
 
 export const uriOf = (path: string) => pathToFileURL(path).href;

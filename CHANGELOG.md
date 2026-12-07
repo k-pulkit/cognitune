@@ -15,6 +15,8 @@ New:
   its own `.venv`. The chip in the editor header installs Pyright into `~/.cognitune/lsp` with one click
   (about 34 MB), or uses `pyright-langserver` from PATH or a command in Settings. Until it is ready, completions
   use names from the repo. A keyboard button lists the editor shortcuts.
+- **TypeScript and JavaScript help** the same way (`typescript-language-server`, about 26 MB): argument hints
+  and docs from JSDoc and types, using the project's own `typescript` when it has one.
 - **The rest of the repo in the practice tree**: under the practice's own files, a Repo section lets you open any
   file read-only to read around the code. A practice file opens your copy.
 

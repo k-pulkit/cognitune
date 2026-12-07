@@ -174,3 +174,42 @@ describe.skipIf(!real || !existsSync(join(real ?? "", "python")))("real Pyright"
     expect(JSON.stringify(help.signatures[0].documentation)).toContain("Return a copy of the model");
   }, 30_000);
 });
+
+describe.skipIf(!real || !existsSync(join(real ?? "", "typescript")))("real TypeScript server", () => {
+  it("shows a function's parameters and its JSDoc", async () => {
+    const root = tmp("cognitune-ts-");
+    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, target: "es2022", module: "nodenext" } }));
+    writeFileSync(join(root, "backoff.ts"), "/** Milliseconds to wait before retry `attempt`. */\nexport function backoffMs(attempt: number, baseMs = 100): number {\n  return baseMs * 2 ** attempt;\n}\n");
+    const text = 'import { backoffMs } from "./backoff.js";\nbackoffMs(';
+    const file = join(root, "main.ts");
+    writeFileSync(file, text);
+    const got: { id?: number; result?: unknown }[] = [];
+    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, SPECS.typescript!, { root, folders: [root] }, {
+      command: join(real!, "typescript", "node_modules", ".bin", "typescript-language-server"), args: ["--stdio"], label: "ts",
+    });
+    const send = (m: object) => s.fromPeer(JSON.stringify({ jsonrpc: "2.0", ...m }));
+    const reply = async (id: number) => {
+      for (let i = 0; i < 300; i++) {
+        const r = got.find((m) => m.id === id);
+        if (r) return r.result;
+        await new Promise((res) => setTimeout(res, 50));
+      }
+      throw new Error(`no reply to ${id}`);
+    };
+    send({ id: 1, method: "initialize", params: { processId: null, rootUri: null, capabilities: {} } });
+    await reply(1);
+    send({ method: "initialized", params: {} });
+    send({ method: "textDocument/didOpen", params: { textDocument: { uri: uriOf(file), languageId: "typescript", version: 1, text } } });
+    // tsserver loads the project in the background; until then it answers null, and an editor asks again.
+    let help: { signatures: { label: string; documentation?: unknown }[] } | null = null;
+    for (let id = 2; id < 30 && !help?.signatures?.length; id++) {
+      send({ id, method: "textDocument/signatureHelp", params: { textDocument: { uri: uriOf(file) }, position: { line: 1, character: 10 } } });
+      help = (await reply(id)) as typeof help;
+      if (!help?.signatures?.length) await new Promise((r) => setTimeout(r, 300));
+    }
+    if (!help) console.log(JSON.stringify(got.filter((m) => !("id" in m)).slice(-5)));
+    s.close();
+    expect(help!.signatures[0].label).toContain("attempt: number, baseMs?: number");
+    expect(JSON.stringify(help!.signatures[0].documentation)).toContain("Milliseconds to wait");
+  }, 30_000);
+});
