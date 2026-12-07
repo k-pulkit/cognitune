@@ -316,6 +316,12 @@ async function onAppMessage(m: { type?: string; path?: unknown; line?: unknown }
     appReady = true;
     return;
   }
+  // The app moved to another page: a reload (a restarted server) comes back there, not to the page
+  // the last command opened.
+  if (m?.type === "at") {
+    if (typeof m.path === "string" && m.path.startsWith("/")) lastPath = m.path;
+    return;
+  }
   if (m?.type !== "reveal" || typeof m.path !== "string" || !isAbsolute(m.path)) return;
   const line = typeof m.line === "number" && m.line > 0 ? m.line - 1 : 0;
   const pos = new vscode.Position(line, 0);
@@ -375,7 +381,9 @@ function render() {
 /** Ask the server how things are: up or not, running jobs, and (every few minutes) cards due. */
 async function refreshStatus() {
   if (state.server === "starting") return render();
-  if (!(await alive())) {
+  // A busy server (indexing a big folder) can miss the quick check: ask again, patiently, before
+  // treating it as gone, because "gone" restarts it and reloads the panel.
+  if (!(await alive()) && !(await alive(10_000))) {
     Object.assign(state, { server: "off", jobs: [] });
     render();
     // The window that started the shared server closed or reloaded (a VS Code update reloads every

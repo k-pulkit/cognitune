@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 /**
  * True when the app runs inside the VS Code extension: its panel is a webview that holds this
@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 export const embedded = typeof window !== "undefined" && window.parent !== window;
 
 /** Messages from the app to the extension (the panel relays them). */
-export type ToEditor = { type: "ready" } | { type: "reveal"; path: string; line?: number };
+export type ToEditor = { type: "ready" } | { type: "at"; path: string } | { type: "reveal"; path: string; line?: number };
 
 export function toEditor(msg: ToEditor) {
   // "*": the panel's origin is a per-session vscode-webview:// URL. The message holds only a
@@ -22,6 +22,9 @@ export function toEditor(msg: ToEditor) {
  */
 export function EmbedBridge() {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  // Tell the extension where the app is, so a reload of the panel comes back to this page.
+  useEffect(() => toEditor({ type: "at", path: pathname + search }), [pathname, search]);
   useEffect(() => {
     if (!embedded) return;
     const on = (e: MessageEvent) => {

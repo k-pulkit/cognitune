@@ -5,7 +5,7 @@ import type { Workspace } from "./workspace.js";
 
 /**
  * The names in a project's code, for completions. Each file is counted once and counted again only
- * when it changes (size or mtime); the project total is rebuilt at most every few seconds.
+ * when it changes (size or mtime); the project total is rebuilt at most once a minute.
  */
 
 /** Code only: names from JSON, docs or lock files would crowd out the real ones. */
@@ -15,7 +15,8 @@ const CODE = new Set([
 ]);
 const MAX_FILES = 4000;
 const MAX_BYTES = 300_000;
-const FRESH_MS = 5000;
+/** Rebuilding stats every code file and blocks the server, so do it at most once a minute. */
+const FRESH_MS = 60_000;
 
 const perFile = new Map<string, { mtimeMs: number; size: number; counts: NameCounts }>();
 const perProject = new Map<string, { at: number; counts: NameCounts }>();

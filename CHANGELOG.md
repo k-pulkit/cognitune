@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Fixes:
+
+- VS Code: the panel no longer jumps back to an older page (often Review) every so often. Building the repo's
+  name list for completions kept the server busy for a few seconds; the extension's quick health check took
+  that for a crash, restarted the server and reloaded the panel at the page the last command opened. Now a
+  missed check is asked again with a longer wait, a reload comes back to the page you are on, and the name list
+  is rebuilt at most once a minute.
+
 ## 0.7.0 (2026-12-07)
 
 New:
