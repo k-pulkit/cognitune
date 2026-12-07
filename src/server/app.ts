@@ -178,7 +178,9 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.get("/projects/:pid/refs", (c) => c.json(new Workspace(project(c)).refs(c.req.query("repo") || undefined)));
   api.get("/projects/:pid/diff", (c) => {
     const spec: DiffSpec = { repo: c.req.query("repo") || undefined, base: c.req.query("base") || "HEAD", head: c.req.query("head") ?? "" };
-    return c.json(new Workspace(project(c)).diff(spec));
+    // ?path=<abs>&full=1: one file with every line as context (the whole-file view and its colours).
+    const only = c.req.query("path") || undefined;
+    return c.json(new Workspace(project(c)).diff(spec, { only, full: c.req.query("full") === "1" }));
   });
 
   // ---- lenses ----------------------------------------------------------

@@ -2,7 +2,17 @@
 
 ## Unreleased
 
+New:
+
+- **Whole file in Changes**: a Changes / Whole file switch next to Split / Unified shows every line of the open
+  file side by side, with the changes marked. The choice is kept like the rest of the page.
+
 Fixes:
+
+- Code colours in Explore, Changes and lesson code blocks now match the practice editor (One Light and One Dark
+  instead of Solarized Light and Dark+), which reads much clearer in light mode.
+- Changes colours each side of a diff from the whole file, so a change inside a docstring or a long string no
+  longer turns the rest of the diff into a string. Long lines wrap at spaces, not in the middle of a word.
 
 - VS Code: the panel no longer jumps back to an older page (often Review) every so often. Building the repo's
   name list for completions kept the server busy for a few seconds; the extension's quick health check took

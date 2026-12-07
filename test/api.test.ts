@@ -79,6 +79,22 @@ describe("api", () => {
     expect(byName).toEqual({ "add.py": "modified", "new.py": "added" });
   });
 
+  it("one file with every line as context (the whole-file view)", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => `x${i} = ${i}`);
+    writeFileSync(file(), long.join("\n") + "\n");
+    execFileSync("git", ["commit", "-qam", "long"], { cwd: root });
+    writeFileSync(file(), long.map((l, i) => (i === 15 ? "x15 = 99" : l)).join("\n") + "\n");
+    writeFileSync(join(root, "new.py"), "y = 1\n");
+    const q = async (extra: string) => (await api.request(`/projects/${pid}/diff?base=HEAD&path=${encodeURIComponent(file())}${extra}`)).json();
+    const [short] = await q("");
+    const [full] = await q("&full=1");
+    expect((await q("")).length).toBe(1);
+    expect(short.patch).not.toContain(" x0 = 0");
+    expect(full.patch).toContain(" x0 = 0");
+    expect(full.patch).toContain(" x29 = 29");
+    expect(full.additions).toBe(1);
+  });
+
   it("a repo with no commits shows every file as added", async () => {
     const fresh = mkdtempSync(join(tmpdir(), "cognitune-new-"));
     execFileSync("git", ["init", "-q"], { cwd: fresh });

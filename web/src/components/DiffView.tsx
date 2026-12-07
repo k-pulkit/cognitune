@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
+import { CODE_THEMES, shiki } from "@/lib/shiki";
 
-let shikiPromise: Promise<typeof import("shiki")> | null = null;
-const shiki = () => (shikiPromise ??= import("shiki"));
 /** Plain-text fallback above this size; shiki gets slow on huge diffs. */
 const MAX_HIGHLIGHT_LINES = 4000;
 
@@ -62,51 +61,77 @@ function splitRows(rows: Row[]): { left?: Row; right?: Row; hunk?: string }[] {
 }
 
 const num = "w-12 shrink-0 select-none pr-3 text-right text-muted/60";
-/** Long lines wrap instead of running off the side; the wrap is marked by the row height only. */
-const TEXT = "min-w-0 flex-1 whitespace-pre-wrap break-all pr-4";
+/** Long lines wrap at spaces (inside a word only when one word is wider than the column). */
+const TEXT = "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] pr-4";
+
+/** Highlighted html per line number, for the old side and the new side. */
+interface SideLines {
+  old: Map<number, string>;
+  new: Map<number, string>;
+}
 
 /**
- * Syntax-colours every content row's text, keyed by row identity (shared by the unified and
- * split renderers since splitRows() re-groups the same row objects rather than copying them).
- * One shiki call for the whole diff keeps line continuity close to right across hunks, the same
- * tradeoff any diff highlighter makes without the full original file on both sides.
+ * Syntax-colours both sides of a diff. `rows` should hold the whole file as context (a patch made
+ * with full context): each side is then highlighted as the real file, so a docstring or string
+ * that starts above a change is still read as one. With only the changed parts, a lone `"""`
+ * would turn everything after it into a string. Lines are keyed by line number, so the colours
+ * fit any view of the same file (only the changes, or all of it).
  */
-function useHighlightedRows(rows: Row[], lang: string) {
-  const [html, setHtml] = useState<Map<Row, string>>(new Map());
+function useHighlightedLines(rows: Row[], lang: string): SideLines {
+  const [lines, setLines] = useState<SideLines>({ old: new Map(), new: new Map() });
   useEffect(() => {
-    const content = rows.filter((r) => r.kind !== "hunk");
-    if (!content.length || lang === "text" || content.length > MAX_HIGHLIGHT_LINES) {
-      setHtml(new Map());
+    const oldSide = rows.filter((r) => r.kind === "ctx" || r.kind === "del");
+    const newSide = rows.filter((r) => r.kind === "ctx" || r.kind === "add");
+    if (lang === "text" || Math.max(oldSide.length, newSide.length) > MAX_HIGHLIGHT_LINES) {
+      setLines({ old: new Map(), new: new Map() });
       return;
     }
     let live = true;
     shiki()
       .then(async (s) => {
         if (!(lang in s.bundledLanguages)) return;
-        const out = await s.codeToHtml(content.map((r) => r.text).join("\n"), {
-          lang, themes: { light: "solarized-light", dark: "dark-plus" }, defaultColor: false,
-        });
-        const lines = new DOMParser().parseFromString(out, "text/html").querySelectorAll(".line");
-        const next = new Map<Row, string>();
-        content.forEach((r, i) => lines[i] && next.set(r, lines[i].innerHTML));
-        if (live) setHtml(next);
+        const side = async (part: Row[], num: (r: Row) => number | undefined) => {
+          const out = new Map<number, string>();
+          if (!part.length) return out;
+          const html = await s.codeToHtml(part.map((r) => r.text).join("\n"), { lang, themes: CODE_THEMES, defaultColor: false });
+          const found = new DOMParser().parseFromString(html, "text/html").querySelectorAll(".line");
+          part.forEach((r, i) => {
+            const n = num(r);
+            if (found[i] && n !== undefined) out.set(n, found[i].innerHTML);
+          });
+          return out;
+        };
+        const next = { old: await side(oldSide, (r) => r.left), new: await side(newSide, (r) => r.right) };
+        if (live) setLines(next);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [rows, lang]);
-  return html;
+  return lines;
 }
 
-/** GitHub-style diff: split (before | after) for changes, one column for new or deleted files. */
-export function DiffView({ patch, mode, lang = "text" }: { patch: string; mode: "split" | "unified"; lang?: string }) {
-  const rows = useMemo(() => parsePatch(patch), [patch]);
-  const hl = useHighlightedRows(rows, lang);
+/**
+ * GitHub-style diff: split (before | after) for changes, one column for new or deleted files.
+ * `fullPatch` is the same diff with the whole file as context: it gives the colours, and with
+ * `whole` it is what is shown.
+ */
+export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text" }: {
+  patch: string; fullPatch?: string; whole?: boolean; mode: "split" | "unified"; lang?: string;
+}) {
+  const changed = useMemo(() => parsePatch(patch), [patch]);
+  const full = useMemo(() => (fullPatch ? parsePatch(fullPatch) : null), [fullPatch]);
+  const rows = whole && full ? full : changed;
+  const lines = useHighlightedLines(full ?? changed, lang);
+  const html = (r: Row) => (r.kind === "del" ? lines.old.get(r.left!) : lines.new.get(r.right!));
   // shiki's defaultColor:false output needs a ".shiki" ancestor for its light/dark CSS vars to
   // turn into an actual text color (see index.css); extracting just a line's innerHTML drops the
   // <pre class="shiki"> wrapper that would normally provide it, so put the class back here.
-  const rowText = (r: Row) => (hl.has(r) ? <span className="shiki" dangerouslySetInnerHTML={{ __html: hl.get(r)! }} /> : r.text);
+  const rowText = (r: Row) => {
+    const h = html(r);
+    return h ? <span className="shiki" dangerouslySetInnerHTML={{ __html: h }} /> : r.text;
+  };
   // New or deleted file: only one side has lines, so a split view would be half empty.
   const allOneSide = !rows.some((r) => r.kind === "ctx") && (!rows.some((r) => r.kind === "add") || !rows.some((r) => r.kind === "del"));
 
@@ -131,7 +156,7 @@ export function DiffView({ patch, mode, lang = "text" }: { patch: string; mode: 
     );
   }
 
-  return <SplitDiff rows={splitRows(rows)} hl={hl} />;
+  return <SplitDiff rows={splitRows(rows)} text={rowText} />;
 }
 
 type Pair = { left?: Row; right?: Row; hunk?: string };
@@ -141,7 +166,7 @@ type Pair = { left?: Row; right?: Row; hunk?: string };
  * row taller and the two sides stay lined up. The divider spans the full height and drags
  * (double-click centres it).
  */
-function SplitDiff({ rows, hl }: { rows: Pair[]; hl: Map<Row, string> }) {
+function SplitDiff({ rows, text }: { rows: Pair[]; text: (r: Row) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(() => {
     try {
@@ -178,7 +203,7 @@ function SplitDiff({ rows, hl }: { rows: Pair[]; hl: Map<Row, string> }) {
   const cell = (r: Row | undefined, side: 0 | 1, key: string) => (
     <div key={key} className={clsx("flex min-w-0", r?.kind === "del" && "diff-del", r?.kind === "add" && "diff-add", !r && "bg-raised/60")}>
       <span className={num}>{r ? (side === 0 ? r.left : r.right) : ""}</span>
-      <span className={TEXT}>{r ? (hl.has(r) ? <span className="shiki" dangerouslySetInnerHTML={{ __html: hl.get(r)! }} /> : r.text) : ""}</span>
+      <span className={TEXT}>{r ? text(r) : ""}</span>
     </div>
   );
 

@@ -271,8 +271,10 @@ export class Workspace {
    * Changed files between `base` and `head` (empty head = working tree, untracked files included;
    * `STAGED` = the index, so only what `git commit` would take).
    * `--relative` keeps paths relative to the folder, also when it sits inside a bigger repo.
+   * `only` limits it to one file (absolute path); `full` puts the whole file in the patch as context,
+   * so the page can show and colour every line, not only the changed ones.
    */
-  diff(spec: DiffSpec): DiffFile[] {
+  diff(spec: DiffSpec, { only, full = false }: { only?: string; full?: boolean } = {}): DiffFile[] {
     const root = this.repo(spec.repo);
     if (!root) return [];
     const staged = spec.head === STAGED;
@@ -291,8 +293,9 @@ export class Workspace {
       let path = rest.join("\t");
       // numstat writes renames as "dir/{old => new}" or "old => new"
       if (path.includes(" => ")) path = path.replace(/\{[^}]* => ([^}]*)\}/, "$1").replace(/^.* => /, "");
+      if (only && join(root, path) !== only) continue;
       const s = status.get(path) ?? "M";
-      const patch = git(root, ["diff", "--relative", "-M", ...range, "--", path]);
+      const patch = git(root, ["diff", "--relative", "-M", ...(full ? ["--unified=1000000"] : []), ...range, "--", path]);
       files.push({
         path: join(root, path),
         status: s === "A" ? "added" : s === "D" ? "deleted" : s === "R" ? "renamed" : "modified",
@@ -305,6 +308,7 @@ export class Workspace {
       const untracked = git(root, ["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean);
       for (const rel of untracked.slice(0, 200)) {
         const abs = join(root, rel);
+        if (only && abs !== only) continue;
         let text = "";
         try {
           text = this.read(abs).text;

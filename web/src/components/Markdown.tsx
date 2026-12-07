@@ -3,9 +3,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { type CodeRef, linkifyCode, parseCodeHref } from "@/lib/lines";
 import { useIsDark } from "@/lib/theme";
+import { CODE_THEMES, shiki } from "@/lib/shiki";
 
-let shikiPromise: Promise<typeof import("shiki")> | null = null;
-const shiki = () => (shikiPromise ??= import("shiki"));
 const FENCE_ALIAS: Record<string, string> = { sh: "bash", yml: "yaml", ts: "typescript", js: "javascript", py: "python" };
 
 function escapeHtml(s: string) {
@@ -22,7 +21,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
       .then(async (s) => {
         const out = await s.codeToHtml(code, {
           lang: language in s.bundledLanguages ? language : "text",
-          themes: { light: "solarized-light", dark: "dark-plus" },
+          themes: CODE_THEMES,
           defaultColor: false,
         });
         if (live) setHtml(out);

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import type { BundledLanguage } from "shiki";
+import { CODE_THEMES, shiki } from "@/lib/shiki";
 
 /** Plain-text fallback above this size; shiki gets slow on huge files. */
 const MAX_HIGHLIGHT_LINES = 4000;
 
-let shikiPromise: Promise<typeof import("shiki")> | null = null;
-const shiki = () => (shikiPromise ??= import("shiki"));
 
 const ALIAS: Record<string, string> = { docker: "dockerfile", make: "makefile", text: "text" };
 
@@ -60,7 +59,7 @@ export function CodeView({
         const language = (ALIAS[lang] ?? lang) as BundledLanguage;
         const out = await s.codeToHtml(text, {
           lang: language in s.bundledLanguages ? language : "text",
-          themes: { light: "solarized-light", dark: "dark-plus" },
+          themes: CODE_THEMES,
           defaultColor: false,
           transformers: [{ line(node, n) { node.properties["data-line"] = n; const c = mark(n); if (c) this.addClassToHast(node, c); } }],
         });

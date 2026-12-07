@@ -32,6 +32,8 @@ interface Saved {
   /** The last diff's ticks and open file; `key` names the diff they belong to. */
   view?: { key: string; active: string | null; picked: string[]; paths: string[]; extra: string[] };
   mode?: "split" | "unified";
+  /** Show the whole file, not only the changed parts. */
+  whole?: boolean;
 }
 
 const NEW_REFS = { base: "HEAD", head: "" };
@@ -78,6 +80,7 @@ export function ChangesPage() {
   /** Files outside the diff added as context (docs, a session folder...). */
   const [extra, setExtra] = useState<string[]>(saved.current.view?.extra ?? []);
   const [mode, setMode] = useState<"split" | "unified">(saved.current.mode ?? "split");
+  const [whole, setWhole] = useState(saved.current.whole ?? false);
 
   // Use the remembered repo if it is still in the list, else the first one.
   const list = repos.data ?? [];
@@ -126,14 +129,23 @@ export function ChangesPage() {
     s.repo = spec.repo;
     s.refs = { ...s.refs, [spec.repo]: { base: spec.base, head: spec.head } };
     s.mode = mode;
+    s.whole = whole;
     // Before the diff loads, `seen` still holds the last diff: keep its view as it was.
     if (seen.current.key === specKey(spec)) {
       s.view = { key: seen.current.key, active, picked: [...picked], paths: [...seen.current.paths], extra };
     }
     save(saveKey, s);
-  }, [saveKey, spec, active, picked, extra, mode]);
+  }, [saveKey, spec, active, picked, extra, mode, whole]);
 
   const activeFile = useMemo(() => files.find((f) => f.path === active), [files, active]);
+  // The open file again with every line as context: the whole-file view, and colours that know
+  // where strings and docstrings start even when they start above a change.
+  const fullDiff = useQuery({
+    queryKey: ["diff-full", project.id, spec, active, activeFile?.patch],
+    queryFn: () => get<DiffFile[]>(q(`diff?base=${encodeURIComponent(spec.base)}&head=${encodeURIComponent(spec.head)}&full=1&path=${encodeURIComponent(active!)}`)),
+    enabled: ready && !!activeFile,
+  });
+  const fullPatch = fullDiff.data?.[0]?.patch;
   const byPath = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
   const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, files.map((f) => f.path)) : []), [spec.repo, files]);
 
@@ -244,10 +256,14 @@ export function ChangesPage() {
           <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the first change"
             onClick={() => toEditor({ type: "reveal", path: activeFile.path, line: firstChange(activeFile.patch) })} />
         )}
+        <Segmented value={whole ? "file" : "changes"} onChange={(v) => setWhole(v === "file")} options={[
+          { value: "changes", label: "Changes", title: "Only the changed parts, with a few lines around each" },
+          { value: "file", label: "Whole file", title: "Every line of the file, changes marked" },
+        ]} />
         <Segmented value={mode} onChange={setMode} options={[{ value: "split", label: "Split" }, { value: "unified", label: "Unified" }]} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-panel">
-        {activeFile ? <DiffView patch={activeFile.patch} mode={mode} lang={langOf(activeFile.path)} /> : <Empty title="Pick a file" />}
+        {activeFile ? <DiffView patch={activeFile.patch} fullPatch={fullPatch} whole={whole} mode={mode} lang={langOf(activeFile.path)} /> : <Empty title="Pick a file" />}
       </div>
     </div>
   );
