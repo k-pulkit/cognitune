@@ -173,7 +173,10 @@ export function PracticePage() {
   // Language server help; name completions until it is ready. Go to definition opens the file here.
   const openRef = useRef<(path: string) => void>();
   const onOpen = useCallback((path: string) => openRef.current?.(path), []);
-  const { extensions: intelExt, intel } = useCodeIntel({ path: cur, fallback: completions, onOpen });
+  // The language server reads files from disk, where the holed files still have their originals: give it
+  // your copies of them instead.
+  const shadows = useMemo(() => (texts ? holed.map((f) => ({ path: f, text: texts[f] ?? "" })) : []), [texts, holed]);
+  const { extensions: intelExt, intel } = useCodeIntel({ path: cur, fallback: completions, onOpen, shadows });
 
   useEffect(() => {
     if (!p || texts) return;

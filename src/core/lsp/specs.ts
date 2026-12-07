@@ -29,7 +29,7 @@ export interface ServerSpec {
   settings(ctx: SessionContext, section: string, scope: string | null): unknown;
 }
 
-export const SPECS: Partial<Record<LspLanguage, ServerSpec>> = {
+export const SPECS: Record<LspLanguage, ServerSpec> = {
   python: {
     lang: "python",
     packages: [{ name: "pyright", version: "1.1.414" }],

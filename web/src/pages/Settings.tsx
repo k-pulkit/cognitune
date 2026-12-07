@@ -313,7 +313,7 @@ export function SettingsPage() {
             <input type="number" min={1} className="input w-32" value={draft["storage.maxAttempts"]} onChange={(e) => set("storage.maxAttempts", Number(e.target.value))} />
           </Field>
           {LANGUAGES.map((l) => (
-            <Field key={l.id} label={`${l.label} help`} hint={`Argument hints, docs on hover and go to definition in code editors. Command: leave empty to find ${l.label === "Python" ? "pyright-langserver" : "the server"} on PATH or use the one cognitune installs.`}>
+            <Field key={l.id} label={`${l.label} help`} hint="Argument hints, docs on hover and go to definition in code editors. Command: leave empty to find the language server on PATH or use the one cognitune installs.">
               <div className="flex items-center gap-2">
                 <Segmented value={draft[`lsp.${l.id}`] ? "on" : "off"} onChange={(v) => set(`lsp.${l.id}`, v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
                 <input className="input w-56 font-mono" placeholder="command (optional)" value={draft[`lsp.${l.id}Command`]} onChange={(e) => set(`lsp.${l.id}Command`, e.target.value)} />

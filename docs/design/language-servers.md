@@ -99,7 +99,7 @@ export function languageOf(path: string): { lang: LspLanguage; languageId: strin
 
 /** What the server reports for each language. */
 export type LspStatus =
-  | { state: "ready"; source: "path" | "managed" | "setting"; version?: string }
+  | { state: "ready"; command: string }   // "pyright-langserver (PATH)"
   | { state: "missing"; installable: boolean; sizeMb: number }
   | { state: "installing"; jobId: string }
   | { state: "disabled" };
@@ -170,18 +170,18 @@ New folder `web/src/lib/lsp/`:
 
 | File | Job |
 |---|---|
-| `transport.ts` | `Transport` over a WebSocket: queues messages until open, reports status changes, reconnects with backoff (1 s, 2 s, 5 s, then gives up until the next editor opens) |
-| `clients.ts` | registry: `useLspClient(projectId, lang)` returns `{ client, status }`; one `LSPClient` per project and language; editors attach and detach (reference count); disconnects 5 min after the last editor closes |
-| `workspace.ts` | `AppWorkspace extends Workspace`: tracks open files, and `displayFile(uri)` calls back into the page (go to definition opens the file in the Practice repo view, or read-only for library files) |
+| `clients.ts` | `Connection`: one `LSPClient` per project and language over a WebSocket (the transport is a few lines inside it); editors attach and detach (reference count); reconnects after 1 s, 3 s, 8 s, then stops until the next editor attaches; disconnects 5 min after the last editor detaches |
+| `workspace.ts` | `AppWorkspace extends Workspace`: tracks open files by path (servers spell URIs differently), `displayFile(uri)` asks the page to open the file (go to definition), and **shadow files**: every holed practice file is opened with your copy of its text, so the server never reads the original behind the holes from disk |
 | `useCodeIntel.ts` | the one hook editors use: `useCodeIntel({ path, fallback, onOpen })` returns `{ extensions, intel }`; it swaps name completions for server completions when the server is ready. The editor component reconfigures its extensions in place when they change, so no `Compartment` is needed. |
-| `components/CodeIntelChip.tsx` | the status chip and its Install button |
-| `components/ShortcutsHelp.tsx` | the `?` popover |
+| `components/CodeIntelChip.tsx` | the status chip, its Install button, and the shortcuts popover |
+| `components/YamlSchemas.tsx` | the project's YAML schema mapping (YAML files only) |
 
 Editors in the first version: the Practice editor (editable) and the Practice read-only repo view. The
 bug-hunt code view and Explore use a different, non-CodeMirror viewer today; they are later work.
 
-Practice copies: the editor opens your copy under the original file's URI, so imports resolve and the
-language server reads your text, never the file on disk. Nothing is written to disk.
+Practice copies: the editor opens your copy under the original file's URI, so imports resolve, and the
+other holed files are open as shadows with your copies. The language server reads your text for every file
+with holes, never the original on disk. Nothing is written to disk.
 
 Markdown in hover docs and completion details is rendered by the client; it passes through
 `sanitizeHTML` (DOMPurify) first.
@@ -227,9 +227,12 @@ Markdown in hover docs and completion details is rendered by the client; it pass
   when `Origin` matches the server's own host (the app, also inside the VS Code panel, is served from the
   same origin). Tested.
 - **Definition targets.** `/lsp/file` reads only paths under the project roots (which include `.venv` and
-  `node_modules` when they live inside the project) and under `~/.cognitune/lsp/` (Pyright's bundled
-  typeshed stubs). Anything else is refused.
-- **Installs** run only on a click, only the pinned packages in `specs.ts`, with `npm install --prefix`.
+  `node_modules` when they live inside the project), under `~/.cognitune/lsp/`, and inside the npm package
+  of each language server in use, wherever it is installed (Pyright's bundled typeshed stubs, TypeScript's
+  `lib.d.ts`). Anything else is refused. Tested. A venv outside the project (poetry's cache) is not readable.
+- **Installs** run only on a click, only the pinned packages in `specs.ts`, with `npm install --prefix`. The
+  route takes JSON only, which a cross-site form cannot send without a CORS preflight.
+- **Malformed messages** from either side are dropped, never thrown; a close reason is cut to 123 bytes.
 - **Hover markdown** is sanitized (DOMPurify).
 - Language servers run with the user's own permissions on the project, the same as opening it in VS Code.
 
@@ -283,7 +286,7 @@ Each step is committed on its own, with its tests.
   text inside payloads.
 - No module-level state except the two registries (server sessions, browser clients), each owned by one
   file and cleaned up on shutdown or when the last user leaves.
-- Editors change capabilities through a `Compartment`, not by rebuilding the editor.
+- Editors change capabilities by reconfiguring in place (the editor component does it when its extensions change), not by rebuilding the editor.
 - Every external process has an owner that stops it: the session.
 - No `as unknown as` casts at boundaries; parse the WebSocket JSON once in the transport and type it.
 - New TECH-DEBT entries are written if a shortcut is taken on purpose, at the time it is taken.

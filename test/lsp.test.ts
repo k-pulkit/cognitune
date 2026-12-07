@@ -8,7 +8,10 @@ import { findPython } from "../src/core/lsp/env.js";
 import { frame, FrameReader } from "../src/core/lsp/framing.js";
 import { languageOf } from "../src/core/lsp/languages.js";
 import { resolveLaunch } from "../src/core/lsp/resolve.js";
-import { CLOSE_SERVER_STOPPED, LspSession, type Peer } from "../src/core/lsp/session.js";
+import { clipBytes, CLOSE_SERVER_STOPPED, LspSession, type Peer } from "../src/core/lsp/session.js";
+import { Store } from "../src/core/store.js";
+import { createApi } from "../src/server/app.js";
+import { fileUri, pathOf } from "../web/src/lib/lsp/workspace.js";
 import { SPECS, uriOf, type ServerSpec } from "../src/core/lsp/specs.js";
 import { sameOrigin } from "../src/server/lsp.js";
 
@@ -47,7 +50,7 @@ describe("project facts", () => {
 });
 
 describe("finding a language server", () => {
-  const spec = SPECS.python!;
+  const spec = SPECS.python;
   it("uses the Settings command, then PATH, then the managed install", () => {
     const home = tmp("cognitune-home-");
     expect(resolveLaunch(home, spec, "/opt/pyright-langserver --verbose")).toMatchObject({ command: "/opt/pyright-langserver", args: ["--verbose", "--stdio"] });
@@ -81,7 +84,7 @@ describe("the session adapter", () => {
   const root = tmp("cognitune-proj-");
   mkdirSync(join(root, "repo-a", ".venv", "bin"), { recursive: true });
   writeFileSync(join(root, "repo-a", ".venv", "bin", "python"), "");
-  const spec: ServerSpec = { ...SPECS.python!, args: [] };
+  const spec: ServerSpec = { ...SPECS.python, args: [] };
 
   function start() {
     const got: Record<string, unknown>[] = [];
@@ -128,6 +131,51 @@ describe("the session adapter", () => {
   });
 });
 
+describe("robustness", () => {
+  it("cuts a close reason to 123 bytes at a character boundary", () => {
+    const r = clipBytes("Pyright stopped: Überprüfung fehlgeschlagen – é".repeat(5), 123);
+    expect(Buffer.byteLength(r)).toBeLessThanOrEqual(123);
+    expect(r.endsWith("\uFFFD")).toBe(false);
+  });
+
+  it("ignores malformed messages instead of crashing", async () => {
+    const got: unknown[] = [];
+    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, { ...SPECS.python, args: [] }, { root: tmpdir(), folders: [tmpdir()] }, {
+      command: process.execPath, args: [FAKE], label: "fake",
+    });
+    expect(() => {
+      s.fromPeer("null");
+      s.fromPeer("[1]");
+      s.fromPeer("{not json");
+      s.fromPeer(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" })); // no params at all
+    }).not.toThrow();
+    for (let i = 0; i < 100 && !got.length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got.length).toBe(1); // the bare initialize still got through, with the project's folders
+    s.close();
+  });
+
+  it("encodes file URIs so #, %, @ and spaces survive the round trip", () => {
+    for (const p of ["/x/C#/a.py", "/x/100%/b.ts", "/x/node_modules/@types/node/index.d.ts", "/x/my app/c.yaml"]) {
+      expect(pathOf(fileUri(p))).toBe(p);
+    }
+    expect(pathOf("file:///x/node_modules/%40types/n.d.ts")).toBe("/x/node_modules/@types/n.d.ts");
+  });
+});
+
+describe("LSP routes", () => {
+  it("refuses an install without JSON, and file reads outside the allowed folders", async () => {
+    const root = tmp("cognitune-routes-");
+    writeFileSync(join(root, "a.py"), "x = 1\n");
+    const api = createApi(new Store(tmp("cognitune-home-")));
+    const pid = (await (await api.request("/projects", { method: "POST", body: JSON.stringify({ root }), headers: { "content-type": "application/json" } })).json()).id;
+    expect((await api.request(`/projects/${pid}/lsp/python/install`, { method: "POST", body: "x=1", headers: { "content-type": "application/x-www-form-urlencoded" } })).status).toBe(415);
+    const read = (p: string) => api.request(`/projects/${pid}/lsp/file?uri=${encodeURIComponent(uriOf(p))}`);
+    expect((await read(join(root, "a.py"))).status).toBe(200);
+    expect((await read("/etc/passwd")).status).toBe(404);
+    expect((await read(join(root, "..", "elsewhere.py"))).status).toBe(404);
+  });
+});
+
 describe("WebSocket origin check", () => {
   const req = (origin?: string, host = "127.0.0.1:4711") => ({ headers: { origin, host } }) as unknown as IncomingMessage;
   it("accepts only the app's own origin", () => {
@@ -153,7 +201,7 @@ describe.skipIf(!real || !existsSync(join(real ?? "", "python")))("real Pyright"
     const got: { id?: number; result?: unknown }[] = [];
     const peer: Peer = { send: (m) => got.push(JSON.parse(m)), close: () => {} };
     const launch = { command: join(real!, "python", "node_modules", ".bin", "pyright-langserver"), args: ["--stdio"], label: "pyright" };
-    const s = new LspSession(peer, SPECS.python!, { root, folders: [root] }, launch);
+    const s = new LspSession(peer, SPECS.python, { root, folders: [root] }, launch);
     const send = (m: object) => s.fromPeer(JSON.stringify({ jsonrpc: "2.0", ...m }));
     const reply = async (id: number) => {
       for (let i = 0; i < 300; i++) {
@@ -184,7 +232,7 @@ describe.skipIf(!real || !existsSync(join(real ?? "", "typescript")))("real Type
     const file = join(root, "main.ts");
     writeFileSync(file, text);
     const got: { id?: number; result?: unknown }[] = [];
-    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, SPECS.typescript!, { root, folders: [root] }, {
+    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, SPECS.typescript, { root, folders: [root] }, {
       command: join(real!, "typescript", "node_modules", ".bin", "typescript-language-server"), args: ["--stdio"], label: "ts",
     });
     const send = (m: object) => s.fromPeer(JSON.stringify({ jsonrpc: "2.0", ...m }));
@@ -231,7 +279,7 @@ describe.skipIf(!real || !existsSync(join(real ?? "", "yaml")))("real YAML serve
     mkdirSync(join(root, "jobs"));
     writeFileSync(file, text);
     const got: { id?: number; result?: unknown }[] = [];
-    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, SPECS.yaml!, {
+    const s = new LspSession({ send: (m) => got.push(JSON.parse(m)), close: () => {} }, SPECS.yaml, {
       root, folders: [root], yamlSchemas: [{ schema: "schemas/job.json", files: "**/*.job.yaml" }],
     }, { command: join(real!, "yaml", "node_modules", ".bin", "yaml-language-server"), args: ["--stdio"], label: "yaml" });
     const send = (m: object) => s.fromPeer(JSON.stringify({ jsonrpc: "2.0", ...m }));

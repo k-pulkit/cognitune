@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Context, Hono } from "hono";
 import { WebSocketServer } from "ws";
@@ -27,12 +27,26 @@ const installing = new Map<LspLanguage, string>();
 const MAX_FILE_BYTES = 2_000_000;
 
 function enabled(store: Store, lang: LspLanguage): boolean {
-  return store.settings()[`lsp.${lang}`] !== false && !!SPECS[lang];
+  return store.settings()[`lsp.${lang}`] !== false;
 }
 
 function launchFor(store: Store, lang: LspLanguage) {
-  const spec = SPECS[lang];
-  return spec ? resolveLaunch(store.home, spec, store.settings()[`lsp.${lang}Command`]) : null;
+  return resolveLaunch(store.home, SPECS[lang], store.settings()[`lsp.${lang}Command`]);
+}
+
+/** The npm package folder holding a server's script (its bundled stubs live there), or null. */
+function packageRoot(file: string): string | null {
+  let dir: string;
+  try {
+    dir = dirname(realpathSync(file));
+  } catch {
+    return null;
+  }
+  for (; dir !== dirname(dir); dir = dirname(dir)) {
+    if (basename(dirname(dir)) === "node_modules") return dir;
+    if (basename(dirname(dirname(dir))) === "node_modules" && basename(dirname(dir)).startsWith("@")) return dir;
+  }
+  return null;
 }
 
 export function status(store: Store, jobs: Jobs): Record<LspLanguage, LspStatus> {
@@ -47,20 +61,31 @@ export function status(store: Store, jobs: Jobs): Record<LspLanguage, LspStatus>
         ? { state: "installing", jobId: job }
         : launch
           ? { state: "ready", command: launch.label }
-          : { state: "missing", installable: npm, sizeMb: SPECS[id]!.sizeMb };
+          : { state: "missing", installable: npm, sizeMb: SPECS[id].sizeMb };
   }
   return out;
 }
 
-/** Folders a go-to-definition target may be read from: the project, and the managed installs (Pyright's typeshed stubs). */
+/**
+ * Folders a go-to-definition target may be read from: the project, the managed installs, and the
+ * package of each language server in use (Pyright's typeshed stubs, TypeScript's lib.d.ts), wherever
+ * it is installed.
+ */
 function readable(store: Store, project: Project, path: string): boolean {
-  const ws = new Workspace(project);
   try {
-    ws.guard(path);
+    new Workspace(project).guard(path);
     return true;
   } catch {
-    const lsp = resolve(store.home, "lsp") + sep;
-    return resolve(path).startsWith(lsp);
+    const abs = resolve(path);
+    const roots = [resolve(store.home, "lsp")];
+    for (const { id } of LANGUAGES) {
+      const launch = enabled(store, id) ? launchFor(store, id) : null;
+      // A managed install runs `node <script>`; anything else runs the command itself.
+      const script = launch && (launch.command === process.execPath ? launch.args[0] : launch.command);
+      const root = script ? packageRoot(script) : null;
+      if (root) roots.push(root);
+    }
+    return roots.some((r) => abs.startsWith(r + sep));
   }
 }
 
@@ -68,7 +93,7 @@ export function lspRoutes(api: Hono, deps: { store: Store; jobs: Jobs; project: 
   const { store, jobs, project } = deps;
   const langOf = (c: Context): LspLanguage | null => {
     const l = c.req.param("lang") ?? "";
-    return isLspLanguage(l) && SPECS[l] ? l : null;
+    return isLspLanguage(l) ? l : null;
   };
 
   api.get("/projects/:pid/lsp", (c) => {
@@ -77,12 +102,14 @@ export function lspRoutes(api: Hono, deps: { store: Store; jobs: Jobs; project: 
   });
 
   api.post("/projects/:pid/lsp/:lang/install", (c) => {
+    // JSON only: a cross-site form cannot send it without a CORS preflight, which this server never allows.
+    if (!c.req.header("content-type")?.includes("application/json")) return c.json({ error: "send JSON" }, 415);
     const p = project(c);
     const lang = langOf(c);
     if (!lang) return c.json({ error: "no language server for that language" }, 404);
     const running = installing.get(lang);
     if (running && jobs.get(running)?.status === "running") return c.json(jobs.get(running), 202);
-    const spec = SPECS[lang]!;
+    const spec = SPECS[lang];
     const job = jobs.start("lspinstall", p.id, async () => {
       await install(store.home, spec);
       return { id: lang };
@@ -118,7 +145,13 @@ export function attachLsp(server: Server, store: Store): void {
       socket.destroy();
     };
     if (!sameOrigin(req)) return refuse(403, "Forbidden");
-    const p = store.project(decodeURIComponent(m[1]));
+    let pid = "";
+    try {
+      pid = decodeURIComponent(m[1]);
+    } catch {
+      return refuse(400, "Bad Request");
+    }
+    const p = store.project(pid);
     const lang = m[2];
     if (!p || !isLspLanguage(lang) || !enabled(store, lang)) return refuse(404, "Not Found");
     const launch = launchFor(store, lang);
@@ -126,8 +159,17 @@ export function attachLsp(server: Server, store: Store): void {
     wss.handleUpgrade(req, socket, head, (ws) => {
       const folders = [...new Set([p.root, ...new Workspace(p).repos().map((r) => r.path)])];
       const session = new LspSession(
-        { send: (s) => ws.send(s), close: (code, reason) => ws.close(code, reason) },
-        SPECS[lang]!,
+        {
+          send: (s) => ws.send(s),
+          close: (code, reason) => {
+            try {
+              ws.close(code, reason);
+            } catch {
+              ws.close(code);
+            }
+          },
+        },
+        SPECS[lang],
         { root: p.root, folders, yamlSchemas: p.yamlSchemas },
         launch,
         () => sessions.delete(session),

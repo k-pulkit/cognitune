@@ -39,7 +39,12 @@ export function NameBox({ value, onChange, placeholder, className, minHeight = 6
       history(),
       autocompletion({ icons: false, override: [nameSource(names, { prose: true })] }),
       keymap.of([...completionKeymap, ...historyKeymap, ...defaultKeymap]),
-      ...(single ? [EditorState.transactionFilter.of((tr) => (tr.newDoc.lines > 1 ? [] : tr))] : []),
+      // One line: a pasted line break becomes a space, as in an <input>.
+      ...(single
+        ? [EditorState.transactionFilter.of((tr) =>
+            tr.newDoc.lines > 1 ? [tr, { changes: { from: 0, to: tr.newDoc.length, insert: tr.newDoc.toString().replace(/\n+/g, " ") }, sequential: true }] : tr,
+          )]
+        : []),
       ...(placeholder ? [cmPlaceholder(placeholder)] : []),
       look,
     ],

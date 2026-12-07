@@ -28,6 +28,7 @@ export class Connection {
   private users = 0;
   private retries = 0;
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private retry: ReturnType<typeof setTimeout> | undefined;
   conn: ConnState = { state: "stopped", reason: "not started" };
 
   constructor(private readonly url: string) {
@@ -70,6 +71,7 @@ export class Connection {
   }
 
   private stop(reason: string) {
+    clearTimeout(this.retry);
     const ws = this.ws;
     this.ws = null;
     ws?.close();
@@ -93,7 +95,8 @@ export class Connection {
       });
       this.client.initializing.then(
         () => this.ws === ws && ((this.retries = 0), this.set({ state: "ready" })),
-        (e: Error) => this.ws === ws && this.set({ state: "stopped", reason: e.message }),
+        // A failed or timed-out handshake: close the socket too, so the server process stops and attach() can retry.
+        (e: Error) => this.ws === ws && this.stop(e.message),
       );
     };
     ws.onclose = (e) => {
@@ -104,7 +107,7 @@ export class Connection {
       const reason = e.reason || (e.code === 1006 ? "connection lost" : `closed (${e.code})`);
       if (e.code !== 4001 && this.users && this.retries < RETRY_MS.length) {
         this.set({ state: "connecting" });
-        setTimeout(() => !this.ws && this.connect(), RETRY_MS[this.retries++]);
+        this.retry = setTimeout(() => !this.ws && this.connect(), RETRY_MS[this.retries++]);
       } else this.set({ state: "stopped", reason });
     };
   }

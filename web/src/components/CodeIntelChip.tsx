@@ -21,20 +21,23 @@ export function CodeIntelChip({ intel }: { intel: CodeIntel | null }) {
   if (server.state === "installing" || job.busy) {
     return <span className={clsx(chip, "text-muted")}><Spinner className="h-3 w-3" /> Installing {label} support… {job.busy ? `${job.elapsed}s` : ""}</span>;
   }
-  if (job.error) return <span className={clsx(chip, "text-bad")} title={job.error}><TriangleAlert className="h-3 w-3" /> {label}: install failed</span>;
   if (server.state === "missing") {
+    const failed = job.error && <span className={clsx(chip, "text-bad")} title={job.error}><TriangleAlert className="h-3 w-3" /> install failed</span>;
     const how = `Argument hints, docs on hover and go to definition need a ${label} language server. Until then, completions use names from the repo.`;
     if (!server.installable) {
       return <span className={clsx(chip, "text-muted")} title={`${how}\nInstall npm, or set the server's command in Settings.`}>{label}: names only</span>;
     }
     return (
+      <>
+      {failed}
       <button
         className={clsx(chip, "text-accent hover:bg-accent/10")}
         title={`${how}\nInstalls into cognitune's own folder (~/.cognitune/lsp), about ${server.sizeMb} MB.`}
         onClick={() => job.run(`/projects/${project.id}/lsp/${intel.lang}/install`, {}, () => qc.invalidateQueries({ queryKey: ["lsp", project.id] }))}
       >
-        <Download className="h-3 w-3" /> {label} help · Install ({server.sizeMb} MB)
+        <Download className="h-3 w-3" /> {label} help · {failed ? "Try again" : `Install (${server.sizeMb} MB)`}
       </button>
+      </>
     );
   }
   if (!conn || conn.state === "connecting") return <span className={clsx(chip, "text-muted")} title={server.command}><Spinner className="h-3 w-3" /> {label} starting…</span>;

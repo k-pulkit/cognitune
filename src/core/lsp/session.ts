@@ -48,16 +48,15 @@ export class LspSession {
     this.proc.on("exit", (code, signal) => this.ended(`${launch.label} stopped (${signal ?? `exit ${code}`})${this.stderr ? `: ${this.stderr.trim().split("\n").pop()}` : ""}`));
   }
 
-  /** A message from the browser. */
+  /** A message from the browser. Malformed input is dropped: it must never take the server down. */
   fromPeer(raw: string): void {
-    let msg: Message;
+    const msg = parse(raw);
+    if (!msg) return;
     try {
-      msg = JSON.parse(raw) as Message;
+      this.toServer(msg.method === "initialize" ? { ...msg, params: this.initialize((msg.params ?? {}) as InitializeParams) } : msg);
     } catch {
-      return;
+      /* a malformed initialize: drop it */
     }
-    if (msg.method === "initialize") msg = { ...msg, params: this.initialize(msg.params as InitializeParams) };
-    this.toServer(msg);
   }
 
   /** The browser went away: ask the server to stop, then make sure it does. */
@@ -78,17 +77,13 @@ export class LspSession {
       rootUri: uriOf(this.ctx.root),
       workspaceFolders: folders.map((f) => ({ uri: uriOf(f), name: f })),
       initializationOptions: this.spec.initializationOptions?.(this.ctx) ?? p.initializationOptions,
-      capabilities: { ...p.capabilities, workspace: { ...p.capabilities.workspace, configuration: true, workspaceFolders: true } },
+      capabilities: { ...p.capabilities, workspace: { ...p.capabilities?.workspace, configuration: true, workspaceFolders: true } },
     };
   }
 
   private fromServer(raw: string): void {
-    let msg: Message;
-    try {
-      msg = JSON.parse(raw) as Message;
-    } catch {
-      return;
-    }
+    const msg = parse(raw);
+    if (!msg) return;
     if (msg.id === "cognitune-shutdown") return this.toServer({ jsonrpc: "2.0", method: "exit" });
     if (msg.method && msg.id !== undefined && ANSWERED_HERE.has(msg.method)) {
       return this.toServer({ jsonrpc: "2.0", id: msg.id, result: this.answer(msg.method, msg.params) });
@@ -98,9 +93,7 @@ export class LspSession {
 
   private answer(method: string, params: unknown): unknown {
     if (method !== "workspace/configuration") return null;
-    return (params as ConfigurationParams).items.map((it) =>
-      this.spec.settings(this.ctx, it.section ?? "", it.scopeUri?.startsWith("file:") ? fileURLToPath(it.scopeUri) : null),
-    );
+    return ((params as ConfigurationParams | undefined)?.items ?? []).map((it) => this.spec.settings(this.ctx, it.section ?? "", scopePath(it.scopeUri)));
   }
 
   private toServer(msg: Message): void {
@@ -108,7 +101,7 @@ export class LspSession {
   }
 
   private ended(reason: string): void {
-    if (!this.stopping) this.peer.close(CLOSE_SERVER_STOPPED, reason.slice(0, 120));
+    if (!this.stopping) this.peer.close(CLOSE_SERVER_STOPPED, clipBytes(reason, 123));
     this.stopping = true;
     this.finish();
   }
@@ -118,4 +111,34 @@ export class LspSession {
     this.finished = true;
     this.onEnd();
   }
+}
+
+/** A JSON-RPC message object, or null for anything else (bad JSON, `null`, an array). */
+function parse(raw: string): Message | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Message) : null;
+  } catch {
+    return null;
+  }
+}
+
+function scopePath(uri: string | undefined): string | null {
+  try {
+    return uri?.startsWith("file:") ? fileURLToPath(uri) : null;
+  } catch {
+    return null; // file://host/... and other URIs that are not a local path
+  }
+}
+
+/** At most `max` UTF-8 bytes, cut at a character boundary (a WebSocket close reason allows 123). */
+export function clipBytes(s: string, max: number): string {
+  let out = "";
+  let bytes = 0;
+  for (const ch of s) {
+    bytes += Buffer.byteLength(ch);
+    if (bytes > max) break;
+    out += ch;
+  }
+  return out;
 }

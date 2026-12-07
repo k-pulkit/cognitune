@@ -34,9 +34,15 @@ export function useLspStatus() {
  * is ready (or when it is missing or stops), the editor gets `fallback` instead (name completions).
  * The returned extensions change as the connection does; the editor reconfigures in place.
  *
- * `onOpen` shows another file when "go to definition" leads there (an absolute path).
+ * `onOpen` shows another file when "go to definition" leads there (an absolute path). `shadows` are files
+ * with no editor whose text the server must use instead of the file on disk (practice copies).
  */
-export function useCodeIntel({ path, fallback, onOpen }: { path: string | null; fallback: Extension; onOpen?: (path: string) => void }): {
+export function useCodeIntel({ path, fallback, onOpen, shadows }: {
+  path: string | null;
+  fallback: Extension;
+  onOpen?: (path: string) => void;
+  shadows?: { path: string; text: string }[];
+}): {
   extensions: Extension;
   intel: CodeIntel | null;
 } {
@@ -60,6 +66,16 @@ export function useCodeIntel({ path, fallback, onOpen }: { path: string | null; 
       if (conn.workspace.open === onOpen) conn.workspace.open = null;
     };
   }, [conn, onOpen]);
+
+  useEffect(() => {
+    if (!conn || !found) return;
+    const mine = (shadows ?? []).flatMap((s) => {
+      const l = languageOf(s.path);
+      return l?.lang === found.lang && s.path !== path ? [{ ...s, languageId: l.languageId }] : [];
+    });
+    conn.workspace.setShadows(mine);
+  }, [conn, found?.lang, shadows, path]);
+  useEffect(() => (conn ? () => conn.workspace.setShadows([]) : undefined), [conn]);
 
   const ready = state?.state === "ready";
   const extensions = useMemo(
