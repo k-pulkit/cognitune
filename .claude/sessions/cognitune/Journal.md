@@ -5,3 +5,4 @@
 - [2026-12-07 14:25] decision: (user) redesign model calls as one task object per task (prose plus zod schema), optimizing for no over-engineering; design/model-calls.md.
 - [2026-12-07 14:25] code: Phase 1/Step 2 [build] done: task objects and one runner, review findings fixed; 114 tests pass, real Claude CLI runs native and prompted; commit 305e904.
 - [2026-12-09 16:31] code: Phase 1/Step 3 [quick] done: release 0.7.1 to npm, the VS Code Marketplace and GitHub; commit b681f99.
+- [2026-12-09 16:43] bugfix: CI smoke test failing since 0.7.0 fixed: NameBox is CodeMirror, so the test finds it by its .cm-placeholder text instead of getByPlaceholder; 49/49 checks pass.

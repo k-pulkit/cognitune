@@ -8,7 +8,7 @@
 - Model CLIs run with no session persistence; `COGNITUNE_AGENT=fake` for tests and demos; `COGNITUNE_TEST_CLAUDE=1` runs the opt-in real Claude CLI test.
 
 ## Open questions
-- CI browser smoke test fails since 0.7.0: `test/ui-smoke.mjs:244` times out waiting for the teach-back box (placeholder "What does this code do, how"). Releases still pass because release.yml does not run the smoke test.
+_None yet._
 
 ## Notes
 - Design topics live in [design/](design/); older known shortcuts in `docs/TECH-DEBT.md`.

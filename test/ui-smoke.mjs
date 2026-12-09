@@ -196,6 +196,9 @@ const openExplore = async (act) => {
   await page.goto(`${P}/explore${act ? `?do=${act}` : ""}`);
   await page.getByPlaceholder("Filter files").first().waitFor();
 };
+// NameBox is a CodeMirror editor, not a textarea: its placeholder is a .cm-placeholder element, not an attribute,
+// so getByPlaceholder cannot see it. Find the editor that shows the text and type into its content.
+const nameBox = (re) => page.locator(".cm-editor", { has: page.locator(".cm-placeholder", { hasText: re }) }).locator(".cm-content");
 const pickFile = async (name) => {
   await page.getByPlaceholder("Filter files").first().fill(name);
   await page.getByText(name, { exact: true }).first().click();
@@ -241,7 +244,7 @@ await shot("15-trace");
 
 // Teach back
 await openExplore("teach");
-await page.getByPlaceholder(/What does this code do, how/).fill("It builds the system and user prompts for each model task and parses the JSON reply from the last fence.");
+await nameBox(/What does this code do, how/).fill("It builds the system and user prompts for each model task and parses the JSON reply from the last fence.");
 await page.getByRole("button", { name: "Grade my explanation" }).click();
 await page.waitForURL(/\/teach\//, { timeout: 30000 });
 await page.getByText("Fake teach-back grade.").waitFor();
@@ -274,7 +277,7 @@ await openExplore("hunt");
 await page.getByRole("button", { name: "Start the hunt" }).click();
 await page.waitForURL(/\/hunt\//, { timeout: 30000 });
 await page.locator(".code-view .line").first().click();
-await page.getByPlaceholder(/What is wrong/).fill("the first line changed");
+await nameBox(/What is wrong/).fill("the first line changed");
 await page.getByRole("button", { name: "Check my hunt" }).click();
 await page.getByRole("heading", { name: "Found" }).waitFor({ timeout: 30000 });
 ok(true, "bug hunt finds the planted bug");
