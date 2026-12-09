@@ -4,7 +4,7 @@ import { NativeOutputError, type Agent, type AgentRequest } from "./agent/index.
 /**
  * One model task is one value: its instructions and the zod schema of its reply. The prompt's shape
  * text, the native JSON Schema, the check and the result type all come from that schema, so they
- * cannot drift apart (see docs/design/model-calls.md).
+ * cannot drift apart (see .claude/sessions/cognitune/design/model-calls.md).
  */
 export interface Task<S extends z.ZodType = z.ZodType> {
   name: string;

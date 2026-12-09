@@ -1,0 +1,7 @@
+# Journal — cognitune
+
+- [2026-12-07 11:04] note: Releases up to 0.7.0 happened before this session folder existed; CHANGELOG.md is the record.
+- [2026-12-07 13:28] code: Phase 1/Step 1 [build] done: structured output box, native --json-schema for the Claude CLI with prompted fallback; commit 54bacb7.
+- [2026-12-07 14:25] decision: (user) redesign model calls as one task object per task (prose plus zod schema), optimizing for no over-engineering; design/model-calls.md.
+- [2026-12-07 14:25] code: Phase 1/Step 2 [build] done: task objects and one runner, review findings fixed; 114 tests pass, real Claude CLI runs native and prompted; commit 305e904.
+- [2026-12-09 16:31] code: Phase 1/Step 3 [quick] done: release 0.7.1 to npm, the VS Code Marketplace and GitHub; commit b681f99.

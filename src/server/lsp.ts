@@ -16,7 +16,7 @@ import { Workspace } from "../core/workspace.js";
 
 /**
  * Language servers for the code editors: status, install, the WebSocket each editor's client talks
- * over, and reading a go-to-definition target. Design: docs/design/language-servers.md.
+ * over, and reading a go-to-definition target. Design: .claude/sessions/cognitune/design/language-servers.md.
  */
 
 /** Live sessions, so a shutdown stops every language server. */

@@ -1,0 +1,17 @@
+# Session — cognitune
+
+## How we work
+- This folder is tracked in git so work can resume from another machine. The repo is public: never put employer names, internal project names or personal paths in any tracked file, commit message or screenshot. Scan the diff for them before each push and release.
+- Commit messages stay plain: no AI-attribution footers.
+- Push, tag and release only on the user's explicit word. A `v*` tag runs `.github/workflows/release.yml` (npm with trusted publishing, the VS Code Marketplace, a GitHub release). npm takes a few minutes to show a new version.
+- Never print the GitHub token used to push.
+- Model CLIs run with no session persistence; `COGNITUNE_AGENT=fake` for tests and demos; `COGNITUNE_TEST_CLAUDE=1` runs the opt-in real Claude CLI test.
+
+## Open questions
+- CI browser smoke test fails since 0.7.0: `test/ui-smoke.mjs:244` times out waiting for the teach-back box (placeholder "What does this code do, how"). Releases still pass because release.yml does not run the smoke test.
+
+## Notes
+- Design topics live in [design/](design/); older known shortcuts in `docs/TECH-DEBT.md`.
+
+## Later
+_None yet._
