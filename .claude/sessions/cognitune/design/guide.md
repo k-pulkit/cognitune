@@ -9,6 +9,7 @@ Mock-ups: https://claude.ai/artifact/DSZBAvRoA6zFcYBEfe8w8P
 - [Decisions](#decisions)
 - [Components](#components)
 - [Data](#data)
+- [How a note looks](#how-a-note-looks)
 - [The cache key](#the-cache-key)
 - [Errors and limits](#errors-and-limits)
 - [Tests](#tests)
@@ -41,6 +42,15 @@ Made on 2026-12-09 by the user (all picks accepted):
 - **First view:** Changes, then Explore.
 - **A selection that is too big:** refused above about 2,000 changed lines, with a message.
 - **Make again:** replaces the guide for that selection.
+
+Added on 2026-12-09 by the user, after the first demo (all picks accepted):
+
+- **Weight replaces kind:** Minor, Core, Attention; What / Why / Watch are gone.
+- **Flags:** up to 2 per note from a fixed list of 8.
+- **Folding:** notes fold to a one-line title; Attention and Core start unfolded, Minor folded; the state is remembered per guide.
+- **Legend:** in the Guide tab, with counts, and it filters by weight.
+- **Files in review order:** in the Guide tab, from the model, with a reason per file.
+- **Tiles:** Guide comes right after Lens; Notes is a wide button below the eight tiles.
 
 ## Components
 
@@ -95,6 +105,7 @@ interface Guide extends Shelved {
     | { kind: "files"; files: string[]; key: string };
   notes: GuideNote[];
   route: string[];                 // note ids in reading order
+  order: { file: string; why: string }[];   // the files in review order, each with a short reason
 }
 
 interface GuideNote {
@@ -103,15 +114,80 @@ interface GuideNote {
   line: number;
   side: "old" | "new";             // "new" for a file scope
   anchor: string;                  // the line's text, to find it again after edits
-  kind: "what" | "why" | "watch";
+  title: string;                   // the folded row, 3-8 words
+  weight: "minor" | "core" | "attention";
+  flags: GuideFlag[];              // 0-2 from the fixed list
   text: string;                    // markdown, a few sentences
   links: { to: string; label: string }[];
 }
+
+type GuideFlag = "behavior" | "api" | "data" | "error" | "test" | "perf" | "security" | "todo";
 ```
 
-Assumed: three kinds of note are enough: what the line does, why it changed, and a risk to watch.
+A guide has 5 to 15 notes. The prompt asks for that range; the service does not enforce it.
 
-Assumed: a guide has 5 to 15 notes. The prompt asks for that range; the service does not enforce it.
+A guide saved before weights existed has a `kind` and no weight. It is read as: `watch` becomes
+`attention`, anything else `core`; the title is the first words of the text; the file order is
+worked out from the reading order.
+
+## How a note looks
+
+**Weight** says how important a note is and sets its colour.
+
+| Weight | Shown as | Means | Colour |
+|---|---|---|---|
+| `minor` | Minor | a small or mechanical change; safe to skim | grey |
+| `core` | Core | the change's main logic; read this to understand it | blue (the accent) |
+| `attention` | Attention | a risk, a behaviour change or a thing left out; check this | amber |
+
+**Flags** say what kind of thing the note is about. A note has up to 2, as small chips in its header.
+
+| Flag | Means |
+|---|---|
+| `behavior` | what the program does changes here |
+| `api` | a function signature, a route or a data shape changes |
+| `data` | stored data or its format is touched |
+| `error` | an error or failure path |
+| `test` | this is a test, or the note says what is not tested |
+| `perf` | speed or memory |
+| `security` | input checks, secrets, access |
+| `todo` | left out on purpose, or unfinished |
+
+**Folding.** Folded, a note is one row: the colour bar, the weight, the title, the flags. Unfolded,
+it also shows the text and the links.
+
+- A click on a note's header folds or unfolds it.
+- "Fold all" and "Unfold all" sit next to the Notes switch in the diff header.
+- A jump through a link, the map or the file list unfolds the target note.
+- Notes start with `attention` and `core` unfolded and `minor` folded.
+- The fold state is remembered per guide in the browser.
+
+**Text size.** The note text uses the interface font one step below the code's size (code 13 px,
+notes 12 px). The title is the same size in medium weight. Inline code in a note uses the code font.
+
+**Legend and filter.** The Guide tab of the action panel shows the three colours with their
+meaning and a count each. A click on a weight shows only notes of that weight; a second click
+shows all again.
+
+**Files in review order.** The Guide tab lists the files numbered in the order to review them,
+not in tree order. Each row has the file, a few words on why it comes at that place, and a dot per
+note in the note's colour. A click opens the file at its first note. The order comes from the
+model (`order`); when the model leaves it out, the file of the first note in the reading order
+comes first. Ticked files with no notes come last, greyed.
+
+## Steer and changed code
+
+**Steer.** The Guide tab has a text box for an extra instruction ("focus on the error paths",
+"explain for someone new to React"). It goes into the prompt as the reader's steer and is saved on
+the guide (`steer`, at most 2000 characters). "Make again" keeps the saved steer unless the reader
+changes the box. The steer is not part of the cache key: a selection has one guide.
+
+**Changed code.** When the selection has no guide for exactly this code but has one for older code
+(same repo, From, To and files, another key), that guide stays on screen. The Guide tab and the diff
+header say "The code changed since this guide was made" with an Update button. A note is shown only
+when its line still has the text the note was written for (`anchor`); the others are hidden and
+counted in the notice. Update makes the guide again for the code as it is now (step 8 makes this
+cheaper: only changed files go back to the model).
 
 ## The cache key
 

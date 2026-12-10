@@ -121,3 +121,95 @@ GET /projects/:pid/guides, GET and DELETE /projects/:pid/guides/:id
   - A JSON body of `null` gave a 500: now a 400.
   - A diff with no base quietly became a guide of whole files: now a 400.
   - Left: a picked file that does not exist gives a key in files scope; making the guide then fails on the read.
+
+## 2026-12-09 — Phase 2 / Step 2b [build] — A note's title, weight and flags, and the guide's file order
+Repo: this repo (branch main)
+Status: REVIEW, last batch committed
+
+### SPEC
+1. The model leaves out a weight, or writes a flag that is not on the list. Keep the note? → (agent, mode loop) Yes. A missing or unknown weight becomes `core`; unknown flags are dropped; more than 2 flags are cut to the first 2. Only the line decides whether a note is kept.
+2. The model's file order names a file twice, a file outside the selection, or misses a file. → (agent, mode loop) The first mention wins and unknown files are dropped. Files it missed are added after it: those with notes in reading order, then those with no notes, with an empty reason.
+3. Where are old guides (with `kind`, no weight) brought to the new shape? → (agent, mode loop) When read: in the list and read routes and in find-by-key. The saved files are not rewritten.
+
+### Code
+- `src/core/types.ts::GuideNote`: `kind` goes; `title`, `weight`, `flags` come. New `GuideFlag`, `GUIDE_FLAGS`. `Guide` gains `order`.
+- `src/core/guide.ts::placeNotes`: fills title, weight and flags. New `placeOrder(...)` and `normalizeGuide(raw)`.
+- `src/core/tasks.ts::guide`: the reply schema gains `title`, `weight`, `flags` per note and `order`; `kind` goes.
+- `src/core/prompts.ts::guideSystem`: explains the three weights, the flags, the title and the file order.
+- `src/core/services.ts`: `Learn.guide` saves `order`; `findGuide` returns a normalized guide.
+- `src/server/app.ts`: `crud("guides")` uses `normalizeGuide` as its view.
+- `src/core/agent/fake.ts`: the guide reply has titles, all three weights, flags and an order.
+- `test/guide.test.ts`: updated and new cases.
+
+```ts
+export type GuideFlag = "behavior" | "api" | "data" | "error" | "test" | "perf" | "security" | "todo";
+export function placeOrder(raw: unknown, notes: GuideNote[], route: string[], o: { resolve: (rel: string) => string | undefined; files: string[] }): { file: string; why: string }[];
+export function normalizeGuide(g: Guide): Guide;   // old kind -> weight, missing title, flags and order filled in
+```
+
+- Tests:
+  - `placeNotes`: weight missing or unknown → `core`; flags: unknown dropped, duplicates dropped, cut to 2; title missing → the first words of the text.
+  - `placeOrder`: the model's order kept; a duplicate and an unknown file dropped; a missed file with notes added in reading order; a file with no notes last with an empty reason; no order at all → reading order.
+  - `normalizeGuide`: an old note with `kind: "watch"` → `attention`, other kinds → `core`, title from the text, `order` worked out; a new guide comes back unchanged.
+  - Service with the fake agent: the saved notes carry title, weight and flags; `order` lists the files.
+  - Route: a guide file saved in the old shape is listed in the new shape.
+
+### BUILD notes
+- Landed in commit cb3fb79: `src/core/guide.ts` (`titleFrom`, `clip`, `flagsOf`, `placeOrder`, `normalizeGuide`), `src/core/tasks.ts::guide`, `src/core/prompts.ts::guideSystem`, `src/core/services.ts` (`Learn.guide`, `findGuide`), `src/server/app.ts` (`crud("guides")`).
+- Bug review (Opus), 8 findings, all fixed with tests in `test/guide.test.ts`:
+  - One unknown flag, or one file with no reason, made the reply check drop the whole `flags` or `order` list. The schema now takes any string as a flag and an optional reason; the service filters.
+  - A title made from the text lost `_`, `*` and `>` inside names and code. Text in backticks is now kept as written and only real markdown marks go.
+  - The first sentence was cut at "e.g." or after one word; a colon no longer splits.
+  - Markdown links are reduced to their text.
+  - Text that is only marks gave an empty title; it now falls back to the text.
+  - A long title could be cut in the middle of an emoji; the cut now counts characters.
+  - A saved note with a bad weight, bad flags or a leftover `kind` was passed through; it is now repaired on read.
+  - A model title over 90 characters was cut with no "…".
+
+## 2026-12-09 — Phase 2 / Step 3 [build] — Changes: the Guide tile and foldable, coloured notes in the diff
+Repo: this repo (branch main)
+Status: REVIEW, last batch committed
+
+### SPEC
+1. Where is a note's folded state kept, and what does "Make again" do to it? → (agent, mode loop) In the Changes page, through a `useFolds(guide)` hook. Only the notes the reader folded or unfolded by hand are stored, in the browser's local storage under the guide's id; the rest follow the start rule (Attention and Core unfolded, Minor folded). A guide made again has a new id, so it starts fresh. The store keeps the last 30 guides.
+2. "Fold all" and "Unfold all": the open file's notes, or the whole guide's? → (agent, mode loop) The whole guide's, so the next file opens the same way.
+3. A jump lands on a folded note. → (agent, mode loop) The note is unfolded and that is remembered, like a click.
+
+### Code
+- `web/src/lib/guide.ts`: new `WEIGHTS` and `FLAGS` (label and meaning for each weight and flag), new `useFolds(guide)`.
+- `web/src/components/GuideNote.tsx`: `GuideNoteCard` becomes `GuideNoteRow`: a header (fold mark, weight, title, flag chips) and, unfolded, the text and links. 12 px interface font. Colour by weight.
+- `web/src/components/DiffView.tsx`: props `notes`, `flash`, `onJump`, `isFolded`, `onToggle`; a note row under its line in unified and split mode.
+- `web/src/pages/Changes.tsx`: `useGuide`, `useFolds`, the Notes switch with the two fold buttons, counts in the tree coloured by the file's highest weight, `jump(id)`.
+- `web/src/components/ActionPanel.tsx`: the Guide tile after Lens, Notes as a wide button below the tiles, the Guide tab (summary, notes per file, Make / Make again). The legend, filter and file order are step 4.
+- `web/src/components/ui.tsx`: `STEPS.guide`.
+- `test/ui-smoke.mjs`: a guide on a two-commit diff.
+
+```ts
+export interface Folds {
+  isFolded: (n: GuideNote) => boolean;
+  toggle: (n: GuideNote) => void;
+  open: (n: GuideNote) => void;
+  setAll: (folded: boolean) => void;
+}
+export function useFolds(guide: Guide | null): Folds;
+```
+
+- Tests (browser smoke test, fake agent):
+  - Make a guide on a two-commit diff → 3 note rows under lines of the first file.
+  - Start state: the Core and Attention notes show their text, the Minor note shows only its header.
+  - A click on a header folds the note; after a page reload it is still folded.
+  - "Fold all" → no note text shown; "Unfold all" → all three texts shown.
+  - Notes switch Off → no note rows.
+  - The tree shows the note count on the file.
+
+### BUILD notes
+- Landed in commit ccfc42e: `web/src/components/GuideNote.tsx::GuideNoteRow`, `web/src/lib/guide.ts` (`useGuide`, `useFolds`, `WEIGHTS`, `FLAGS`), `web/src/components/DiffView.tsx` (`notesAt`, note rows), `web/src/pages/Changes.tsx` (switch, fold buttons, counts, `jump`), `web/src/components/ActionPanel.tsx` (tiles, `GuidePanel`), `test/ui-smoke.mjs` (13 guide checks).
+- Bug review (Opus): no high findings, 2 medium and 6 low; 7 fixed, 1 left:
+  - A guide of the last selection was drawn on a new diff while the lookup ran. The old answer is now kept only for the same files and diff.
+  - A jump in whole-file mode scrolled before the whole file had loaded. The note row now scrolls itself into view when it is drawn.
+  - A second click on the same link did nothing. Each jump now has its own number.
+  - A failed lookup showed an error that could not be closed. Closing it now tries again.
+  - A doc comment sat above the wrong function; moved back.
+  - The token estimate was still requested on the Guide tab; stopped.
+  - With git's `diff.suppressBlankEmpty` on, the server counted one row less per blank line. The patch command now turns it off; test in `test/guide.test.ts`.
+  - Not fixed: the smoke test covers only unified mode (split, whole-file and cross-file jumps are not covered; the fake agent writes notes in one file).

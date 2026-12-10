@@ -16,3 +16,13 @@
 - [2026-12-09 22:07] decision: (user) in the action panel the Guide tile comes right after Lens, and Notes leaves the tile grid for a wider button in its own section below the eight tiles.
 - [2026-12-09 22:11] code: Phase 2/Step 2 [build] done: the selection key, find-by-key and the guide routes; 143 tests pass; mode loop; bug review 5 fixed; commit 39f1cae.
 - [2026-12-09 22:11] bugfix: the VS Code panel reloaded whenever two health checks failed, also with the server still running (WSL connection drops): it now retries a failed check and reloads only when a different server answers; commit 935c80a.
+- [2026-12-09 22:14] note: Release 0.7.3 (panel reload fix, file name on hover) on the user's word, outside the plan; tag v0.7.3 pushed.
+- [2026-12-09 22:24] decision: (user) Guide notes get a weight (Minor, Core, Attention) that sets the colour and replaces What/Why/Watch, up to 2 flags from a fixed list, a title so they fold, a legend that filters, and the files listed in review order; design/guide.md updated.
+- [2026-12-09 22:24] plan: Phase 2 re-planned after the first demo: new Step 2b (note title, weight, flags, file order), Steps 3 and 4 reworded; 10 steps, 2 done.
+- [2026-12-09 22:29] code: Phase 2/Step 2b [build] done: a note's title, weight and flags and the guide's file order, old guides read in the new shape; 149 tests pass; mode loop; bug review 8 fixed; commit cb3fb79.
+- [2026-12-09 22:39] decision: (user) the guide takes a steer like the lens, and a guide for older code stays on screen with a "code changed since" line and Update; design/guide.md updated.
+- [2026-12-09 22:39] plan: Phase 2: Step 4 gains the changed-code line, new Step 4b (steer), Step 8 moved up to follow it; 11 steps, 3 done.
+- [2026-12-09 22:40] plan: Phase 2: new Step 3b [quick] (guide code clean-up, no behavior change) on the user's word after a code-quality read; 12 steps, 3 done.
+- [2026-12-09 22:45] code: Phase 2/Step 3 [build] done: guide notes in the Changes diff, foldable and coloured by weight, the Guide tile and the Notes button; 150 tests and the browser smoke test pass; mode loop; bug review 7 fixed, 1 left (smoke test covers unified mode only); commit ccfc42e.
+- [2026-12-09 22:49] code: Phase 2/Step 3b [quick] done: guide code clean-up with no behaviour change (guide-source.ts, useGuideView, GuidePanel.tsx, shared weight, flag and row definitions); proof: 150 tests and the browser smoke test pass unchanged; mode loop; commit 8c406b6.
+- [2026-12-09 22:49] note: Resume point: Steps 1-3b done and committed locally, nothing pushed since v0.7.3; next is Step 4 (legend, filter, files in review order, map, the "code changed since" line), then 4b (steer) and 8; fake-agent test server on port 4797 and demo server on 4796 still running.
