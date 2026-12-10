@@ -30,7 +30,7 @@ export interface GuideCtl {
 /** The page that shows a guide in its own selection: the diff in Changes, or the files in Explore. */
 export function guideHref(projectId: string, g: Guide): string {
   const q = new URLSearchParams();
-  for (const f of g.scope.files) q.append("pick", f);
+  for (const f of g.scope.picked ?? g.scope.files) q.append("pick", f);
   q.set("do", "guide");
   if (g.scope.kind === "files") return `/p/${projectId}/explore?${q}`;
   const d = g.scope.diff;

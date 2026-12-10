@@ -69,15 +69,20 @@ function took(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-/** The page for each kind of shelved item, for jobs that can work on any of them (re-shelving). */
-const KIND_PAGE: Record<ShelfKind, string> = {
-  lenses: "lens", quizzes: "quiz", teachbacks: "teach", walks: "walk", practice: "practice", hunts: "hunt", threads: "tutor",
+/** The page for each kind of shelved item, for jobs that can work on any of them (re-shelving). A guide has no page of its own. */
+const KIND_PAGE: Record<ShelfKind, string | undefined> = {
+  lenses: "lens", guides: undefined, quizzes: "quiz", teachbacks: "teach", walks: "walk", practice: "practice", hunts: "hunt", threads: "tutor",
 };
 
 /** Where a job's row should go: its result, else the thing it worked on. */
 function jobLink(pid: string, j: Job): string | null {
   // Re-shelving opens the item it moved; Organize has nothing single to open.
-  if (j.kind === "shelve") return j.target && j.targetKind ? `/p/${pid}/${KIND_PAGE[j.targetKind]}/${j.target}` : null;
+  if (j.kind === "shelve") {
+    // Guides have no page of their own: the Library's Guides tab.
+    if (j.targetKind === "guides") return `/p/${pid}/library?tab=guides`;
+    const page = j.targetKind && KIND_PAGE[j.targetKind];
+    return j.target && page ? `/p/${pid}/${page}/${j.target}` : null;
+  }
   if (j.status === "done" && j.resultId && RESULT_PAGE[j.kind]) return `/p/${pid}/${RESULT_PAGE[j.kind]}/${j.resultId}`;
   if (j.target && TARGET_PAGE[j.kind]) return `/p/${pid}/${TARGET_PAGE[j.kind]}/${j.target}`;
   return null;

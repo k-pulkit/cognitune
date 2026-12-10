@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight, FolderInput, FolderTree, Inbox, Library, ListChecks, Merge, Pencil, Sparkles, Wand2, X } from "lucide-react";
-import type { Lens, Shelf, ShelfKind, Shelved } from "@core/types";
+import type { GuideRead, Lens, Shelf, ShelfKind, Shelved } from "@core/types";
 import { api, del, get, patch, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { Combobox } from "@/components/Combobox";
@@ -44,7 +44,7 @@ export function useShelves(pid: string) {
 
 /** What a Library tab calls its items, for labels ("lenses", "quizzes"...). */
 const NOUN: Record<ShelfKind, [string, string]> = {
-  lenses: ["lens", "lenses"], quizzes: ["quiz", "quizzes"], teachbacks: ["teach-back", "teach-backs"], walks: ["walkthrough", "walkthroughs"],
+  lenses: ["lens", "lenses"], guides: ["guide", "guides"], quizzes: ["quiz", "quizzes"], teachbacks: ["teach-back", "teach-backs"], walks: ["walkthrough", "walkthroughs"],
   practice: ["practice", "practices"], hunts: ["bug hunt", "bug hunts"], threads: ["tutor chat", "tutor chats"],
 };
 
@@ -85,6 +85,8 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["shelves", project.id] });
     void qc.invalidateQueries({ queryKey: [kind, project.id] });
+    // A guide's lens moves with it.
+    if (kind === "guides") void qc.invalidateQueries({ queryKey: ["lenses", project.id] });
     void qc.invalidateQueries({ queryKey: ["related"] });
   };
 
@@ -315,6 +317,20 @@ export function ShelfControl({ lens, onChanged }: { lens: Lens; onChanged: () =>
   const shelves = useShelves(project.id);
   const [open, setOpen] = useState(false);
   const current = (shelves.data ?? []).find((s) => s.id === lens.shelf);
+  // The guide may be gone (removed in Storage): then the lens has its own shelf again.
+  const guide = useQuery({
+    queryKey: ["guide", project.id, lens.guideId],
+    queryFn: () => get<GuideRead>(`/projects/${project.id}/guides/${lens.guideId}`),
+    enabled: !!lens.guideId, retry: false,
+  });
+  if (lens.guideId && !guide.isError) {
+    // Shelved with its guide (the server refuses a move): say where, without a control.
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-1 text-[13px] text-muted" title="A lens made from a guide is shelved with its guide. Move the guide in the Library.">
+        <Library className="h-3.5 w-3.5 text-accent" /> {current ? current.name : "Unshelved"} · with its guide
+      </span>
+    );
+  }
   return (
     <span className="relative inline-flex">
       <button className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-muted hover:bg-raised hover:text-ink"

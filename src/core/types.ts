@@ -159,7 +159,9 @@ export interface Shelved {
 }
 
 /** The Library collections that use shelves; all share one set of topic shelves. */
-export type ShelfKind = "lenses" | "quizzes" | "teachbacks" | "walks" | "practice" | "hunts" | "threads";
+/** Every kind of item that sits on the shared topic shelves (each is also a store collection). */
+export const SHELF_KINDS = ["lenses", "guides", "quizzes", "teachbacks", "walks", "practice", "hunts", "threads"] as const;
+export type ShelfKind = (typeof SHELF_KINDS)[number];
 
 /** A topic group of lenses in the Library, named by the agent (Organize) or the reader. */
 export interface Shelf {
@@ -548,6 +550,11 @@ export interface Guide extends Shelved {
   /** What the guide is about. `key` tells whether the code on screen is still the code it was made for. */
   scope: ({ kind: "diff"; diff: DiffSpec } | { kind: "files" }) & {
     files: string[];
+    /**
+     * The files the reader ticked, when some had no notes to take (binary, rename-only, unchanged).
+     * The key is taken over these, so the Library's "changed" mark and the guide's link use them.
+     */
+    picked?: string[];
     key: string;
     /** Per file, a hash of the code the model saw for it; an update sends back only files whose hash differs. */
     fileHashes?: Record<string, string>;
@@ -560,7 +567,11 @@ export interface Guide extends Shelved {
 }
 
 /** A guide as the routes send it: with its linked lens, found by `Lens.guideId`, not stored on the guide. */
-export type GuideRead = Guide & { lensId?: string };
+export type GuideRead = Guide & {
+  lensId?: string;
+  /** The guides list only: the code is no longer what the guide was made for. */
+  changed?: boolean;
+};
 
 export interface PlantedBug {
   line: number;

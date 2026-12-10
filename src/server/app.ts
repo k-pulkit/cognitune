@@ -12,6 +12,7 @@ import { archiveGuide, findGuide, guideKey, lensesByGuide, linkedLens, type Guid
 import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
+import { SHELF_KINDS } from "../core/types.js";
 import type { AgentInfo, Answer, Card, DiffSpec, Graph, Guide, GuideRead, Hunt, Job, JobKind, LearningPath, Lens, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
 import { projectNames } from "../core/nameIndex.js";
 import { lspRoutes } from "./lsp.js";
@@ -273,7 +274,6 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     if (b.name !== undefined && !name) return fail(c, 400, "a shelf needs a name");
     return c.json(store.put(p.id, "shelves", { ...s, name: name ?? s.name, about: b.about?.trim().slice(0, 300) ?? s.about }));
   });
-  const SHELF_KINDS: ShelfKind[] = ["lenses", "quizzes", "teachbacks", "walks", "practice", "hunts", "threads"];
   const shelfKind = (k: string | undefined): ShelfKind => {
     if (!k) return "lenses";
     if (!SHELF_KINDS.includes(k as ShelfKind)) throw new HttpError(400, `not a shelf kind: ${k}`);
@@ -297,12 +297,12 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     return c.json(offline().mergeShelves(p, c.req.param("id"), from ?? []));
   });
   /** Move an item to a shelf by hand (pinned), or to Unshelved with null. `:kind` is a collection (lenses, quizzes...). */
-  api.put("/projects/:pid/:kind{lenses|quizzes|teachbacks|walks|practice|hunts|threads}/:id/shelf", async (c) => {
+  api.put(`/projects/:pid/:kind{${SHELF_KINDS.join("|")}}/:id/shelf`, async (c) => {
     const p = project(c);
     const { shelf } = await body<{ shelf?: string | null }>(c);
     return c.json(offline().moveItem(p, shelfKind(c.req.param("kind")), c.req.param("id"), shelf ?? null));
   });
-  api.post("/projects/:pid/:kind{lenses|quizzes|teachbacks|walks|practice|hunts|threads}/:id/reshelve", async (c) => {
+  api.post(`/projects/:pid/:kind{${SHELF_KINDS.join("|")}}/:id/reshelve`, async (c) => {
     const p = project(c);
     const kind = shelfKind(c.req.param("kind"));
     const id = c.req.param("id");
@@ -492,10 +492,18 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   /** A guide as sent to the web: today's shape, with the id of the lens made from it. */
   const guideView = (g: Guide, lens: Lens | undefined): GuideRead => ({ ...normalizeGuide(g), lensId: lens?.id });
+  /** Every guide, with its lens and whether the code changed since it was made (the Library's mark). */
   api.get("/projects/:pid/guides", (c) => {
     const p = project(c);
     const lenses = lensesByGuide(store, p.id);
-    return c.json(store.list(p.id, "guides").map((g) => guideView(g, lenses.get(g.id))));
+    const current = (g: Guide) => {
+      try {
+        return guideKey(p, { files: g.scope.picked ?? g.scope.files, diff: g.scope.kind === "diff" ? g.scope.diff : undefined }) === g.scope.key;
+      } catch {
+        return false; // a file or ref that is gone: the code is not what the guide was made for
+      }
+    };
+    return c.json(store.list(p.id, "guides").map((g) => ({ ...guideView(g, lenses.get(g.id)), changed: !current(g) })));
   });
   api.get("/projects/:pid/guides/:id", (c) => {
     const p = project(c);

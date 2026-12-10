@@ -1,20 +1,21 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BookA, Bug, Compass, Target, Download, Footprints, GraduationCap, Hammer, Layers, ListChecks, MessageCircleQuestion, PauseCircle, PlayCircle, Search,
+  BookA, Bug, Compass, MessagesSquare, Target, Download, Footprints, GraduationCap, Hammer, Layers, ListChecks, MessageCircleQuestion, PauseCircle, PlayCircle, Search,
   StickyNote, Trash2, X,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type { Card, GlossaryTerm, Hunt, Lens, Misconception, Note, Practice, Quiz, Teachback, Thread, Walk } from "@core/types";
+import type { Card, GlossaryTerm, GuideRead, Hunt, Lens, Misconception, Note, Practice, Quiz, Teachback, Thread, Walk } from "@core/types";
 import { del, get, patch, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { shortPath } from "@/lib/path";
 import { CardDialog } from "@/components/CardDialog";
+import { GuideTile } from "@/components/GuideTile";
 import { ShelvedList } from "@/components/Shelves";
 import { Badge, Button, Empty, ErrorNote, JobProgress, Score, Tabs, untilText } from "@/components/ui";
 
-type Tab = "lenses" | "quizzes" | "practice" | "teachbacks" | "walks" | "hunts" | "threads" | "cards" | "weak" | "glossary" | "notes";
-const TABS: Tab[] = ["lenses", "quizzes", "practice", "teachbacks", "walks", "hunts", "threads", "cards", "weak", "glossary", "notes"];
+type Tab = "lenses" | "guides" | "quizzes" | "practice" | "teachbacks" | "walks" | "hunts" | "threads" | "cards" | "weak" | "glossary" | "notes";
+const TABS: Tab[] = ["lenses", "guides", "quizzes", "practice", "teachbacks", "walks", "hunts", "threads", "cards", "weak", "glossary", "notes"];
 const FROM: Record<string, string> = { quiz: "quiz miss", teachback: "teach-back", walk: "walk check", hunt: "bug hunt" };
 
 /** Everything made for this project, newest first, plus the glossary and your notes. */
@@ -32,6 +33,7 @@ export function LibraryPage() {
   const p = `/p/${project.id}`;
   const list = <T,>(name: string) => useQuery({ queryKey: [name, project.id], queryFn: () => get<T[]>(`${base}/${name}`) }); // eslint-disable-line react-hooks/rules-of-hooks
   const lenses = list<Lens>("lenses");
+  const guides = list<GuideRead>("guides");
   const quizzes = list<Quiz>("quizzes");
   const practice = list<Practice>("practice");
   const teach = list<Teachback>("teachbacks");
@@ -56,8 +58,19 @@ export function LibraryPage() {
   const glossary =useQuery({ queryKey: ["glossary", project.id], queryFn: () => get<GlossaryTerm[]>(`${base}/glossary`), enabled: tab === "glossary" });
 
   const only = <T,>(xs: T[] | undefined, files: (x: T) => (string | undefined)[]) => (forFile ? xs?.filter((x) => files(x).includes(forFile)) : xs);
+  // A lens made from a guide is shown inside its guide's tile, not on its own.
+  const guideIds = new Set((guides.data ?? []).map((g) => g.id));
+  const lensById = new Map((lenses.data ?? []).map((l) => [l.id, l]));
+  const deleteGuide = async (id: string) => {
+    await del(`${base}/guides/${id}`);
+    void qc.invalidateQueries({ queryKey: ["guides", project.id] });
+    void qc.invalidateQueries({ queryKey: ["lenses", project.id] });
+    void qc.invalidateQueries({ queryKey: ["shelves", project.id] });
+  };
   const D = {
-    lenses: only(lenses.data, (l) => l.files),
+    // Until the guides have loaded, a lens with a guide is taken as still linked, so it does not flash up here.
+    lenses: only(lenses.data?.filter((l) => !l.guideId || (guides.data && !guideIds.has(l.guideId))), (l) => l.files),
+    guides: only(guides.data, (g) => g.scope.files),
     quizzes: only(quizzes.data, (x) => x.files),
     practice: only(practice.data, (x) => [x.file, ...(x.files ?? []).map((f) => f.path)]),
     teach: only(teach.data, (t) => t.files),
@@ -115,7 +128,7 @@ export function LibraryPage() {
             </button>
           </div>
         )}
-        {/* 11 tabs: no icons so they fit one row at normal widths; a narrow window wraps rather than scrolls. */}
+        {/* 12 tabs: no icons so they fit one row at normal widths; a narrow window wraps rather than scrolls. */}
         <Tabs
           className="-mx-2 mt-3 border-b-0"
           wrap
@@ -123,6 +136,7 @@ export function LibraryPage() {
           onChange={setTab}
           tabs={[
             { value: "lenses", label: "Lenses", count: D.lenses?.length },
+            { value: "guides", label: "Guides", count: D.guides?.length },
             { value: "quizzes", label: "Quizzes", count: D.quizzes?.length },
             { value: "teachbacks", label: "Teach-backs", count: D.teach?.length },
             { value: "walks", label: "Walks", count: D.walks?.length },
@@ -171,6 +185,14 @@ export function LibraryPage() {
                 {files(l.files)}
               </Link>
             )}
+          />
+        )}
+        {tab === "guides" && !!D.guides?.length && (
+          <ShelvedList
+            kind="guides"
+            items={D.guides.filter((g) => match(g.title, g.summary, g.steer, ...g.scope.files, ...g.notes.map((n) => n.title)))}
+            filesOf={(g) => g.scope.files}
+            render={(g) => <GuideTile key={g.id} guide={g} lens={g.lensId ? lensById.get(g.lensId) : undefined} onDelete={() => deleteGuide(g.id)} />}
           />
         )}
         {tab === "quizzes" && !!D.quizzes?.length && (
@@ -340,6 +362,7 @@ export function LibraryPage() {
         )}
 
         {tab === "lenses" && D.lenses?.length === 0 && empty(<Compass className="h-6 w-6" />, "No lenses yet", "Open Explore, pick files, choose a lens.")}
+        {tab === "guides" && D.guides?.length === 0 && empty(<MessagesSquare className="h-6 w-6" />, "No guides yet", "Tick files in Changes or Explore and pick Guide.")}
         {tab === "quizzes" && D.quizzes?.length === 0 && empty(<ListChecks className="h-6 w-6" />, "No quizzes yet", "Quiz yourself from Explore, Changes, or the end of a lens.")}
         {tab === "teachbacks" && D.teach?.length === 0 && empty(<GraduationCap className="h-6 w-6" />, "No teach-backs yet", "In Explore, pick Teach and explain the code in your own words.")}
         {tab === "walks" && D.walks?.length === 0 && empty(<Footprints className="h-6 w-6" />, "No walkthroughs yet", "Open a file in Explore and pick Walk.")}

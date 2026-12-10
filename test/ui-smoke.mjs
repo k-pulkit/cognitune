@@ -229,6 +229,21 @@ await shot("9-changes");
     await page.getByRole("button", { name: "Open lens", exact: true }).waitFor({ timeout: 15000 });
     ok((await notes.count()) === 3, "the link back opens the guide in its own diff and ticks, with Open lens");
     await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
+    // The Library: the guide on the Guides tab with its lens inside; deleting it deletes the lens too.
+    await page.goto(`${url}/p/${pid}/library?tab=guides`);
+    const tile = page.locator("[data-guide-tile]");
+    await tile.first().waitFor();
+    const lensTitle = await tile.first().locator("[data-guide-tile-lens]").textContent();
+    ok((await tile.count()) === 1 && !!lensTitle, "the Library's Guides tab shows the guide with its lens inside");
+    await page.goto(`${url}/p/${pid}/library?tab=lenses`);
+    await page.waitForLoadState("networkidle");
+    ok((await page.getByText(lensTitle, { exact: true }).count()) === 0, "a lens made from a guide is not listed on its own");
+    await page.goto(`${url}/p/${pid}/library?tab=guides`);
+    await tile.first().getByTitle("Delete this guide and its lens").click();
+    await tile.first().getByRole("button", { name: "Delete", exact: true }).click();
+    await tile.first().waitFor({ state: "detached" });
+    const lensesLeft = await (await page.request.get(`${url}/api/projects/${pid}/lenses`)).json();
+    ok(!lensesLeft.some((l) => l.title === lensTitle), "deleting a guide in the Library deletes its lens");
   }
 }
 // Guide in Explore: notes between the lines of the open file.

@@ -32,7 +32,7 @@ const BINARY_TEXT = "(binary file)";
 const isBinaryPatch = (rows: PatchRow[]) => rows.length === 1 && rows[0].kind === "add" && rows[0].text === BINARY_TEXT;
 
 /** The picked files as checked absolute paths, each once. */
-function pickedFiles(ws: Workspace, req: GuideReq): string[] {
+export function pickedFiles(ws: Workspace, req: GuideReq): string[] {
   const files = [...new Set(req.files.map((f) => ws.guard(f)))];
   if (!files.length) throw new Error("pick at least one file");
   return files;
@@ -122,9 +122,18 @@ export function olderGuide(g: Guide, source: Pick<GuideSource, "lineText" | "lin
   return { guide: { ...g, notes, route: g.route.filter((id) => ids.has(id)) }, hidden: g.notes.length - kept.length };
 }
 
-/** "Make again" or Update made `newId` for the same selection: the lens moves over, the old guide goes. */
+/**
+ * "Make again" or Update made `newId` for the same selection: the new guide takes the old one's shelf (unless
+ * it has one), the lens moves over with that shelf, and the old guide goes.
+ */
 export function replaceGuide(store: Store, projectId: string, oldId: string, newId: string): void {
-  for (const l of store.list(projectId, "lenses")) if (l.guideId === oldId) store.put(projectId, "lenses", { ...l, guideId: newId });
+  const old = store.get(projectId, "guides", oldId);
+  let neu = store.get(projectId, "guides", newId);
+  if (old?.shelf && neu && !neu.shelf) neu = store.put(projectId, "guides", { ...neu, shelf: old.shelf, shelfPinned: old.shelfPinned });
+  for (const l of store.list(projectId, "lenses")) {
+    // A lens made before lenses followed their guide may have its own shelf: kept when the guide has none.
+    if (l.guideId === oldId) store.put(projectId, "lenses", neu?.shelf ? { ...l, guideId: newId, shelf: neu.shelf, shelfPinned: neu.shelfPinned } : { ...l, guideId: newId });
+  }
   store.archive(projectId, "guides", oldId);
 }
 

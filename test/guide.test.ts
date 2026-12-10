@@ -561,6 +561,82 @@ describe("guide key and routes", () => {
     await expect(new Learn(store, empty).guide(project, { ...sel, update: whole.id })).rejects.toThrow();
   });
 
+  it("guides sit on shelves; the linked lens is shelved with its guide; the list marks changed code", async () => {
+    const prompts: string[] = [];
+    const fake = new FakeAgent();
+    const learn = new Learn(store, { name: "rec", complete: async (r) => { prompts.push(r.prompt); return fake.complete(r); } });
+    const sel = { files: [f("a.ts")] };
+    const g1 = await learn.guide(project, sel);
+    const lens = await learn.guideLens(project, g1.id);
+
+    // Organize the guides: the shelving model is told the guide's title, brief, files and main notes.
+    prompts.length = 0;
+    await learn.organize(project, "guides");
+    const card = prompts[0];
+    expect(card).toContain("kind: guide");
+    expect(card).toContain(`title: ${g1.title}`);
+    expect(card).toContain("brief: ");
+    expect(card).toContain("main notes: Fake title 1");
+    expect(card).toContain("files: src/a.ts");
+    const shelf = store.get(project.id, "guides", g1.id)!.shelf;
+    expect(shelf).toBeTruthy();
+    // The lens moved with it, and Organize on lenses does not send it to the model.
+    expect(store.get(project.id, "lenses", lens.id)!.shelf).toBe(shelf);
+    store.put(project.id, "lenses", { ...store.get(project.id, "lenses", lens.id)!, shelf: undefined });
+    prompts.length = 0;
+    await learn.organize(project, "lenses");
+    expect(prompts.join("\n")).not.toContain(lens.id);
+    expect(() => learn.moveItem(project, "lenses", lens.id, null)).toThrow(/shelved with its guide/);
+    store.put(project.id, "lenses", { ...store.get(project.id, "lenses", lens.id)!, shelf });
+
+    // Make again: the new guide keeps the shelf, and the lens follows it.
+    const g2 = await learn.guide(project, sel);
+    expect(store.get(project.id, "guides", g2.id)!.shelf).toBe(shelf);
+    expect([store.get(project.id, "lenses", lens.id)!.guideId, store.get(project.id, "lenses", lens.id)!.shelf]).toEqual([g2.id, shelf]);
+
+    // The list says whether the code changed since.
+    const api = createApi(store);
+    const list = async () => (await (await api.request(`/projects/${project.id}/guides`)).json()) as { id: string; changed: boolean }[];
+    expect((await list()).map((x) => [x.id, x.changed])).toEqual([[g2.id, false]]);
+    edit("a.ts", "a1\nchanged\na3\na4\n");
+    expect((await list()).map((x) => x.changed)).toEqual([true]);
+    // Moving the guide by hand moves its lens, through the route too.
+    const r = await api.request(`/projects/${project.id}/guides/${g2.id}/shelf`, { method: "PUT", body: JSON.stringify({ shelf: null }), headers: { "content-type": "application/json" } });
+    expect(r.status).toBe(200);
+    expect(store.get(project.id, "lenses", lens.id)!.shelf).toBeUndefined();
+  });
+
+  it("a ticked file with no notes still counts: the list does not mark the guide changed; a shelf quiz uses the guide", async () => {
+    // b.ts is ticked but unchanged in the diff, so the guide has no notes on it.
+    edit("a.ts", "a1\nA2\na3\na4\n");
+    const learn = new Learn(store, new FakeAgent());
+    const sel = { files: [f("a.ts"), f("b.ts")], diff: { base: "HEAD", head: "" } };
+    const made = await learn.guide(project, sel);
+    expect(made.scope.files).toEqual([f("a.ts")]);
+    expect(made.scope.picked).toEqual([f("a.ts"), f("b.ts")]);
+    const api = createApi(store);
+    const list = (await (await api.request(`/projects/${project.id}/guides`)).json()) as { changed: boolean }[];
+    expect(list.map((x) => x.changed)).toEqual([false]);
+    // Opened again with the ticked files (what the guide's link sends), the same guide is found.
+    expect(findGuide(store, project, sel).guide?.id).toBe(made.id);
+
+    // A shelf that holds only this guide can be quizzed: its files are the guide's.
+    await learn.organize(project, "guides");
+    const shelf = store.get(project.id, "guides", made.id)!.shelf!;
+    const quiz = await learn.quiz(project, { files: [], shelfId: shelf });
+    expect(quiz.shelf).toBe(shelf);
+  });
+
+  it("a lens made while its guide moved lands on the guide's shelf now", async () => {
+    const learn = new Learn(store, new FakeAgent());
+    const g1 = await learn.guide(project, { files: [f("a.ts")] });
+    await learn.organize(project, "guides");
+    const shelf = store.get(project.id, "guides", g1.id)!.shelf!;
+    // The job read the guide unshelved; the guide was shelved before the lens was saved.
+    const lens = await learn.lens(project, { kind: "custom", question: "q", files: [f("a.ts")], guide: { ...g1, shelf: undefined } });
+    expect(store.get(project.id, "lenses", lens.id)!.shelf).toBe(shelf);
+  });
+
   it("files: an edit changes the key", () => {
     const k = guideKey(project, { files: [f("a.ts")] });
     expect(guideKey(project, { files: [f("a.ts")] })).toBe(k);

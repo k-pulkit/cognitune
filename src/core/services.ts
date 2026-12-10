@@ -12,9 +12,10 @@ import type {
   Answer, Attempt, DeepDive, DiffSpec, FileProgress, LensEdit, Grade, Hole, HoleReview, Hunt, LearningPath, Lens, PlantedBug, Practice, PracticeFile,
   Guide, GuideNote, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
+import { SHELF_KINDS } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
 import { depthOf, normalizeGuide, placeNotes, placeOrder } from "./guide.js";
-import { GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, replaceGuide, type GuideMake } from "./guide-source.js";
+import { GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -169,9 +170,9 @@ export class Learn {
       question,
       files,
       diff: r.diff,
-      // A rebuilt lens stays on its shelf.
-      shelf: old?.shelf,
-      shelfPinned: old?.shelfPinned,
+      // A rebuilt lens stays on its shelf; a lens made from a guide starts on the guide's.
+      shelf: old?.shelf ?? req.guide?.shelf,
+      shelfPinned: old?.shelfPinned ?? req.guide?.shelfPinned,
       title: str(raw.title, 120) || question,
       // The verdict's table shows right under the summary; a summary that repeats it loses the table.
       summary: str(raw.verdict) ? str(raw.summary).split("\n").filter((ln) => !ln.trim().startsWith("|")).join("\n").trim() : str(raw.summary),
@@ -202,6 +203,9 @@ export class Learn {
       differences: sketch ? strs(raw.differences) : undefined,
       trace: trace ? cleanTrace(raw.trace, ws) : undefined,
     };
+    // The guide may have moved during the model call: the lens goes where its guide is now.
+    const guideNow = lens.guideId ? this.store.get(project.id, "guides", lens.guideId) : undefined;
+    if (guideNow) { lens.shelf = guideNow.shelf; lens.shelfPinned = guideNow.shelfPinned; }
     this.store.put(project.id, "lenses", tighten(lens));
     // A refresh replaces the old lens; keep one copy, not a pile of versions.
     if (old) this.store.archive(project.id, "lenses", old.id);
@@ -464,7 +468,7 @@ export class Learn {
     const shelves = this.store.list(pid, "shelves");
     const ids = new Set(shelves.map((s) => s.id));
     const count = new Map<string, number>();
-    for (const k of SHELF_KINDS) for (const x of this.shelvedItems(pid, k)) if (x.shelf && ids.has(x.shelf)) count.set(x.shelf, (count.get(x.shelf) ?? 0) + 1);
+    for (const k of SHELF_KINDS) for (const x of this.shelvedItems(pid, k)) if (x.shelf && ids.has(x.shelf) && !this.shelvedWithGuide(pid, k, x)) count.set(x.shelf, (count.get(x.shelf) ?? 0) + 1);
     const text = shelves.map((s) => `${s.id} | ${s.name} | ${s.about} | ${count.get(s.id) ?? 0}`).join("\n");
     const items = this.shelvedItems(pid, kind);
     return { shelves, ids, count, text, unshelved: items.filter((x) => !x.shelf || !ids.has(x.shelf)) };
@@ -483,8 +487,21 @@ export class Learn {
     return this.store.put(pid, "shelves", { id: newId(), projectId: pid, createdAt: now(), name: name.slice(0, 60), about: about.slice(0, 300) });
   }
 
+  /** Save an item's shelf. A guide's linked lens is shelved with it, so it moves too. */
   private putShelved(pid: string, kind: ShelfKind, item: Shelved & { id: string }) {
     this.store.put(pid, kind, item as never);
+    if (kind !== "guides") return;
+    for (const l of this.store.list(pid, "lenses")) {
+      if (l.guideId === item.id && (l.shelf !== item.shelf || l.shelfPinned !== item.shelfPinned)) {
+        this.store.put(pid, "lenses", { ...l, shelf: item.shelf, shelfPinned: item.shelfPinned });
+      }
+    }
+  }
+
+  /** A lens made from a guide that still exists: it has no shelf of its own (see putShelved). */
+  private shelvedWithGuide(pid: string, kind: ShelfKind, x: unknown): boolean {
+    const guideId = kind === "lenses" ? (x as Lens).guideId : undefined;
+    return !!guideId && !!this.store.get(pid, "guides", guideId);
   }
 
   /** An item as the shelving agent sees it: what it is about, not the whole thing. */
@@ -525,6 +542,14 @@ export class Learn {
         lines.push(`  kind: bug hunt in one file`, files([h.file]));
         break;
       }
+      case "guides": {
+        // What the guide is about: its brief and its main notes, not every note.
+        const g = x as Guide;
+        const main = g.notes.filter((n) => n.weight !== "minor").map((n) => n.title);
+        lines.push(`  kind: guide (short notes inside ${g.scope.kind === "diff" ? "a code change" : "some files"})`, `  title: ${g.title}`,
+          `  brief: ${clip(g.summary, full ? 800 : 400)}`, `  main notes: ${clip(main.join(" / "), full ? 900 : 400)}`, files(g.scope.files));
+        break;
+      }
       case "threads": {
         const t = x as Thread;
         lines.push(`  kind: tutor chat`, `  title: ${t.title}`, full && `  first: ${clip(t.messages[0]?.text, 500)}`, files(t.files));
@@ -544,7 +569,9 @@ export class Learn {
     const pid = project.id;
     let placed = 0;
     let created = 0;
-    let todo = this.shelfState(pid, kind).unshelved;
+    // A guide's linked lens follows the guide's shelf; the agent never places it.
+    const unshelved = () => this.shelfState(pid, kind).unshelved.filter((x) => !this.shelvedWithGuide(pid, kind, x));
+    let todo = unshelved();
     if (kind === "quizzes") {
       const ids = this.shelfState(pid).ids;
       for (const q of todo as Quiz[]) {
@@ -554,7 +581,7 @@ export class Learn {
           placed++;
         }
       }
-      todo = this.shelfState(pid, kind).unshelved;
+      todo = unshelved();
     }
     // A big backlog goes in batches; each batch sees the shelves the last one made.
     for (let i = 0; i < todo.length; i += 40) {
@@ -630,6 +657,7 @@ export class Learn {
     const pid = project.id;
     const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
     if (!x) throw new Error("item not found");
+    if (this.shelvedWithGuide(pid, kind, x)) throw new Error("a lens made from a guide is shelved with its guide; move the guide");
     if (shelfId && !this.store.get(pid, "shelves", shelfId)) throw new Error("shelf not found");
     const next = { ...x, shelf: shelfId ?? undefined, shelfPinned: !!shelfId };
     this.putShelved(pid, kind, next);
@@ -647,6 +675,7 @@ export class Learn {
     const pid = project.id;
     const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
     if (!x) throw new Error("item not found");
+    if (this.shelvedWithGuide(pid, kind, x)) throw new Error("a lens made from a guide is shelved with its guide; move the guide");
     const st = this.shelfState(pid);
     const raw = await this.ask(
       ws, T.shelveOne(), P.shelveOnePrompt(st.text, this.itemCard(ws, kind, x, true), steer?.trim().slice(0, 1000) || undefined),
@@ -678,10 +707,12 @@ export class Learn {
       const on = this.store.list(project.id, "lenses").filter((l) => l.shelf === shelf.id);
       // Files from everything on the shelf; what was read, from its lenses.
       const other = SHELF_KINDS.filter((k) => k !== "lenses" && k !== "quizzes").flatMap((k) => this.shelvedItems(project.id, k).filter((x) => x.shelf === shelf.id))
-        .flatMap((x) => { const o = x as { files?: unknown; file?: unknown }; return [...(Array.isArray(o.files) ? o.files.map((f) => (typeof f === "string" ? f : (f as { path: string }).path)) : []), ...(typeof o.file === "string" ? [o.file] : [])]; });
+        .flatMap((x) => { const o = x as { files?: unknown; file?: unknown; scope?: { files?: unknown } }; return [...(Array.isArray(o.scope?.files) ? (o.scope.files as string[]) : []), ...(Array.isArray(o.files) ? o.files.map((f) => (typeof f === "string" ? f : (f as { path: string }).path)) : []), ...(typeof o.file === "string" ? [o.file] : [])]; });
       const files = [...new Set([...on.flatMap((l) => l.files), ...other])].slice(0, 20);
       if (!files.length) throw new Error("this shelf has nothing to quiz on yet");
-      const read = on.map((l) => `- ${l.title}: ${l.tldr ?? l.summary.slice(0, 300)}`).join("\n") || undefined;
+      // A guide's brief is read too; its lens, if any, is already in `on`.
+      const guides = this.store.list(project.id, "guides").filter((g) => g.shelf === shelf.id);
+      const read = [...on.map((l) => `- ${l.title}: ${l.tldr ?? l.summary.slice(0, 300)}`), ...guides.map((g) => `- ${g.title}: ${g.summary.slice(0, 300)}`)].join("\n") || undefined;
       const q = await this.quiz(project, { files, count: req.count ?? Math.min(8, Math.max(4, on.length + 3)), lensSummary: read });
       return this.store.put(project.id, "quizzes", { ...q, title: `${shelf.name}: ${q.title}`, shelf: shelf.id });
     }
@@ -924,6 +955,8 @@ export class Learn {
     const key = guideKey(project, req);
     const src = guideSource(ws, req, (f) => this.bundle(ws, f));
     const { files, lineText, shownLines } = src;
+    const ticked = pickedFiles(ws, req);
+    const picked = ticked.length !== files.length ? ticked : undefined;
     // One note per line and at least GUIDE_MIN_NOTES notes: fewer lines than that can never work.
     if (shownLines < GUIDE_MIN_NOTES) throw new Error(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
     const steer = (req.steer ?? "").trim().slice(0, 2000) || undefined;
@@ -970,7 +1003,7 @@ export class Learn {
       title: made.title || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
       summary: made.summary,
       steer, depth,
-      scope: req.diff ? { kind: "diff", diff: req.diff, files, key, fileHashes } : { kind: "files", files, key, fileHashes },
+      scope: { ...(req.diff ? { kind: "diff" as const, diff: req.diff } : { kind: "files" as const }), files, picked, key, fileHashes },
       notes: made.notes, route: made.route,
       order: placeOrder(made.order, made.notes, made.route, { resolve, files }),
     });
@@ -1281,7 +1314,6 @@ export function tighten(l: Lens): Lens {
 
 // ---- lens blocks: the parts of a lens that can be rewritten on their own -----------------------
 
-const SHELF_KINDS: readonly ShelfKind[] = ["lenses", "quizzes", "teachbacks", "walks", "practice", "hunts", "threads"];
 
 const LENS_BLOCKS = ["tldr", "summary", "verdict", "intuition", "concepts", "gotchas", "alsoNoticed"] as const;
 const MAX_EDITS = 10;
