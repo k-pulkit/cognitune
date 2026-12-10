@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import type { Task } from "./model.js";
 import * as P from "./prompts.js";
 
+import { GUIDE_FLAGS, GUIDE_WEIGHTS } from "./types.js";
 /**
  * Every model task: its prose (from prompts.ts) and the schema of its reply. A field is required
  * only when the services cannot do without it; the rest may be left out. Each `.describe()` text is
@@ -283,9 +284,9 @@ export const guide = (scope: "diff" | "files") =>
       side: z.enum(["old", "new"]).describe("which number column the line is in; \"old\" only for a deleted line").optional(),
       line: line("the line the note sits under, from that side's number column"),
       title: opt("the note in 3-8 words, as a plain statement; shown when the note is folded"),
-      weight: z.enum(["minor", "core", "attention"]).describe("minor: small or mechanical, safe to skim / core: the main logic / attention: a risk, a behaviour change or a thing left out").optional(),
+      weight: z.enum(GUIDE_WEIGHTS).describe("minor: small or mechanical, safe to skim / core: the main logic / attention: a risk, a behaviour change or a thing left out").optional(),
       // Any string passes here: one unknown flag must not cost the note its known ones (flagsOf filters).
-      flags: z.array(z.string()).describe("0-2 items, only the ones that clearly apply, from: behavior, api, data, error, test, perf, security, todo").optional(),
+      flags: z.array(z.string()).describe(`0-2 items, only the ones that clearly apply, from: ${GUIDE_FLAGS.join(", ")}`).optional(),
       text: s("markdown, 1-3 short sentences, about this line and the few lines around it"),
       links: z.array(z.object({
         to: s("the id of another note"),

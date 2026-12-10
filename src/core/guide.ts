@@ -59,6 +59,13 @@ export function numberedPatch(patch: string): string {
     .join("\n");
 }
 
+/** Where a row of `numberedPatch` output sits: the new side when it has a new number, else the old. */
+export function numberedRowAt(row: string): { side: Side; line: number } | undefined {
+  const m = /^(.{5}) (.{5}) [+ -]\| /.exec(row);
+  if (!m) return undefined;
+  return m[2].trim() ? { side: "new", line: Number(m[2]) } : { side: "old", line: Number(m[1]) };
+}
+
 /** Look up a patch's lines by side and number. */
 export function patchLineText(rows: PatchRow[]): (side: Side, line: number) => string | undefined {
   const old = new Map<number, string>();

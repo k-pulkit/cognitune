@@ -8,7 +8,8 @@ import {
 import { Jobs } from "../core/jobs.js";
 import { LENS_KINDS } from "../core/prompts.js";
 import { normalizeGuide } from "../core/guide.js";
-import { findGuide, guideKey, Learn, normalizePractice } from "../core/services.js";
+import { findGuide, guideKey } from "../core/guide-source.js";
+import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
 import type { AgentInfo, Answer, Card, DiffSpec, Graph, Guide, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";

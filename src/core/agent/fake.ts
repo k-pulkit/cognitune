@@ -14,6 +14,7 @@ export function listedOnly(value: unknown, schema: unknown): unknown {
   }
   return value;
 }
+import { numberedRowAt } from "../guide.js";
 
 export class FakeAgent implements Agent {
   readonly name = "fake";
@@ -230,8 +231,8 @@ export class FakeAgent implements Agent {
         const body = prompt.split(/^=== FILE .*$/m)[1] ?? "";
         // A diff row is "  old   new s| text" in fixed columns; a file row is "  12| text".
         const at = body.split("\n").map((l) => {
-          const d = /^(.{5}) (.{5}) [+ -]\| /.exec(l);
-          if (d) return d[2].trim() ? { side: "new", line: Number(d[2]) } : { side: "old", line: Number(d[1]) };
+          const d = numberedRowAt(l);
+          if (d) return d;
           const f = /^\s*(\d+)\| /.exec(l);
           return f ? { side: "new", line: Number(f[1]) } : undefined;
         }).filter((a): a is { side: string; line: number } => !!a).slice(0, 3);

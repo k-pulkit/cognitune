@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { DiffSpec, Guide, GuideFlag, GuideNote, GuideWeight } from "@core/types";
+import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
 import { post, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 
@@ -140,4 +140,72 @@ export function useFolds(guide: Guide | null): Folds {
       setAll: (folded) => set(Object.fromEntries((guide?.notes ?? []).map((n) => [n.id, folded]))),
     };
   }, [map, set, guide]);
+}
+
+/** How long the mark stays on a note after a jump. */
+const FLASH_MS = 2500;
+
+/** A guide as a page shows it: the notes of the open file, the folds, the switch and the jumps. */
+export interface GuideView {
+  ctl: GuideCtl;
+  folds: Folds;
+  /** The Notes switch: off hides every note. */
+  shown: boolean;
+  setShown: (on: boolean) => void;
+  /** The note a jump just landed on; `n` is new for each jump. */
+  flash?: { id: string; n: number };
+  /** Go to a note: open its file, turn the notes on, unfold it. The note scrolls itself into view. */
+  jump: (id: string) => void;
+  /** Per file: how many notes, and the highest weight among them. */
+  counts: Map<string, { count: number; top: GuideWeight }>;
+  /** The notes to draw in a file, or undefined when there are none to draw. */
+  notesIn: (file: string | undefined) => GuideNote[] | undefined;
+  anyOpen: boolean;
+  anyFolded: boolean;
+}
+
+/**
+ * Everything a page needs to show a guide over its own file view. `open` is the page's way to
+ * bring a file on screen; the rest is the same wherever notes are drawn.
+ */
+export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp: unknown, open: (file: string) => void): GuideView {
+  const ctl = useGuide(files, diff, stamp);
+  const guide = ctl.guide;
+  const folds = useFolds(guide);
+  const [shown, setShown] = useState(true);
+  const [flash, setFlash] = useState<{ id: string; n: number }>();
+  useEffect(() => {
+    if (!flash) return;
+    // The mark is a pointer, not a state: it goes away again.
+    const off = setTimeout(() => setFlash(undefined), FLASH_MS);
+    return () => clearTimeout(off);
+  }, [flash]);
+  const counts = useMemo(() => {
+    const rank = (w: GuideWeight) => GUIDE_WEIGHTS.indexOf(w);
+    const m = new Map<string, { count: number; top: GuideWeight }>();
+    for (const n of guide?.notes ?? []) {
+      const c = m.get(n.file);
+      m.set(n.file, { count: (c?.count ?? 0) + 1, top: c && rank(c.top) >= rank(n.weight) ? c.top : n.weight });
+    }
+    return m;
+  }, [guide]);
+  const byFile = useMemo(() => {
+    const m = new Map<string, GuideNote[]>();
+    for (const n of guide?.notes ?? []) m.set(n.file, [...(m.get(n.file) ?? []), n]);
+    return m;
+  }, [guide]);
+  const jump = (id: string) => {
+    const n = guide?.notes.find((x) => x.id === id);
+    if (!n) return;
+    setShown(true);
+    folds.open(n);
+    open(n.file);
+    setFlash({ id, n: Date.now() });
+  };
+  return {
+    ctl, folds, shown, setShown, flash, jump, counts,
+    notesIn: (file) => (shown && file ? byFile.get(file) : undefined),
+    anyOpen: !!guide?.notes.some((n) => !folds.isFolded(n)),
+    anyFolded: !!guide?.notes.some((n) => folds.isFolded(n)),
+  };
 }

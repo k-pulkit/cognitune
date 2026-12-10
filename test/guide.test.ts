@@ -6,12 +6,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Agent } from "../src/core/agent/index.js";
 import { FakeAgent } from "../src/core/agent/fake.js";
 import { normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
-import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey, Learn } from "../src/core/services.js";
+import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey } from "../src/core/guide-source.js";
+import { Learn } from "../src/core/services.js";
 import { check } from "../src/core/model.js";
 import { guide as guideTask } from "../src/core/tasks.js";
 import { createApi } from "../src/server/app.js";
 import { Store } from "../src/core/store.js";
 import type { Guide, Project } from "../src/core/types.js";
+import { Workspace } from "../src/core/workspace.js";
 
 const PATCH = `diff --git a/a.ts b/a.ts
 index 111..222 100644
@@ -314,6 +316,17 @@ describe("guide service", () => {
     // Line 4 is the empty string after the final newline: no note can sit there, in either scope.
     expect((await new Learn(store, stray).guide(project, { files: [file], diff: { base: "HEAD", head: "" } })).notes.map((n) => n.line)).toEqual([1, 2, 3]);
     expect((await new Learn(store, stray).guide(project, { files: [file] })).notes.map((n) => n.line)).toEqual([1, 2, 3]);
+  });
+
+  it("a blank line keeps its row when git is set to strip the space before it", () => {
+    execFileSync("git", ["config", "diff.suppressBlankEmpty", "true"], { cwd: root });
+    const file = join(root, "src", "gap.ts");
+    writeFileSync(file, "a\n\nb\n");
+    execFileSync("git", ["add", "."], { cwd: root });
+    execFileSync("git", ["commit", "-qm", "gap"], { cwd: root });
+    writeFileSync(file, "a\n\nB\n");
+    const patch = new Workspace(project).diff({ base: "HEAD", head: "" }).find((f) => f.path === file)!.patch;
+    expect(patchRows(patch).map((r) => [r.old, r.new, r.text])).toEqual([[1, 1, "a"], [2, 2, ""], [3, undefined, "b"], [undefined, 3, "B"]]);
   });
 
   it("refuses a selection with fewer than 3 lines, or only binary files, before any model call", async () => {

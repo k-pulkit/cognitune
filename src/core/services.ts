@@ -13,7 +13,8 @@ import type {
   Guide, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
-import { normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder, type LineText } from "./guide.js";
+import { placeNotes, placeOrder } from "./guide.js";
+import { GUIDE_MIN_NOTES, guideKey, guideSource, type GuideReq } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -31,43 +32,6 @@ const verdict = (v: unknown): Verdict => (VERDICTS.includes(v as Verdict) ? (v a
 const strs = (v: unknown, max = 600, n = 12): string[] => arr(v).map((x) => str(x, max)).filter(Boolean).slice(0, n);
 const now = () => new Date().toISOString();
 const ACTIVITIES: StopActivity[] = ["lens", "walk", "quiz", "teachback"];
-/** A guide is one model call: above these sizes the notes get vague and the reply slow. */
-export const GUIDE_MAX_CHANGED_LINES = 2000;
-export const GUIDE_MAX_FILE_LINES = 4000;
-const GUIDE_MIN_NOTES = 3;
-/** What Workspace.read() gives for a file that is not text. */
-const BINARY_TEXT = "(binary file)";
-/** An untracked binary file comes back from Workspace.diff() as one added row holding that text. */
-const isBinaryPatch = (rows: { kind: string; text: string }[]) => rows.length === 1 && rows[0].kind === "add" && rows[0].text === BINARY_TEXT;
-
-/**
- * The key of a guide's selection: equal keys mean the same code is on screen, so a saved guide still
- * fits. Two commits are named by their commit ids (a branch that moves gives a new key). The
- * working tree and the index can change under the same names, so their key holds the patch text.
- */
-export function guideKey(project: Project, req: { files: string[]; diff?: DiffSpec }): string {
-  const ws = new Workspace(project);
-  const files = [...new Set(req.files.map((f) => ws.guard(f)))].sort();
-  if (!files.length) throw new Error("pick at least one file");
-  const rels = files.map((f) => ws.rel(f));
-  if (!req.diff) return hashText(JSON.stringify(["files", rels, files.map((f) => ws.hash(f) ?? "")]));
-  const at = ws.diffIdentity(req.diff);
-  const parts: unknown[] = ["diff", ws.rel(at.repo), at.base, at.head, rels];
-  if (!at.fixed) {
-    const want = new Set(files);
-    const patches = ws.diff(req.diff).filter((f) => want.has(f.path)).sort((a, b) => (a.path < b.path ? -1 : 1));
-    parts.push(patches.map((f) => [ws.rel(f.path), f.patch]));
-  }
-  return hashText(JSON.stringify(parts));
-}
-
-/** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
-export function findGuide(store: Store, project: Project, req: { files: string[]; diff?: DiffSpec }): { key: string; guide: Guide | null } {
-  const key = guideKey(project, req);
-  const hits = store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  return { key, guide: hits[0] ? normalizeGuide(hits[0]) : null };
-}
-
 export class Learn {
   private readonly cache: ReplyCache;
 
@@ -949,56 +913,15 @@ export class Learn {
    * (see guideKey), taken when the code is read: an edit during the model call must not put the
    * guide under the key of code it was not made for.
    */
-  async guide(project: Project, req: { files: string[]; diff?: DiffSpec }): Promise<Guide> {
+  async guide(project: Project, req: GuideReq): Promise<Guide> {
     const ws = new Workspace(project);
     const key = guideKey(project, req);
-    const picked = [...new Set(req.files.map((f) => ws.guard(f)))];
-    if (!picked.length) throw new Error("pick at least one file");
-    let code: string;
-    let lineText: LineText;
-    let files: string[];
-    let shownLines: number;
-    if (req.diff) {
-      const want = new Set(picked);
-      const changed = ws.diff(req.diff).filter((f) => want.has(f.path));
-      const rows = new Map(changed.map((f) => [f.path, patchRows(f.patch)]));
-      // A rename only, a binary file or a mode change has a patch with no code rows.
-      const shown = changed.filter((f) => rows.get(f.path)!.length && !isBinaryPatch(rows.get(f.path)!));
-      if (!shown.length) throw new Error("these files have no text changes to explain");
-      const lines = shown.reduce((n, f) => n + f.additions + f.deletions, 0);
-      if (lines > GUIDE_MAX_CHANGED_LINES) {
-        throw new Error(`this selection has ${lines} changed lines; a guide takes at most ${GUIDE_MAX_CHANGED_LINES}. Tick fewer files.`);
-      }
-      shownLines = shown.reduce((n, f) => n + rows.get(f.path)!.length, 0);
-      code = shown.map((f) => `=== FILE ${ws.rel(f.path)} (${f.status}) ===\n${numberedPatch(f.patch)}\n`).join("\n");
-      const lookups = new Map(shown.map((f) => [f.path, patchLineText(rows.get(f.path)!)]));
-      lineText = (file, side, line) => lookups.get(file)?.(side, line);
-      files = shown.map((f) => f.path);
-    } else {
-      const texts = new Map<string, string[]>();
-      for (const f of picked) {
-        const text = ws.read(f).text;
-        if (text === BINARY_TEXT) continue;
-        const t = text.split("\n");
-        // The empty string after a final newline is not a line the reader sees.
-        if (t.length > 1 && t[t.length - 1] === "") t.pop();
-        texts.set(f, t);
-      }
-      if (!texts.size) throw new Error("these files have no text to explain");
-      const lines = [...texts.values()].reduce((n, t) => n + t.length, 0);
-      shownLines = lines;
-      if (lines > GUIDE_MAX_FILE_LINES) {
-        throw new Error(`these files have ${lines} lines; a guide takes at most ${GUIDE_MAX_FILE_LINES}. Tick fewer files.`);
-      }
-      files = [...texts.keys()];
-      code = this.bundle(ws, files);
-      lineText = (file, side, line) => (side === "new" ? texts.get(file)?.[line - 1] : undefined);
-    }
+    const { code, files, lineText, shownLines } = guideSource(ws, req, (f) => this.bundle(ws, f));
     if (code.length > this.settings()["context.maxBytes"] || Workspace.bundleCut(code)) {
       throw new Error("this selection is too big for one guide. Tick fewer files.");
     }
     // One note per line and at least GUIDE_MIN_NOTES notes: fewer lines than that can never work.
-    if (shownLines < GUIDE_MIN_NOTES) throw new Error("this selection is too small for a guide: it shows fewer than 3 lines");
+    if (shownLines < GUIDE_MIN_NOTES) throw new Error(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
     const byRel = new Map(files.map((f) => [ws.rel(f), f]));
     // Not cached: a reply whose notes miss the code would come back on every "try again".
     const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files"), P.guidePrompt(code));
