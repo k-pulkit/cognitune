@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { PenLine, Undo2, X } from "lucide-react";
@@ -136,8 +137,10 @@ export function ReviseOnSelect({ root, label, busy, onRevise }: {
 }
 
 /** Bottom-right note while a rewrite runs, then what changed, with Undo. */
-export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose, verb = "Rewriting" }: {
+export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose, verb = "Rewriting", hint }: {
   busy: boolean;
+  /** One short line under the running work: what happens when it is done. */
+  hint?: string;
   /** The word for the running work, before `what`. */
   verb?: string;
   elapsed: number;
@@ -149,11 +152,22 @@ export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose,
 }) {
   if (!busy && !done && !error) return null;
   return createPortal(
-    <div className="fixed bottom-4 right-4 z-40 flex max-w-[420px] items-center gap-3 rounded-md border border-line bg-panel px-4 py-2.5 text-[13.5px] shadow-soft">
+    // Fixed on the outside: .shimmer sets position: relative, so it goes on the inner box.
+    <div data-revise-toast className="fixed bottom-9 right-4 z-40 max-w-[420px] rounded-md shadow-soft">
+    <div
+      className={clsx(
+        "flex items-center gap-3 rounded-md border border-line border-l-[3px] bg-panel py-2.5 pl-3 pr-3.5 text-[13.5px]",
+        busy ? "shimmer border-l-accent" : error ? "border-l-bad" : "border-l-good",
+      )}
+    >
       {busy ? (
         <>
-          <Spinner />
-          <span>{verb} {what?.toLowerCase()}… <span className="tabular-nums text-muted">{elapsed}s</span></span>
+          <Spinner className="shrink-0 text-accent" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium text-ink">{verb} {what?.toLowerCase()}…</span>
+            {hint && <span className="block text-[12px] text-muted">{hint}</span>}
+          </span>
+          <span className="shrink-0 rounded-sm bg-raised px-1.5 py-0.5 font-mono text-[11.5px] tabular-nums text-muted">{elapsed}s</span>
         </>
       ) : error ? (
         <span className="text-bad">{error}</span>
@@ -166,6 +180,7 @@ export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose,
         </>
       )}
       {!busy && <button className="ml-1 text-muted hover:text-ink" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>}
+    </div>
     </div>,
     document.body,
   );

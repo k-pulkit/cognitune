@@ -678,7 +678,7 @@ describe("guide key and routes", () => {
     expect(after.id).toBe(g.id);
     const asked = after.notes.filter((n) => n.asked);
     const answer = asked.find((n) => n.asked!.lines)!;
-    expect([answer.line, answer.asked, answer.text, answer.anchor]).toEqual([3, { question: "why two?", lines: [2, 3] }, "Fake answer to: why two?", "a3"]);
+    expect([answer.line, answer.asked, answer.text, answer.anchor]).toEqual([3, { question: "why two?", lines: [2, 3] }, "Fake answer to: why two? See a.ts:2.", "a3"]);
     const pointer = asked.find((n) => !n.asked!.lines)!;
     expect([pointer.line, pointer.weight, pointer.asked]).toEqual([1, "minor", { question: "why two?" }]);
     expect(answer.links.map((l) => l.to)).toEqual([pointer.id, "n1"]);
@@ -692,7 +692,7 @@ describe("guide key and routes", () => {
     const g = await learn.guide(project, { files: [f("a.ts")] });
     const after = await learn.guideAsk(project, g.id, { noteId: "n1", question: "what is a1?" });
     const n1 = after.notes.find((n) => n.id === "n1")!;
-    expect(n1.thread!.map((r) => [r.question, r.answer])).toEqual([["what is a1?", "Fake answer to: what is a1?"]]);
+    expect(n1.thread!.map((r) => [r.question, r.answer])).toEqual([["what is a1?", "Fake answer to: what is a1? See a.ts:2."]]);
     expect(n1.thread![0].links!.length).toBeGreaterThan(0);
     for (let i = 1; i < 10; i++) await learn.guideAsk(project, g.id, { noteId: "n1", question: `q${i}` });
     await expect(learn.guideAsk(project, g.id, { noteId: "n1", question: "one more" })).rejects.toThrow(/10 questions/);

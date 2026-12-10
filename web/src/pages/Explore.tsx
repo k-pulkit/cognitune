@@ -12,7 +12,7 @@ import { ActionPanel } from "@/components/ActionPanel";
 import { CardDialog } from "@/components/CardDialog";
 import { NotedCode } from "@/components/NotedCode";
 import { GuideAskLayer } from "@/components/AskOnSelect";
-import { GuideControls, NoteCount } from "@/components/GuideNote";
+import { GuideControls, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
 import { FileTree } from "@/components/FileTree";
 import { FolderPicker } from "@/components/FolderPicker";
@@ -87,6 +87,7 @@ export function ExplorePage() {
   const ticked = openFile ? selected.includes(openFile) : false;
   // A guide covers what the other tiles use. The open file's text loading again means it may have changed.
   const guide = useGuideView(context, undefined, file.dataUpdatedAt, setOpenFile);
+  const guideLinks = useGuideCodeLinks(guide);
 
   const left = (
     <div className="flex h-full flex-col bg-side">
@@ -174,11 +175,13 @@ export function ExplorePage() {
             {file.isLoading && <div className="p-6"><Spinner /></div>}
             {file.error && <div className="p-4"><ErrorNote error={(file.error as Error).message} /></div>}
             {file.data && (
+              <GuideLinks.Provider value={guideLinks}>
               <NotedCode
                 text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={marks} onLineClick={(n) => setOpenFile(openFile, n)}
                 notes={guide.notesIn(openFile)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
                 onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy}
               />
+              </GuideLinks.Provider>
             )}
             {file.data?.truncated && <div className="p-3 text-xs text-warn">File cut at 400 KB.</div>}
           </div>

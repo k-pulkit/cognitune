@@ -188,7 +188,7 @@ export function GuideAskLayer({ view, root, file }: { view: GuideView; root: Ref
     <>
       {/* Only on a file the guide covers: the server refuses the others. */}
       <AskOnSelect root={root} enabled={a.canAsk && view.shown && !!file && !!view.ctl.guide?.scope.files.includes(file)} busy={a.busy} onAsk={(l, q) => file && a.lines(file, l, q)} />
-      <ReviseToast busy={a.busy} elapsed={a.elapsed} verb="Asking" what="your question" error={a.error} onClose={a.clearError} />
+      <ReviseToast busy={a.busy} elapsed={a.elapsed} verb="Asking" what="your question" hint="Keep reading: the answer appears as a note in the code." error={a.error} onClose={a.clearError} />
     </>
   );
 }

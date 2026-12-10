@@ -1,16 +1,14 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
 import { useJob } from "@/lib/api";
-import { embedded, toEditor } from "@/lib/embed";
-import { resolveCited } from "@/lib/lines";
 import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
-import { WEIGHT_TONE } from "./GuideNote";
-import { type CodeLinks, Markdown } from "./Markdown";
+import { useGuideCodeLinks, WEIGHT_TONE } from "./GuideNote";
+import { Markdown } from "./Markdown";
 import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
 
 /** The Guide tab: start one, or the brief, legend, file order and map of the one that is showing. */
@@ -262,23 +260,9 @@ function GuideMap({ view, guide }: { view: GuideView; guide: GuideRead }) {
   );
 }
 
-/**
- * The brief, as markdown: `code`, bold and links render, and a cited file or line (`app.ts:42`) is a
- * link. A click goes to the note nearest that line, or opens the file when it has no note;
- * Ctrl/Cmd-click in VS Code opens it in the editor.
- */
+/** The brief, as markdown: `code`, bold and links render, and a cited file or line is a link (see useGuideCodeLinks). */
 function Brief({ view, guide }: { view: GuideView; guide: GuideRead }) {
-  const { project } = useProject();
-  const code = useMemo<CodeLinks>(() => ({
-    resolve: (p) => resolveCited(p, guide.scope.files, project.root),
-    current: guide.scope.files.length === 1 ? guide.scope.files[0] : undefined,
-    open: (ref, e) => {
-      if (embedded && (e.ctrlKey || e.metaKey)) return toEditor({ type: "reveal", path: ref.file, line: ref.from });
-      const near = guide.notes.filter((x) => x.file === ref.file).sort((a, b) => Math.abs(a.line - ref.from) - Math.abs(b.line - ref.from))[0];
-      if (near) view.jump(near.id);
-      else view.open(ref.file);
-    },
-  }), [guide, project.root, view]);
+  const code = useGuideCodeLinks(view);
   return <Markdown className="guide-brief mt-1.5 text-[14px] leading-relaxed text-muted" code={code}>{guide.summary}</Markdown>;
 }
 

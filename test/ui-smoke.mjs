@@ -332,6 +332,25 @@ await shot("9-changes");
   await n1.getByRole("button", { name: "Ask", exact: true }).click();
   await n1.locator("[data-thread-reply]").first().waitFor({ timeout: 30000 });
   ok((await n1.locator("[data-thread-reply]").getByText("Fake answer to: What does this do?").count()) === 1, "explore: a question on a note shows in its thread");
+  // A cited line in the answer is a link: guide.ts:2 goes to the note on line 2.
+  await n1.locator("[data-thread-reply] .codeline").first().click();
+  await page.locator('[data-guide-note="n2"].ring-2').waitFor({ timeout: 5000 });
+  ok(true, "explore: a cited line in an answer goes to the note on that line");
+  // A second question, then fold the thread: only the first answer stays, and the ask box hides.
+  await n1.locator("[data-ask-note]").click();
+  await n1.locator("[data-ask-note-box]").fill("And then?");
+  // Hold the job's answer a moment, so the toast can be seen (and shot) while it runs.
+  await page.route(/\/api\/jobs\//, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+  await n1.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator("[data-revise-toast]").waitFor({ timeout: 5000 });
+  await shot("15b-guide-asking");
+  await page.unroute(/\/api\/jobs\//);
+  await n1.locator("[data-thread-reply]").nth(1).waitFor({ timeout: 30000 });
+  await n1.locator("[data-thread-toggle]").click();
+  ok((await n1.locator("[data-thread-reply]").count()) === 1 && (await n1.locator("[data-ask-note]").count()) === 0
+    && /1 more answer/.test(await n1.locator("[data-thread-toggle]").innerText()), "explore: a folded thread keeps only the first answer");
+  await n1.locator("[data-thread-toggle]").click();
+  ok((await n1.locator("[data-thread-reply]").count()) === 2 && (await n1.locator("[data-ask-note]").count()) === 1, "explore: opening the thread shows every answer and the ask box");
   await shot("15-guide-asked");
   await page.getByRole("button", { name: "Off", exact: true }).click();
   ok((await notes.count()) === 0 && (await page.locator(".code-view").count()) === 1, "explore: Notes off shows the plain file");

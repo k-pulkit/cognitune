@@ -257,7 +257,8 @@ export class FakeAgent implements Agent {
         return {
           title: "Fake answer",
           weight: "core",
-          text: `Fake answer to: ${q}`,
+          // A cited line, so the screen can show it as a link.
+          text: `Fake answer to: ${q} See ${asked.split("/").pop()}:2.`,
           links: [{ to: "p1", label: "Where it starts" }, ...(firstNote ? [{ to: firstNote, label: "The guide's note" }] : [])],
           pointers: [{ id: "p1", file: asked, side: "new", line: 1, title: "Fake pointer", text: "Fake pointer text." }],
         };

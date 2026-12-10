@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, MessageCircleQuestion } from "lucide-react";
 import { GUIDE_THREAD_MAX, type GuideNote, type GuideWeight } from "@core/types";
 import { FLAGS, WEIGHTS, type GuideView } from "@/lib/guide";
 import { Button, Segmented } from "./ui";
-import { Markdown } from "./Markdown";
+import { type CodeLinks, Markdown } from "./Markdown";
+import { embedded, toEditor } from "@/lib/embed";
+import { resolveCited } from "@/lib/lines";
+import { useProject } from "@/lib/project";
 
 /** The DOM id of a note, so a link or the map can scroll to it. */
 export const noteDomId = (id: string) => `guide-note-${id}`;
@@ -15,6 +19,32 @@ export const WEIGHT_TONE: Record<GuideWeight, { box: string; ink: string; dot: s
   core: { box: "border-accent bg-accent/8", ink: "text-accent", dot: "bg-accent", badge: "bg-accent/12 text-accent" },
   minor: { box: "border-muted/50 bg-muted/8", ink: "text-muted", dot: "bg-muted/60", badge: "bg-muted/15 text-muted" },
 };
+
+/**
+ * Cited files and lines (`app.ts:42`) in a guide's brief and notes, as links. A click goes to the note
+ * nearest that line, or opens the file when it has none; a file the guide does not cover opens in the
+ * editor inside VS Code, else in Explore. Ctrl/Cmd-click in VS Code always opens the editor.
+ */
+export function useGuideCodeLinks(view: GuideView): CodeLinks | undefined {
+  const { project } = useProject();
+  const nav = useNavigate();
+  const guide = view.ctl.guide;
+  return useMemo<CodeLinks | undefined>(() => guide ? ({
+    resolve: (p) => resolveCited(p, guide.scope.files, project.root),
+    current: guide.scope.files.length === 1 ? guide.scope.files[0] : undefined,
+    open: (ref, e) => {
+      if (embedded && (e.ctrlKey || e.metaKey)) return toEditor({ type: "reveal", path: ref.file, line: ref.from });
+      const near = guide.notes.filter((x) => x.file === ref.file).sort((a, b) => Math.abs(a.line - ref.from) - Math.abs(b.line - ref.from))[0];
+      if (near) return view.jump(near.id);
+      if (guide.scope.files.includes(ref.file)) return view.open(ref.file);
+      if (embedded) return toEditor({ type: "reveal", path: ref.file, line: ref.from });
+      nav(`/p/${project.id}/explore?${new URLSearchParams({ open: ref.file, line: String(ref.from) })}`);
+    },
+  }) : undefined, [guide, project.root, project.id, view, nav]);
+}
+
+/** The guide's code links for the notes drawn inside the code (set by the page, read by each note). */
+export const GuideLinks = createContext<CodeLinks | undefined>(undefined);
 
 const LABEL = Object.fromEntries(WEIGHTS.map((w) => [w.id, w])) as Record<GuideWeight, (typeof WEIGHTS)[number]>;
 
@@ -32,6 +62,9 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
   onToggle?: () => void; onJump?: (id: string) => void;
 }) {
   const tone = WEIGHT_TONE[note.weight];
+  // A bare line in a note means the note's own file.
+  const links = useContext(GuideLinks);
+  const code = useMemo(() => links && { ...links, current: note.file }, [links, note.file]);
   const Mark = folded ? ChevronRight : ChevronDown;
   const box = useRef<HTMLDivElement>(null);
   // Also runs when the row is drawn anew (another file opened, the whole file loaded), so the
@@ -68,19 +101,48 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
           {note.asked && (
             <p className="mb-1 text-muted"><span className="font-medium">You asked{note.asked.lines ? ` about ${note.asked.lines[0] === note.asked.lines[1] ? `line ${note.asked.lines[0]}` : `lines ${note.asked.lines[0]}-${note.asked.lines[1]}`}` : ""}:</span> {note.asked.question}</p>
           )}
-          <Markdown className="guide-note-text">{note.text}</Markdown>
+          <Markdown className="guide-note-text" code={code}>{note.text}</Markdown>
           <Links links={note.links} onJump={onJump} />
-          {note.thread?.map((r, i) => (
-            <div key={i} data-thread-reply className="mt-1.5 border-t border-line/60 pt-1.5">
-              <p className="font-medium text-ink">Q: {r.question}</p>
-              <Markdown className="guide-note-text">{r.answer}</Markdown>
-              <Links links={r.links ?? []} onJump={onJump} />
-            </div>
-          ))}
-          {onAsk && <AskNote count={note.thread?.length ?? 0} busy={!!askBusy} onAsk={onAsk} />}
+          <Thread thread={note.thread ?? []} code={code} onJump={onJump} onAsk={onAsk} askBusy={!!askBusy} />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The questions asked on a note. With two or more, the rest can be folded so only the first stays; the
+ * ask box shows with the whole thread. A new answer opens the thread, so it is seen.
+ */
+function Thread({ thread, code, onJump, onAsk, askBusy }: {
+  thread: NonNullable<GuideNote["thread"]>; code?: CodeLinks; onJump?: (id: string) => void; onAsk?: (q: string) => void; askBusy: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  const seen = useRef(thread.length);
+  useEffect(() => {
+    if (thread.length > seen.current) setOpen(true);
+    seen.current = thread.length;
+  }, [thread.length]);
+  const more = thread.length - 1;
+  const shown = open || more < 1 ? thread : thread.slice(0, 1);
+  return (
+    <>
+      {shown.map((r, i) => (
+        <div key={i} data-thread-reply className="mt-1.5 border-t border-line/60 pt-1.5">
+          <p className="font-medium text-ink">Q: {r.question}</p>
+          <Markdown className="guide-note-text" code={code}>{r.answer}</Markdown>
+          <Links links={r.links ?? []} onJump={onJump} />
+        </div>
+      ))}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+        {more > 0 && (
+          <button type="button" data-thread-toggle className="inline-flex items-center gap-1 text-muted hover:text-accent" onClick={() => setOpen(!open)}>
+            {open ? <><ChevronsDownUp className="h-3 w-3" /> Fold the thread</> : <><ChevronsUpDown className="h-3 w-3" /> {more} more {more === 1 ? "answer" : "answers"}, continue the thread</>}
+          </button>
+        )}
+        {onAsk && (open || more < 1) && <AskNote count={thread.length} busy={askBusy} onAsk={onAsk} />}
+      </div>
+    </>
   );
 }
 
@@ -110,7 +172,7 @@ function AskNote({ count, busy, onAsk }: { count: number; busy: boolean; onAsk: 
   };
   if (!open) {
     return (
-      <button type="button" data-ask-note className="mt-1.5 inline-flex items-center gap-1 text-muted enabled:hover:text-accent disabled:opacity-60" disabled={busy || full}
+      <button type="button" data-ask-note className="inline-flex items-center gap-1 text-muted enabled:hover:text-accent disabled:opacity-60" disabled={busy || full}
         title={full ? `This note has ${GUIDE_THREAD_MAX} questions; select its lines to ask more` : busy ? "Wait for the current question to be answered" : "Ask a question about this note"}
         onClick={() => setOpen(true)}>
         <MessageCircleQuestion className="h-3 w-3" /> Ask about this
@@ -118,7 +180,7 @@ function AskNote({ count, busy, onAsk }: { count: number; busy: boolean; onAsk: 
     );
   }
   return (
-    <div className="mt-1.5">
+    <div className="w-full">
       <textarea
         data-ask-note-box
         className="input min-h-[52px] resize-y text-[12.5px]"

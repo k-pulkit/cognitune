@@ -11,7 +11,7 @@ import { ActionPanel } from "@/components/ActionPanel";
 import { Combobox, type ComboOption } from "@/components/Combobox";
 import { DiffView } from "@/components/DiffView";
 import { GuideAskLayer } from "@/components/AskOnSelect";
-import { GuideControls, NoteCount } from "@/components/GuideNote";
+import { GuideControls, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
 import { FileTree } from "@/components/FileTree";
 import { treeFromPaths } from "@/lib/tree";
@@ -166,6 +166,7 @@ export function ChangesPage() {
   // The guide covers the ticked files of this diff. `dataUpdatedAt` makes it look again when the diff is reloaded.
   const guideFiles = useMemo(() => files.filter((f) => picked.has(f.path)).map((f) => f.path), [files, picked]);
   const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, setActive);
+  const guideLinks = useGuideCodeLinks(guide);
   const codeBox = useRef<HTMLDivElement>(null);
   const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, files.map((f) => f.path)) : []), [spec.repo, files]);
 
@@ -286,8 +287,10 @@ export function ChangesPage() {
       </div>
       <div ref={codeBox} className="min-h-0 flex-1 overflow-auto bg-panel">
         <GuideAskLayer view={guide} root={codeBox} file={activeFile?.path} />
+        <GuideLinks.Provider value={guideLinks}>
         {activeFile ? <DiffView patch={activeFile.patch} fullPatch={fullPatch} whole={whole} mode={mode} lang={langOf(activeFile.path)} notes={guide.notesIn(activeFile.path)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
           bars={guide.bars(activeFile.path)} onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy} /> : <Empty title="Pick a file" />}
+        </GuideLinks.Provider>
       </div>
     </div>
   );
