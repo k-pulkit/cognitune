@@ -8,11 +8,11 @@ import {
 import { Jobs } from "../core/jobs.js";
 import { LENS_KINDS } from "../core/prompts.js";
 import { depthOf, normalizeGuide } from "../core/guide.js";
-import { findGuide, guideKey, type GuideMake } from "../core/guide-source.js";
+import { archiveGuide, findGuide, guideKey, lensesByGuide, linkedLens, type GuideMake } from "../core/guide-source.js";
 import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
-import type { AgentInfo, Answer, Card, DiffSpec, Graph, Guide, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
+import type { AgentInfo, Answer, Card, DiffSpec, Graph, Guide, GuideRead, Hunt, Job, JobKind, LearningPath, Lens, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
 import { projectNames } from "../core/nameIndex.js";
 import { lspRoutes } from "./lsp.js";
 import { browse, Workspace } from "../core/workspace.js";
@@ -490,7 +490,29 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   // ---- guides ----------------------------------------------------------------
 
-  crud("guides", "guides", (g: Guide) => normalizeGuide(g));
+  /** A guide as sent to the web: today's shape, with the id of the lens made from it. */
+  const guideView = (g: Guide, lens: Lens | undefined): GuideRead => ({ ...normalizeGuide(g), lensId: lens?.id });
+  api.get("/projects/:pid/guides", (c) => {
+    const p = project(c);
+    const lenses = lensesByGuide(store, p.id);
+    return c.json(store.list(p.id, "guides").map((g) => guideView(g, lenses.get(g.id))));
+  });
+  api.get("/projects/:pid/guides/:id", (c) => {
+    const p = project(c);
+    const g = store.get(p.id, "guides", c.req.param("id"));
+    return g ? c.json(guideView(g, linkedLens(store, p.id, g.id))) : fail(c, 404, "guides item not found");
+  });
+  /** Deleting a guide deletes the lens made from it; deleting that lens alone keeps the guide. */
+  api.delete("/projects/:pid/guides/:id", (c) => {
+    const p = project(c);
+    return c.json({ ok: archiveGuide(store, p.id, c.req.param("id")) });
+  });
+  api.post("/projects/:pid/guides/:id/lens", (c) => {
+    const p = project(c);
+    const id = c.req.param("id");
+    if (!store.get(p.id, "guides", id)) return fail(c, 404, "guide not found");
+    return startJob(c, "lens", p, (l) => l.guideLens(p, id), { label: `Lens · from guide · ${titleOf(p.id, "guides", id)}` });
+  });
   /** The selection, and how to write the guide (find ignores the second part). */
   const guideReq = async (c: Context): Promise<GuideMake> => {
     const raw = await body<unknown>(c);
@@ -505,7 +527,11 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     return { files, diff: { repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head } as DiffSpec, ...how };
   };
   /** The saved guide for a selection, if the code is still the same: no model call. */
-  api.post("/projects/:pid/guides/find", async (c) => c.json(findGuide(store, project(c), await guideReq(c))));
+  api.post("/projects/:pid/guides/find", async (c) => {
+    const p = project(c);
+    const found = findGuide(store, p, await guideReq(c));
+    return c.json({ ...found, guide: found.guide && guideView(found.guide, linkedLens(store, p.id, found.guide.id)) });
+  });
   api.post("/projects/:pid/guides", async (c) => {
     const p = project(c);
     const req = await guideReq(c);

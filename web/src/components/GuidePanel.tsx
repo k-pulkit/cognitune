@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { MessagesSquare, RefreshCw } from "lucide-react";
-import type { DiffSpec } from "@core/types";
+import { BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import type { DiffSpec, GuideRead } from "@core/types";
+import { useJob } from "@/lib/api";
 import { DEPTHS, type GuideCtl, type GuideHow } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
@@ -48,8 +50,40 @@ export function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?:
           guide keeps what the reader typed. */}
       <MakeForm key={g.guide?.id ?? `none:${g.files.join("\n")}`} g={g} />
       {g.guide && !g.busy && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
+      {g.guide && !g.busy && <LensButton guide={g.guide} />}
       {g.error && <ErrorNote error={g.error} onClose={g.clearError} />}
     </>
+  );
+}
+
+/** "Make a lens" from the guide, or "Open lens" once the guide has one. */
+function LensButton({ guide }: { guide: GuideRead }) {
+  const { project } = useProject();
+  const nav = useNavigate();
+  const job = useJob();
+  const p = `/p/${project.id}`;
+  if (guide.lensId) {
+    return (
+      <Button variant="secondary" className="w-full" icon={<BookOpen className="h-4 w-4" />} data-guide-lens onClick={() => nav(`${p}/lens/${guide.lensId}`)}>
+        Open lens
+      </Button>
+    );
+  }
+  return (
+    <section>
+      {job.busy ? (
+        <JobProgress kind="lens" elapsed={job.elapsed} />
+      ) : (
+        <Button
+          variant="secondary" className="w-full" icon={<BookOpen className="h-4 w-4" />} data-guide-lens
+          title="A longer lesson on the same code, told what this guide says. Deleting the guide deletes it too."
+          onClick={() => void job.run(`/projects/${project.id}/guides/${guide.id}/lens`, {}, (j) => nav(`${p}/lens/${j.resultId}`))}
+        >
+          Make a lens
+        </Button>
+      )}
+      {job.error && <ErrorNote error={job.error} onClose={job.clearError} />}
+    </section>
   );
 }
 

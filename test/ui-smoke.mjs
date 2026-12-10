@@ -204,6 +204,19 @@ await shot("9-changes");
     await shot("14-guide-folded");
     await page.getByRole("button", { name: "Off", exact: true }).click();
     ok((await notes.count()) === 0, "the Notes switch hides the notes");
+    await page.getByTitle("Show the guide's notes under their lines").click();
+    // A lens made from the guide links back to it, and the guide then opens that lens.
+    // The reload above dropped ?do=guide, so the panel is back on its first tab.
+    await page.getByTitle("Short notes inside the code, with links between related places").click();
+    await page.getByRole("button", { name: "Make a lens", exact: true }).click();
+    await page.waitForURL(/\/lens\//, { timeout: 30000 });
+    const back = page.locator("[data-made-from-guide] a");
+    await back.waitFor();
+    ok(true, "a lens made from a guide says which guide it came from");
+    await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
+    await back.click();
+    await page.getByRole("button", { name: "Open lens", exact: true }).waitFor({ timeout: 15000 });
+    ok((await notes.count()) === 3, "the link back opens the guide in its own diff and ticks, with Open lens");
     await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
   }
 }

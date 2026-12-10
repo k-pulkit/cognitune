@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideDepth, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
+import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideDepth, type GuideRead, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
 import { post, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 
 /** A guide for the current selection: what the page draws, and how the action panel starts one. */
 export interface GuideCtl {
   /** The saved guide for exactly this code, or null (none yet, or the code changed since). */
-  guide: Guide | null;
+  guide: GuideRead | null;
   loading: boolean;
   busy: boolean;
   elapsed: number;
@@ -17,6 +17,19 @@ export interface GuideCtl {
   make: (how: GuideHow) => void;
   /** The files a new guide would cover. */
   files: string[];
+}
+
+/** The page that shows a guide in its own selection: the diff in Changes, or the files in Explore. */
+export function guideHref(projectId: string, g: Guide): string {
+  const q = new URLSearchParams();
+  for (const f of g.scope.files) q.append("pick", f);
+  q.set("do", "guide");
+  if (g.scope.kind === "files") return `/p/${projectId}/explore?${q}`;
+  const d = g.scope.diff;
+  if (d.repo) q.set("repo", d.repo);
+  q.set("base", d.base);
+  q.set("head", d.head);
+  return `/p/${projectId}/changes?${q}`;
 }
 
 /** How the reader wants a guide written. */
@@ -43,7 +56,7 @@ export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unk
   const job = useJob();
   const find = useQuery({
     queryKey: ["guide-find", project.id, files, diff ?? null, stamp],
-    queryFn: () => post<{ key: string; guide: Guide | null }>(`${base}/guides/find`, { files, diff }),
+    queryFn: () => post<{ key: string; guide: GuideRead | null }>(`${base}/guides/find`, { files, diff }),
     enabled: files.length > 0,
     // The last answer stays up while the same selection is looked up again (a refresh, "Make again"),
     // so notes do not blink. Another selection starts empty: its lines are not the ones the old

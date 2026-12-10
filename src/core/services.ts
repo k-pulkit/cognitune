@@ -13,8 +13,8 @@ import type {
   Guide, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
-import { depthOf, placeNotes, placeOrder } from "./guide.js";
-import { GUIDE_MIN_NOTES, guideKey, guideSource, type GuideMake } from "./guide-source.js";
+import { depthOf, normalizeGuide, placeNotes, placeOrder } from "./guide.js";
+import { archiveGuide, GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, type GuideMake } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -121,6 +121,8 @@ export class Learn {
       steer?: string;
       /** A refresh asked for by the reader (steer or depth), not because the code changed. */
       rework?: boolean;
+      /** "Make a lens" on a guide: the guide is context, and the lens is linked to it. */
+      guide?: Guide;
     },
   ): Promise<Lens> {
     const ws = new Workspace(project);
@@ -151,6 +153,7 @@ export class Learn {
       rework: !!req.rework,
       steer,
       notes: this.notes(ws, files),
+      guide: req.guide ? P.guideContext(req.guide) : undefined,
     };
     const cache = !old && !sketch;
     const raw = this.settings()["generate.plan"]
@@ -194,6 +197,8 @@ export class Learn {
       fileHashes: this.hashes(ws, files),
       sketch,
       steer,
+      // A refresh stays linked to the guide it was made from.
+      guideId: req.guide?.id ?? old?.guideId,
       differences: sketch ? strs(raw.differences) : undefined,
       trace: trace ? cleanTrace(raw.trace, ws) : undefined,
     };
@@ -943,9 +948,26 @@ export class Learn {
     // "Make again" replaces. Listed after the save, so two runs for one selection that finish close
     // together still leave a single guide.
     for (const g of this.store.list(project.id, "guides")) {
-      if (g.scope.key === key && g.id !== saved.id) this.store.archive(project.id, "guides", g.id);
+      if (g.scope.key === key && g.id !== saved.id) archiveGuide(this.store, project.id, g.id);
     }
     return saved;
+  }
+
+  /**
+   * "Make a lens" on a guide: a lens of the same files (and diff), told what the guide says, with the
+   * guide's steer and the matching depth. One per guide: when the guide has a lens, that lens is returned.
+   */
+  async guideLens(project: Project, guideId: string): Promise<Lens> {
+    const saved = this.store.get(project.id, "guides", guideId);
+    if (!saved) throw new Error("guide not found");
+    // Older guides have notes with no title or weight; the lens is told the notes in today's shape.
+    const g = normalizeGuide(saved);
+    const linked = linkedLens(this.store, project.id, g.id);
+    if (linked) return linked;
+    return this.lens(project, {
+      files: g.scope.files, kind: "explain", diff: g.scope.kind === "diff" ? g.scope.diff : undefined,
+      steer: g.steer, depth: P.GUIDE_LENS_DEPTH[g.depth ?? "standard"], guide: g,
+    });
   }
 
   // ---- walkthrough ---------------------------------------------------------

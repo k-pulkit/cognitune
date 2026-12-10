@@ -6,7 +6,8 @@ import {
   Lightbulb, ListChecks, Undo2, Maximize2, MessageSquarePlus, PenLine, RefreshCw, Sparkles, Trash2, TriangleAlert, Wand2,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Card, DeepDive, FileContent, Lens } from "@core/types";
+import type { Card, DeepDive, FileContent, GuideRead, Lens } from "@core/types";
+import { guideHref } from "@/lib/guide";
 import { del, get, post, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { shortPath } from "@/lib/path";
@@ -209,6 +210,7 @@ export function LensPage() {
         <h1 className="mt-4 text-[36px] font-bold leading-[1.1] tracking-[-0.02em]">{l.title}</h1>
         <p className="mt-3 text-[16.5px] leading-relaxed text-muted">{l.question}</p>
         {l.steer && !rework && <p className="mt-1 text-[13.5px] text-muted"><span className="font-medium">Steer:</span> {l.steer}</p>}
+        {l.guideId && <MadeFromGuide guideId={l.guideId} />}
         {l.update && (
           <p className="mt-3 text-[13.5px] text-muted">
             <span className="font-medium text-ink">{l.update.kind === "rework" ? "Reworked" : "Refreshed"} {relTime(l.update.at)}:</span> {l.update.note}
@@ -694,5 +696,22 @@ function Step({ d, n, text, rel, onShow, code: base, part, block }: {
         </div>
       )}
     </li>
+  );
+}
+
+/** "Made from the guide …", linking back to the guide in its own selection. Nothing if the guide is gone. */
+function MadeFromGuide({ guideId }: { guideId: string }) {
+  const { project } = useProject();
+  const g = useQuery({
+    queryKey: ["guide", project.id, guideId],
+    queryFn: () => get<GuideRead>(`/projects/${project.id}/guides/${guideId}`),
+    retry: false,
+  });
+  if (!g.data) return null;
+  return (
+    <p className="mt-1 text-[13.5px] text-muted" data-made-from-guide>
+      Made from the guide{" "}
+      <Link to={guideHref(project.id, g.data)} className="text-accent hover:underline">{g.data.title}</Link>
+    </p>
   );
 }

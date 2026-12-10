@@ -69,11 +69,15 @@ export function ChangesPage() {
   const saved = useRef<Saved>(load<Saved>(saveKey, { refs: {} }));
   const refsOf = (repo: string) => saved.current.refs[repo] ?? NEW_REFS;
   // ?repo=<path>: "Quiz me on uncommitted changes" from VS Code's source control view names the repo.
+  // With &base=&head=&pick=..., a saved guide's own diff and ticked files (see guideHref).
   const [params, setParams] = useSearchParams();
   const wantRepo = params.get("repo");
+  const wantRefs = params.has("base") ? { base: params.get("base")!, head: params.get("head") ?? "" } : undefined;
+  /** Files to tick once the diff they belong to has loaded, instead of ticking every file. */
+  const wantPicks = useRef<Set<string> | null>(params.has("pick") ? new Set(params.getAll("pick")) : null);
   const [spec, setSpec] = useState<DiffSpec>(() => {
     const repo = wantRepo || saved.current.repo;
-    return { repo, ...(repo && !wantRepo ? refsOf(repo) : NEW_REFS) };
+    return { repo, ...(wantRefs ?? (repo && !wantRepo ? refsOf(repo) : NEW_REFS)) };
   });
   // Ticks and the open file come back only for the same diff.
   const view = saved.current.view?.key === specKey(spec) ? saved.current.view : undefined;
@@ -95,11 +99,16 @@ export function ChangesPage() {
 
   // The same command again while this page is open, maybe for another repo.
   useEffect(() => {
-    if (!wantRepo) return;
-    pickRepo(wantRepo, true);
-    setParams({}, { replace: true });
+    if (!wantRepo && !wantRefs) return;
+    if (params.has("pick")) wantPicks.current = new Set(params.getAll("pick"));
+    const repoPath = wantRepo ?? spec.repo;
+    if (wantRefs) setSpec({ repo: repoPath, ...wantRefs });
+    else if (repoPath) pickRepo(repoPath, true);
+    // "do" is the action panel's, which may not be mounted yet (the page waits for the repo list).
+    const keep = params.get("do");
+    setParams(keep ? { do: keep } : {}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantRepo]);
+  }, [wantRepo, wantRefs?.base, wantRefs?.head]);
 
   const ready = !!repo && spec.repo === repo.path;
   const q = (extra: string) => `/projects/${project.id}/${extra}${extra.includes("?") ? "&" : "?"}repo=${encodeURIComponent(spec.repo ?? "")}`;
@@ -119,7 +128,11 @@ export function ChangesPage() {
     const key = specKey(spec);
     const paths = files.map((f) => f.path);
     const prev = seen.current;
-    if (prev.key === key) setPicked((p) => new Set(paths.filter((f) => p.has(f) || !prev.paths.has(f))));
+    const picks = wantPicks.current;
+    wantPicks.current = null;
+    // None of the wanted files are in this diff any more (committed since, say): the usual rule.
+    if (picks && paths.some((f) => picks.has(f))) setPicked(new Set(paths.filter((f) => picks.has(f))));
+    else if (prev.key === key) setPicked((p) => new Set(paths.filter((f) => p.has(f) || !prev.paths.has(f))));
     else setPicked(new Set(paths));
     seen.current = { key, paths: new Set(paths) };
     setActive((a) => (a && files.some((f) => f.path === a) ? a : files[0]?.path ?? null));

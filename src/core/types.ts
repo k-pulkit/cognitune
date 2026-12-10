@@ -136,6 +136,8 @@ export interface Lens {
   shelfPinned?: boolean;
   /** The last targeted update (a refresh or rework that rewrote only some blocks): what changed. */
   update?: { at: string; kind: "refresh" | "rework"; note: string; changed: string[] };
+  /** The guide this lens was made from ("Make a lens" on the Guide tab). The only stored side of the link. */
+  guideId?: string;
 }
 
 /** Something made for a file (a lens, quiz, walk...), for the "Related" list beside an open file. */
@@ -553,6 +555,9 @@ export interface Guide extends Shelved {
   /** The files in the order to review them, each with a few words on why it comes there. */
   order: { file: string; why: string }[];
 }
+
+/** A guide as the routes send it: with its linked lens, found by `Lens.guideId`, not stored on the guide. */
+export type GuideRead = Guide & { lensId?: string };
 
 export interface PlantedBug {
   line: number;

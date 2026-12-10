@@ -1,6 +1,6 @@
 import { normalizeGuide, numberedPatch, patchLineText, patchRows, type LineText, type PatchRow } from "./guide.js";
 import type { Store } from "./store.js";
-import type { DiffSpec, Guide, GuideDepth, Project } from "./types.js";
+import type { DiffSpec, Guide, GuideDepth, Lens, Project } from "./types.js";
 import { hashText, Workspace } from "./workspace.js";
 
 /**
@@ -61,6 +61,30 @@ export function findGuide(store: Store, project: Project, req: GuideReq): { key:
   const key = guideKey(project, req);
   const hits = store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   return { key, guide: hits[0] ? normalizeGuide(hits[0]) : null };
+}
+
+/**
+ * The lens made from each guide, by guide id. The link is stored only on the lens (`guideId`): a lens
+ * refresh gets a new id, so a copy on the guide would go stale. Read once for a whole list of guides.
+ */
+export function lensesByGuide(store: Store, projectId: string): Map<string, Lens> {
+  const m = new Map<string, Lens>();
+  for (const l of store.list(projectId, "lenses")) if (l.guideId && !m.has(l.guideId)) m.set(l.guideId, l);
+  return m;
+}
+
+/** The lens made from a guide, if one is left. */
+export function linkedLens(store: Store, projectId: string, guideId: string): Lens | undefined {
+  return store.list(projectId, "lenses").find((l) => l.guideId === guideId);
+}
+
+/**
+ * Remove a guide and every lens made from it (two "Make a lens" jobs started together can leave two).
+ * Every path that removes a guide goes through here: the delete route and "Make again".
+ */
+export function archiveGuide(store: Store, projectId: string, guideId: string): boolean {
+  for (const l of store.list(projectId, "lenses")) if (l.guideId === guideId) store.archive(projectId, "lenses", l.id);
+  return store.archive(projectId, "guides", guideId);
 }
 
 /** The code of a selection, ready for the model, and how to check a note against it. */

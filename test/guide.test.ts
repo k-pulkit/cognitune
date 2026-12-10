@@ -473,6 +473,60 @@ describe("guide key and routes", () => {
     expect(guideKey(project, { files: [f("a.ts")] })).not.toBe(k);
   });
 
+  it("a lens made from a guide is linked: one per guide, kept by a refresh, deleted with the guide only", async () => {
+    const api = createApi(store);
+    const call = (method: string, path: string, body?: unknown) =>
+      api.request(`/projects/${project.id}${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { "content-type": "application/json" } });
+    const run = async (path: string, body: unknown = {}) => {
+      const r = await call("POST", path, body);
+      expect(r.status).toBe(202);
+      const { id } = await r.json();
+      for (let i = 0; i < 200; i++) {
+        const j = await (await api.request(`/jobs/${id}`)).json();
+        if (j.status !== "running") return j;
+        await new Promise((res) => setTimeout(res, 15));
+      }
+      throw new Error("job did not finish");
+    };
+    edit("a.ts", "a1\nA2\na3\na4\n");
+    const sel = { files: [f("a.ts")], diff: { base: "HEAD", head: "" } };
+    const guide = (await run("/guides", { ...sel, steer: "errors first", depth: "thorough" })).resultId as string;
+    const made = await run(`/guides/${guide}/lens`);
+    expect(made.status).toBe("done");
+    const lens = store.get(project.id, "lenses", made.resultId)!;
+    expect([lens.guideId, lens.files, lens.diff?.base, lens.steer, lens.depth]).toEqual([guide, [f("a.ts")], "HEAD", "errors first", "deep"]);
+    const find = async () => (await (await call("POST", "/guides/find", sel)).json()).guide;
+    expect((await find()).lensId).toBe(lens.id);
+    expect((await (await call("GET", `/guides/${guide}`)).json()).lensId).toBe(lens.id);
+
+    // Asked again: the same lens, not a second one.
+    expect((await run(`/guides/${guide}/lens`)).resultId).toBe(lens.id);
+    expect(store.list(project.id, "lenses").filter((l) => l.guideId === guide).length).toBe(1);
+
+    // A refresh makes a new lens id; the guide follows it.
+    const refreshed = (await run(`/lenses/${lens.id}/refresh`)).resultId as string;
+    expect(refreshed).not.toBe(lens.id);
+    expect((await find()).lensId).toBe(refreshed);
+
+    // Deleting the lens alone keeps the guide, unlinked; a new lens can be made.
+    await call("DELETE", `/lenses/${refreshed}`);
+    const kept = await find();
+    expect([kept.id, kept.lensId]).toEqual([guide, undefined]);
+    const again = (await run(`/guides/${guide}/lens`)).resultId as string;
+
+    // "Make again" replaces the guide, and the lens made from the old one goes with it.
+    const remade = (await run("/guides", sel)).resultId as string;
+    expect(store.get(project.id, "lenses", again)).toBeUndefined();
+    expect((await find()).lensId).toBeUndefined();
+
+    // Deleting the guide deletes every lens made from it (two jobs started together can leave two).
+    const one = (await run(`/guides/${remade}/lens`)).resultId as string;
+    const two = store.put(project.id, "lenses", { ...store.get(project.id, "lenses", one)!, id: "second-lens" });
+    await call("DELETE", `/guides/${remade}`);
+    expect([store.get(project.id, "lenses", one), store.get(project.id, "lenses", two.id)]).toEqual([undefined, undefined]);
+    expect((await call("POST", `/guides/${remade}/lens`, {})).status).toBe(404);
+  });
+
   it("routes: find misses, make runs a job, find hits, make again replaces, delete removes", async () => {
     const api = createApi(store);
     const send = (path: string, body: unknown) =>

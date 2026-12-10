@@ -289,6 +289,8 @@ export interface LensExtras {
   /** The reader's extra instruction for this lesson. */
   steer?: string;
   notes?: string;
+  /** The reading guide this lens is made from: its brief and note titles. */
+  guide?: string;
 }
 
 
@@ -301,7 +303,7 @@ ${x.steer ? `READER'S STEER (follow it; where it conflicts with the default shap
     ? `THE EARLIER VERSION OF THIS LESSON (the reader asked for a rework; write a better one as the steer asks, do not copy it):\n${x.previous}\n\n`
     : `AN EARLIER LESSON ON THIS CODE SAID (the code has changed since; say what is different now):\n${x.previous}\n\n`) : ""}${
     x.history ? `GIT HISTORY (newest first):\n${x.history}\n\n` : ""
-  }${x.diff ? `THE CHANGE (unified diff):\n${x.diff}\n\n` : ""}${x.notes ? `THE LEARNER'S NOTES:\n${x.notes}\n\n` : ""}CODE:
+  }${x.guide ? `A READING GUIDE ALREADY WRITTEN FOR THIS CODE (the reader has seen it; build on it, teach what it only points at, do not repeat its notes):\n${x.guide}\n\n` : ""}${x.diff ? `THE CHANGE (unified diff):\n${x.diff}\n\n` : ""}${x.notes ? `THE LEARNER'S NOTES:\n${x.notes}\n\n` : ""}CODE:
 ${files}`;
 }
 
@@ -469,6 +471,16 @@ export const GUIDE_DEPTH: Record<GuideDepth, { notes: string; max: number; ask: 
       + "explain names, patterns and library calls a newcomer would not know; use \"minor\" notes for the small steps.",
   },
 };
+
+/** The lens depth that matches a guide's depth, for "Make a lens". */
+export const GUIDE_LENS_DEPTH: Record<GuideDepth, LensDepth> = { light: "overview", standard: "standard", thorough: "deep" };
+
+/** What a lens made from a guide is told about it: the brief, then the notes in reading order. */
+export function guideContext(g: { title: string; summary: string; notes: { id: string; title: string; weight: string }[]; route: string[] }): string {
+  const byId = new Map(g.notes.map((n) => [n.id, n]));
+  const notes = g.route.map((id) => byId.get(id)).filter((n) => !!n).map((n) => `- [${n.weight}] ${n.title}`);
+  return `${g.title}\n${g.summary}\n\nNotes in reading order:\n${notes.join("\n")}`;
+}
 
 export function guideSystem(scope: "diff" | "files", depth: GuideDepth = "standard"): string {
   const what = scope === "diff"
