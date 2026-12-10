@@ -82,6 +82,9 @@ body {
 .dark .shiki, .dark .shiki span { color: var(--shiki-dark); }
 .code-view pre { margin: 0; padding: 12px 0; font-size: var(--code-size); line-height: var(--code-line); counter-reset: line var(--line-start, 0); }
 .code-view code { display: block; min-width: max-content; }
+/* A file cut into pieces around guide notes: the padding goes round the whole file, not each piece. */
+.noted-code { padding: 12px 0; }
+.noted-code .code-view pre { padding: 0; }
 .code-text { font-family: theme(fontFamily.mono); font-size: var(--code-size); line-height: var(--code-line); }
 .code-view .line { display: inline-block; width: 100%; padding-right: 24px; }
 .code-view .line::before {

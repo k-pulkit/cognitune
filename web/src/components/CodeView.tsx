@@ -73,8 +73,11 @@ export function CodeView({
 
   useEffect(() => {
     // The highlighter re-renders after a click too, so keep the guard until another line is focused.
-    if (!focusLine || !box.current || clicked.current === focusLine) return;
+    if (!focusLine || !box.current) return;
     const el = box.current.querySelector<HTMLElement>(`[data-line="${focusLine - firstLine + 1}"]`);
+    // The line is in another piece of the same file (see NotedCode): a later focus here must scroll.
+    if (!el) clicked.current = null;
+    if (clicked.current === focusLine) return;
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [html, focusLine]);
 

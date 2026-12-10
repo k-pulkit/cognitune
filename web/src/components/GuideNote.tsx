@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import clsx from "clsx";
-import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import type { GuideNote, GuideWeight } from "@core/types";
-import { FLAGS, WEIGHTS } from "@/lib/guide";
+import { FLAGS, WEIGHTS, type GuideView } from "@/lib/guide";
+import { Button, Segmented } from "./ui";
 import { Markdown } from "./Markdown";
 
 /** The DOM id of a note, so a link or the map can scroll to it. */
@@ -72,4 +73,30 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump }: {
       )}
     </div>
   );
+}
+
+/** The guide's buttons for a file header: fold all, unfold all, and the Notes switch. Nothing without a guide. */
+export function GuideControls({ view }: { view: GuideView }) {
+  if (!view.ctl.guide) return null;
+  return (
+    <>
+      {view.shown && (
+        <>
+          <Button size="sm" variant="ghost" disabled={!view.anyOpen} icon={<ChevronsDownUp className="h-3.5 w-3.5" />} title="Fold all notes" onClick={() => view.folds.setAll(true)} />
+          <Button size="sm" variant="ghost" disabled={!view.anyFolded} icon={<ChevronsUpDown className="h-3.5 w-3.5" />} title="Unfold all notes" onClick={() => view.folds.setAll(false)} />
+        </>
+      )}
+      <Segmented value={view.shown ? "on" : "off"} onChange={(v) => view.setShown(v === "on")} options={[
+        { value: "on", label: "Notes", title: "Show the guide's notes under their lines" },
+        { value: "off", label: "Off", title: "Hide the notes" },
+      ]} />
+    </>
+  );
+}
+
+/** A file's note count for the file tree, coloured by its most important note. */
+export function NoteCount({ view, file }: { view: GuideView; file: string }) {
+  const c = view.counts.get(file);
+  if (!c) return null;
+  return <span data-note-count className={clsx("rounded px-1 text-[11px] font-medium", WEIGHT_TONE[c.top].badge)} title="Guide notes in this file">{c.count}</span>;
 }

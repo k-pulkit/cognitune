@@ -203,6 +203,30 @@ await shot("9-changes");
     await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
   }
 }
+// Guide in Explore: notes between the lines of the open file.
+{
+  for (const g of await (await page.request.get(`${url}/api/projects/${pid}/guides`)).json()) await page.request.delete(`${url}/api/projects/${pid}/guides/${g.id}`);
+  await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(projects[0].root + "/src/core/guide.ts")}`);
+  await page.locator(".code-view [data-line]").first().waitFor();
+  await page.goto(`${url}/p/${pid}/explore?do=guide`);
+  await page.getByRole("button", { name: /^Make guide for/ }).click();
+  const notes = page.locator("[data-guide-note]");
+  await notes.first().waitFor({ timeout: 30000 });
+  ok((await notes.count()) === 3, "explore: the guide's notes sit in the file");
+  // The pieces keep the file's own numbers: lines 1, 2, 3 each end a piece, line 4 starts the last one.
+  const firsts = await page.locator(".code-view").evaluateAll((els) => els.map((e) => e.style.getPropertyValue("--line-start") || "0"));
+  ok(firsts.slice(0, 4).join(",") === "0,1,2,3", "explore: the code around the notes keeps its line numbers");
+  // The tree starts with folders closed: filter it so the file's row shows.
+  await page.getByPlaceholder("Filter files").fill("core/guide.ts");
+  await page.locator("[data-note-count]").first().waitFor();
+  ok((await page.locator("[data-note-count]").first().textContent()) === "3", "explore: the tree shows the file's note count");
+  await page.getByPlaceholder("Filter files").fill("");
+  await notes.first().getByRole("button", { name: /Read this next/ }).click();
+  await page.locator("[data-guide-note].ring-2").waitFor();
+  ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "explore: a link in a note marks the note it leads to");
+  await page.getByRole("button", { name: "Off", exact: true }).click();
+  ok((await notes.count()) === 0 && (await page.locator(".code-view").count()) === 1, "explore: Notes off shows the plain file");
+}
 // Fold the file tree, peek it by hovering the rail, pin it back
 await page.goto(`${url}/p/${pid}/explore`);
 await page.getByPlaceholder("Filter files").waitFor();

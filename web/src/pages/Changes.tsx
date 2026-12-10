@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronsDownUp, ChevronsUpDown, ExternalLink, GitCompare } from "lucide-react";
+import { ExternalLink, GitCompare } from "lucide-react";
 import type { DiffFile, DiffSpec, GitRepo } from "@core/types";
 import { get } from "@/lib/api";
 import { langOf } from "@/lib/path";
@@ -10,7 +10,7 @@ import { load, save, useProject } from "@/lib/project";
 import { ActionPanel } from "@/components/ActionPanel";
 import { Combobox, type ComboOption } from "@/components/Combobox";
 import { DiffView } from "@/components/DiffView";
-import { WEIGHT_TONE } from "@/components/GuideNote";
+import { GuideControls, NoteCount } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
 import { FileTree } from "@/components/FileTree";
 import { treeFromPaths } from "@/lib/tree";
@@ -233,9 +233,7 @@ export function ChangesPage() {
               if (!f) return null;
               return (
                 <>
-                  {guide.counts.get(path) && (
-                    <span data-note-count className={clsx("rounded px-1 text-[11px] font-medium", WEIGHT_TONE[guide.counts.get(path)!.top].badge)} title="Guide notes in this file">{guide.counts.get(path)!.count}</span>
-                  )}
+                  <NoteCount view={guide} file={path} />
                   <span className="font-mono text-[11.5px] text-good">+{f.additions}</span>
                   <span className="font-mono text-[11.5px] text-bad">-{f.deletions}</span>
                   <span className={clsx("w-3 text-center font-mono text-[12px] font-bold uppercase", STATUS_TONE[f.status])} title={f.status}>{f.status[0]}</span>
@@ -264,18 +262,7 @@ export function ChangesPage() {
           <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the first change"
             onClick={() => toEditor({ type: "reveal", path: activeFile.path, line: firstChange(activeFile.patch) })} />
         )}
-        {guide.ctl.guide && guide.shown && (
-          <>
-            <Button size="sm" variant="ghost" disabled={!guide.anyOpen} icon={<ChevronsDownUp className="h-3.5 w-3.5" />} title="Fold all notes" onClick={() => guide.folds.setAll(true)} />
-            <Button size="sm" variant="ghost" disabled={!guide.anyFolded} icon={<ChevronsUpDown className="h-3.5 w-3.5" />} title="Unfold all notes" onClick={() => guide.folds.setAll(false)} />
-          </>
-        )}
-        {guide.ctl.guide && (
-          <Segmented value={guide.shown ? "on" : "off"} onChange={(v) => guide.setShown(v === "on")} options={[
-            { value: "on", label: "Notes", title: "Show the guide's notes under their lines" },
-            { value: "off", label: "Off", title: "Hide the notes: the plain diff" },
-          ]} />
-        )}
+        <GuideControls view={guide} />
         <Segmented value={whole ? "file" : "changes"} onChange={(v) => setWhole(v === "file")} options={[
           { value: "changes", label: "Changes", title: "Only the changed parts, with a few lines around each" },
           { value: "file", label: "Whole file", title: "Every line of the file, changes marked" },

@@ -10,7 +10,9 @@ import { useProject } from "@/lib/project";
 import { shortPath } from "@/lib/path";
 import { ActionPanel } from "@/components/ActionPanel";
 import { CardDialog } from "@/components/CardDialog";
-import { CodeView } from "@/components/CodeView";
+import { NotedCode } from "@/components/NotedCode";
+import { GuideControls, NoteCount } from "@/components/GuideNote";
+import { useGuideView } from "@/lib/guide";
 import { FileTree } from "@/components/FileTree";
 import { FolderPicker } from "@/components/FolderPicker";
 import { Split } from "@/components/Split";
@@ -82,6 +84,8 @@ export function ExplorePage() {
   // With nothing ticked, the open file is the context.
   const context = selected.length ? selected : openFile ? [openFile] : [];
   const ticked = openFile ? selected.includes(openFile) : false;
+  // A guide covers what the other tiles use. The open file's text loading again means it may have changed.
+  const guide = useGuideView(context, undefined, file.dataUpdatedAt, setOpenFile);
 
   const left = (
     <div className="flex h-full flex-col bg-side">
@@ -127,6 +131,7 @@ export function ExplorePage() {
             openFile={openFile}
             onOpen={(p) => setOpenFile(p)}
             levels={levels}
+            meta={(path) => <NoteCount view={guide} file={path} />}
           />
         )}
       </div>
@@ -144,6 +149,7 @@ export function ExplorePage() {
               <Badge tone={levels.get(openFile) === "understood" ? "good" : levels.get(openFile) === "stale" ? "warn" : "muted"}>{levels.get(openFile)}</Badge>
             )}
             <RelatedButton file={openFile} />
+            <GuideControls view={guide} />
             {embedded && (
               <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the clicked line"
                 onClick={() => toEditor({ type: "reveal", path: openFile, line: focusLine ?? undefined })} />
@@ -159,7 +165,10 @@ export function ExplorePage() {
             {file.isLoading && <div className="p-6"><Spinner /></div>}
             {file.error && <div className="p-4"><ErrorNote error={(file.error as Error).message} /></div>}
             {file.data && (
-              <CodeView text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={noteMarks} onLineClick={(n) => setOpenFile(openFile, n)} />
+              <NotedCode
+                text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={noteMarks} onLineClick={(n) => setOpenFile(openFile, n)}
+                notes={guide.notesIn(openFile)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
+              />
             )}
             {file.data?.truncated && <div className="p-3 text-xs text-warn">File cut at 400 KB.</div>}
           </div>
@@ -180,7 +189,7 @@ export function ExplorePage() {
         className="h-full"
         initial={290}
         left={left}
-        right={<Split id="explore-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel files={context} practiceFile={openFile} onSetFiles={setSelected} />} />}
+        right={<Split id="explore-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel files={context} practiceFile={openFile} onSetFiles={setSelected} guide={guide.ctl} onJump={guide.jump} />} />}
       />
       {carding && openFile && <CardDialog initial={{ kind: "own", file: openFile, line: focusLine ?? undefined }} onClose={() => setCarding(false)} />}
       {addingCtx && (
