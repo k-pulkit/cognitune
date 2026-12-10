@@ -32,7 +32,16 @@ function holdsText(r: Range, el: HTMLElement): boolean {
   part.selectNodeContents(el);
   if (r.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(r.startContainer, r.startOffset);
   if (r.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(r.endContainer, r.endOffset);
-  return part.toString().length > 0;
+  // Only code counts: a triple click that ends past a row's line numbers (the select-none gutter) has not
+  // selected that row, though the numbers are text inside the range.
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode() as Text | null; t; t = walk.nextNode() as Text | null) {
+    if (!t.data || t.parentElement?.closest(".select-none") || !part.intersectsNode(t)) continue;
+    const from = t === part.startContainer ? part.startOffset : 0;
+    const to = t === part.endContainer ? part.endOffset : t.data.length;
+    if (to > from) return true;
+  }
+  return false;
 }
 
 /**
