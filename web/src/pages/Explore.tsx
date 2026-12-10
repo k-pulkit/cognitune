@@ -138,7 +138,7 @@ export function ExplorePage() {
       {openFile ? (
         <>
           <div className="flex items-center gap-2 border-b border-line bg-panel px-4 py-2">
-            <div className="min-w-0 flex-1 truncate font-mono text-[14px]">{rel(openFile)}</div>
+            <div className="min-w-0 flex-1 truncate font-mono text-[14px]" title={rel(openFile)}>{rel(openFile)}</div>
             {file.data && <Badge>{file.data.lang}</Badge>}
             {levels.get(openFile) && levels.get(openFile) !== "new" && (
               <Badge tone={levels.get(openFile) === "understood" ? "good" : levels.get(openFile) === "stale" ? "warn" : "muted"}>{levels.get(openFile)}</Badge>

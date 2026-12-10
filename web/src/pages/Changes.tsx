@@ -249,7 +249,7 @@ export function ChangesPage() {
   const center = (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-line bg-panel px-4 py-2">
-        <div className="min-w-0 flex-1 truncate font-mono text-[14px]">{activeFile ? rel(activeFile.path) : ""}</div>
+        <div className="min-w-0 flex-1 truncate font-mono text-[14px]" title={activeFile ? rel(activeFile.path) : undefined}>{activeFile ? rel(activeFile.path) : ""}</div>
         {activeFile && activeFile.status !== "deleted" && <RelatedButton file={activeFile.path} />}
         {/* Inside VS Code: open the file in the editor, at its first changed line. */}
         {embedded && activeFile && activeFile.status !== "deleted" && (

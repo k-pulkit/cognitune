@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixes:
+
+- **The full file name on hover**: in Changes and Explore, a file name that is cut short in the header shows
+  in full when you hover over it.
+
 ## 0.7.2 (2026-12-09)
 
 Fixes:
