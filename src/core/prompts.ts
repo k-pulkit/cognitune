@@ -1,4 +1,4 @@
-import type { LensKind } from "./types.js";
+import type { GuideDepth, LensKind } from "./types.js";
 
 /**
  * The prose of every model task, and the user-prompt builders. The reply shape is not written here:
@@ -447,7 +447,30 @@ export function tutorPrompt(history: { role: string; text: string }[], files: st
 
 // ---- guide ----------------------------------------------------------------------
 
-export function guideSystem(scope: "diff" | "files"): string {
+/**
+ * What each depth asks of the model, and how many placed notes it keeps. The cap sits above the
+ * asked range, so a model that writes a few extra notes does not lose them.
+ */
+export const GUIDE_DEPTH: Record<GuideDepth, { notes: string; max: number; ask: string }> = {
+  light: {
+    notes: "5-8",
+    max: 20,
+    ask: "Depth LIGHT: the reader knows this code. Only \"core\" and \"attention\" notes, each 1-2 sentences.",
+  },
+  standard: {
+    notes: "8-15",
+    max: 20,
+    ask: "Depth STANDARD: notes on the main logic and the risks; \"minor\" notes only where a reader could trip.",
+  },
+  thorough: {
+    notes: "15-30",
+    max: 30,
+    ask: "Depth THOROUGH: the code is new to the reader. Put a note on every function the selection adds or changes; "
+      + "explain names, patterns and library calls a newcomer would not know; use \"minor\" notes for the small steps.",
+  },
+};
+
+export function guideSystem(scope: "diff" | "files", depth: GuideDepth = "standard"): string {
   const what = scope === "diff"
     ? `a code change. Each file's change is shown as rows: the OLD line number, the NEW line number, a sign (+ added,
 - deleted, blank unchanged), then "|" and the text. A deleted row has only an old number; an added row only a new one.`
@@ -470,13 +493,17 @@ explains that line and the few lines around it. The reader sees the code; do not
   caller, code and its test). The label says why to go there.
 - route: the order to read the notes in, by understanding, not by file order.
 - order: the files in the order to review them, each with a few words on why it comes at that place.
-- summary: what the whole selection does, for someone who has not read it.
+- summary: the brief, shown under "What this ${scope === "diff" ? "change" : "code"} does": 3-5 plain sentences on what the
+  selection does, why, and which file or note to start with, for someone who has not read it.
+- Write ${GUIDE_DEPTH[depth].notes} notes. ${GUIDE_DEPTH[depth].ask}
+- When the input has THE READER'S STEER, follow it: it says what this reader needs. It never overrides the rules above
+  on where a note may sit.
 ${READABLE}
 ${STYLE}`;
 }
 
-export function guidePrompt(code: string): string {
-  return `CODE:\n${code}`;
+export function guidePrompt(code: string, steer?: string): string {
+  return `${steer ? `THE READER'S STEER:\n${steer}\n\n` : ""}CODE:\n${code}`;
 }
 
 // ---- walkthrough --------------------------------------------------------------

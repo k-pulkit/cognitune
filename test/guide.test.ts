@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Agent } from "../src/core/agent/index.js";
 import { FakeAgent } from "../src/core/agent/fake.js";
-import { normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
+import { depthOf, normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
 import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey } from "../src/core/guide-source.js";
 import { Learn } from "../src/core/services.js";
 import { check } from "../src/core/model.js";
 import { guide as guideTask } from "../src/core/tasks.js";
+import { GUIDE_DEPTH, guidePrompt, guideSystem } from "../src/core/prompts.js";
 import { createApi } from "../src/server/app.js";
 import { Store } from "../src/core/store.js";
 import type { Guide, Project } from "../src/core/types.js";
@@ -69,6 +70,7 @@ describe("placing notes", () => {
     resolve: (rel: string) => (rel === "a.ts" ? "/p/a.ts" : rel === "b.ts" ? "/p/b.ts" : undefined),
     lineText: (file: string, side: "old" | "new", line: number) => (file === "/p/a.ts" ? text(side, line) : file === "/p/b.ts" && side === "new" && line === 1 ? "  b one  " : undefined),
     order: ["/p/a.ts", "/p/b.ts"],
+    max: 20,
   };
   const note = (x: Record<string, unknown>) => ({ file: "a.ts", text: "A note.", ...x });
 
@@ -141,6 +143,25 @@ describe("placing notes", () => {
     expect(long).toBe(`${"t".repeat(87)}…`);
   });
 
+  it("the depth's cap limits how many notes are kept", () => {
+    // Every line of a.ts is shown: 40 notes on 40 lines, so only the cap stops them.
+    const all = { ...o, lineText: (file: string) => (file === "/p/a.ts" ? "x" : undefined) };
+    const many = Array.from({ length: 40 }, (_, i) => note({ id: `n${i}`, side: "new", line: i + 1 }));
+    expect(placeNotes(many, undefined, { ...all, max: GUIDE_DEPTH.standard.max }).notes.length).toBe(20);
+    expect(placeNotes(many, undefined, { ...all, max: GUIDE_DEPTH.thorough.max }).notes.length).toBe(30);
+  });
+
+  it("the depth sets the note range and the steer goes into the prompt", () => {
+    expect(guideSystem("diff", "light")).toContain("Write 5-8 notes");
+    expect(guideSystem("files", "thorough")).toContain("Write 15-30 notes");
+    expect(guideSystem("files")).toContain("Write 8-15 notes");
+    expect(guideSystem("files")).toContain('"What this code does"');
+    expect(GUIDE_DEPTH.thorough.max).toBe(30);
+    expect(guidePrompt("CODE_HERE", "focus on errors")).toMatch(/^THE READER'S STEER:\nfocus on errors\n\nCODE:\nCODE_HERE$/);
+    expect(guidePrompt("CODE_HERE")).toBe("CODE:\nCODE_HERE");
+    expect([depthOf("thorough"), depthOf("deep"), depthOf(undefined)]).toEqual(["thorough", "standard", "standard"]);
+  });
+
   it("the reply check keeps a note's known flags and the file order when one item is off", () => {
     const n = (id: string, line: number, x: object = {}) => ({ id, file: "a.ts", line, text: "A note.", ...x });
     const r = check(guideTask("diff"), {
@@ -196,6 +217,11 @@ describe("placing notes", () => {
     expect(g.notes.map((n) => [n.weight, n.title, n.flags, "kind" in n])).toEqual([["attention", "Careful here", [], false], ["core", "Because of that", [], false]]);
     expect(g.order).toEqual([{ file: "/p/a.ts", why: "" }, { file: "/p/b.ts", why: "" }]);
     expect(normalizeGuide(g)).toBe(g);
+    expect(g.depth).toBeUndefined();
+    const deep = normalizeGuide({ ...g, depth: "deep" } as unknown as Guide);
+    expect("depth" in deep).toBe(false);
+    const thorough = { ...g, depth: "thorough" as const, steer: "s" };
+    expect(normalizeGuide(thorough)).toBe(thorough);
   });
 
   it("the route keeps the model's order, then adds the rest by file and line", () => {
@@ -469,8 +495,10 @@ describe("guide key and routes", () => {
     expect(miss.guide).toBeNull();
     expect(miss.key).toBe(guideKey(project, body));
 
-    const job = await run(body);
+    const job = await run({ ...body, steer: "  focus on errors  ", depth: "thorough" });
     expect([job.status, job.kind]).toEqual(["done", "guide"]);
+    const made = store.get(project.id, "guides", job.resultId);
+    expect([made?.steer, made?.depth]).toEqual(["focus on errors", "thorough"]);
     const hit = await (await send("/guides/find", body)).json();
     expect(hit.guide.id).toBe(job.resultId);
     expect(hit.guide.scope.key).toBe(miss.key);

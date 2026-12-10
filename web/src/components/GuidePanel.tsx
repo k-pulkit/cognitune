@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { MessagesSquare, RefreshCw } from "lucide-react";
 import type { DiffSpec } from "@core/types";
-import type { GuideCtl } from "@/lib/guide";
+import { DEPTHS, type GuideCtl, type GuideHow } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
-import { Button, ErrorNote, JobProgress } from "./ui";
+import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
 
 /** The Guide tab: start one, or the summary of the one that is showing. */
 export function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?: DiffSpec; onJump?: (id: string) => void }) {
@@ -19,6 +20,7 @@ export function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?:
           <div className="label">What this {diff ? "change" : "code"} does</div>
           <div className="text-[15px] font-semibold leading-snug">{g.guide.title}</div>
           <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{g.guide.summary}</p>
+          {g.guide.steer && <p className="mt-1.5 text-[13px] text-muted"><span className="font-medium">Steer:</span> {g.guide.steer}</p>}
           <div className="label mt-4">{g.guide.notes.length} notes in {where}</div>
           <div className="space-y-1">
             {[...perFile].map(([file, count]) => {
@@ -41,19 +43,50 @@ export function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?:
           </p>
         </section>
       )}
-      {g.busy ? (
-        <JobProgress kind="guide" elapsed={g.elapsed} />
-      ) : (
-        <Button
-          variant={g.guide ? "secondary" : "primary"} className="w-full" disabled={n === 0 || g.loading}
-          icon={g.guide ? <RefreshCw className="h-4 w-4" /> : <MessagesSquare className="h-4 w-4" />}
-          onClick={g.make}
-        >
-          {g.guide ? "Make again" : `Make guide for ${n === 1 ? "this file" : `these ${n} files`}`}
-        </Button>
-      )}
+      {/* Keyed by guide, or by selection when there is none: "Make again" starts from how the guide on
+          screen was written, and another guide or selection resets the form, while a refetch of the same
+          guide keeps what the reader typed. */}
+      <MakeForm key={g.guide?.id ?? `none:${g.files.join("\n")}`} g={g} />
       {g.guide && !g.busy && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
       {g.error && <ErrorNote error={g.error} onClose={g.clearError} />}
+    </>
+  );
+}
+
+/** Depth, steer and the make button. Starts from the saved guide's depth and steer, if one is showing. */
+function MakeForm({ g }: { g: GuideCtl }) {
+  const [how, setHow] = useState<GuideHow>({ steer: g.guide?.steer ?? "", depth: g.guide?.depth ?? "standard" });
+  const n = g.files.length;
+  if (g.busy) return <JobProgress kind="guide" elapsed={g.elapsed} />;
+  return (
+    <>
+      {/* Not while the lookup runs: a saved guide found then would remount the form over what was typed. */}
+      {n > 0 && !g.loading && (
+        <>
+          <section>
+            <div className="label">Depth</div>
+            <Segmented value={how.depth} onChange={(depth) => setHow({ ...how, depth })} options={DEPTHS} />
+          </section>
+          <section>
+            <div className="label">Steer it (optional)</div>
+            <textarea
+              data-guide-steer
+              className="input min-h-[52px] resize-y"
+              placeholder="e.g. Focus on the error paths. Explain it for someone new to React."
+              maxLength={2000}
+              value={how.steer}
+              onChange={(e) => setHow({ ...how, steer: e.target.value })}
+            />
+          </section>
+        </>
+      )}
+      <Button
+        variant={g.guide ? "secondary" : "primary"} className="w-full" disabled={n === 0 || g.loading}
+        icon={g.guide ? <RefreshCw className="h-4 w-4" /> : <MessagesSquare className="h-4 w-4" />}
+        onClick={() => g.make(how)}
+      >
+        {g.guide ? "Make again" : `Make guide for ${n === 1 ? "this file" : `these ${n} files`}`}
+      </Button>
     </>
   );
 }

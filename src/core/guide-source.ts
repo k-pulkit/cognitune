@@ -1,6 +1,6 @@
 import { normalizeGuide, numberedPatch, patchLineText, patchRows, type LineText, type PatchRow } from "./guide.js";
 import type { Store } from "./store.js";
-import type { DiffSpec, Guide, Project } from "./types.js";
+import type { DiffSpec, Guide, GuideDepth, Project } from "./types.js";
 import { hashText, Workspace } from "./workspace.js";
 
 /**
@@ -12,6 +12,12 @@ import { hashText, Workspace } from "./workspace.js";
 export interface GuideReq {
   files: string[];
   diff?: DiffSpec;
+}
+
+/** A request to make a guide: the selection, plus how the reader wants it written. Not part of the key. */
+export interface GuideMake extends GuideReq {
+  steer?: string;
+  depth?: GuideDepth;
 }
 
 /** A guide is one model call: above these sizes the notes get vague and the reply slow. */

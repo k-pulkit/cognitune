@@ -7,8 +7,8 @@ import {
 } from "../core/insights.js";
 import { Jobs } from "../core/jobs.js";
 import { LENS_KINDS } from "../core/prompts.js";
-import { normalizeGuide } from "../core/guide.js";
-import { findGuide, guideKey } from "../core/guide-source.js";
+import { depthOf, normalizeGuide } from "../core/guide.js";
+import { findGuide, guideKey, type GuideMake } from "../core/guide-source.js";
 import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
@@ -491,16 +491,18 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   // ---- guides ----------------------------------------------------------------
 
   crud("guides", "guides", (g: Guide) => normalizeGuide(g));
-  const guideReq = async (c: Context) => {
+  /** The selection, and how to write the guide (find ignores the second part). */
+  const guideReq = async (c: Context): Promise<GuideMake> => {
     const raw = await body<unknown>(c);
-    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown };
+    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown; steer?: unknown; depth?: unknown };
     const files = Array.isArray(b.files) ? b.files.filter((f): f is string => typeof f === "string") : [];
     if (!files.length) throw new HttpError(400, "pick at least one file");
-    if (b.diff === undefined || b.diff === null) return { files, diff: undefined };
+    const how = { steer: typeof b.steer === "string" ? b.steer : undefined, depth: depthOf(b.depth) };
+    if (b.diff === undefined || b.diff === null) return { files, diff: undefined, ...how };
     // A diff that is half there must not quietly turn into a guide of whole files.
     const d = b.diff as { repo?: unknown; base?: unknown; head?: unknown };
     if (typeof d !== "object" || typeof d.base !== "string" || !d.base || typeof d.head !== "string") throw new HttpError(400, "bad diff: it needs a base and a head");
-    return { files, diff: { repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head } as DiffSpec };
+    return { files, diff: { repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head } as DiffSpec, ...how };
   };
   /** The saved guide for a selection, if the code is still the same: no model call. */
   api.post("/projects/:pid/guides/find", async (c) => c.json(findGuide(store, project(c), await guideReq(c))));

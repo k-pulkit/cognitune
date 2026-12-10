@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import type { Task } from "./model.js";
 import * as P from "./prompts.js";
 
-import { GUIDE_FLAGS, GUIDE_WEIGHTS } from "./types.js";
+import { GUIDE_FLAGS, GUIDE_WEIGHTS, type GuideDepth } from "./types.js";
 /**
  * Every model task: its prose (from prompts.ts) and the schema of its reply. A field is required
  * only when the services cannot do without it; the rest may be left out. Each `.describe()` text is
@@ -274,10 +274,10 @@ export const tutor = (level: number, tell: boolean) =>
 
 // ---- guide ----------------------------------------------------------------------------------
 
-export const guide = (scope: "diff" | "files") =>
-  task("guide", P.guideSystem(scope), z.object({
+export const guide = (scope: "diff" | "files", depth: GuideDepth = "standard") =>
+  task("guide", P.guideSystem(scope, depth), z.object({
     title: s("what the selection is about, 3-8 words, no trailing period"),
-    summary: s("2-3 plain sentences on what the whole selection does"),
+    summary: s("the brief: 3-5 plain sentences on what the selection does, why, and where to start"),
     notes: z.array(z.object({
       id: s("n1, n2, ... in the order written"),
       file: s("relative/path, exactly as in the FILE header"),
@@ -292,7 +292,7 @@ export const guide = (scope: "diff" | "files") =>
         to: s("the id of another note"),
         label: s("why to go there next, 3-8 words"),
       })).describe("0-2 items: notes whose code this code depends on or is used by").optional(),
-    })).min(3).describe("5-15 notes"),
+    })).min(3).describe(`${P.GUIDE_DEPTH[depth].notes} notes`),
     route: list("a note id", "every note id once, in the order that is easiest to understand").optional(),
     order: z.array(z.object({
       file: s("relative/path, exactly as in the FILE header"),

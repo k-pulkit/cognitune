@@ -1,4 +1,4 @@
-import { GUIDE_FLAGS, GUIDE_WEIGHTS, type Guide, type GuideFlag, type GuideNote, type GuideWeight } from "./types.js";
+import { GUIDE_DEPTHS, GUIDE_FLAGS, GUIDE_WEIGHTS, type Guide, type GuideDepth, type GuideFlag, type GuideNote, type GuideWeight } from "./types.js";
 
 /**
  * The parts of a guide that need no model and no files: reading a patch into numbered rows, and
@@ -20,7 +20,7 @@ export type Side = "old" | "new";
 /** The text of a line the reader can see, or undefined when the line is not shown. */
 export type LineText = (file: string, side: Side, line: number) => string | undefined;
 
-export const MAX_NOTES = 20;
+export const depthOf = (v: unknown): GuideDepth => (GUIDE_DEPTHS.includes(v as GuideDepth) ? (v as GuideDepth) : "standard");
 const MAX_LINKS = 3;
 
 /** The code rows of one file's unified patch, each with its line number on both sides. */
@@ -173,7 +173,11 @@ export function normalizeGuide(g: Guide): Guide {
     return same ? n : ({ ...rest, title, weight, flags } as GuideNote);
   });
   const order = g.order ?? placeOrder(undefined, notes, g.route, { resolve: () => undefined, files: g.scope.files });
-  return notes.every((n, i) => n === g.notes[i]) && order === g.order ? g : { ...g, notes, order };
+  const badDepth = g.depth !== undefined && !GUIDE_DEPTHS.includes(g.depth);
+  if (notes.every((n, i) => n === g.notes[i]) && order === g.order && !badDepth) return g;
+  const out = { ...g, notes, order };
+  if (badDepth) delete out.depth;
+  return out;
 }
 
 /**
@@ -189,14 +193,14 @@ export function normalizeGuide(g: Guide): Guide {
 export function placeNotes(
   raw: unknown[],
   rawRoute: unknown,
-  o: { resolve: (rel: string) => string | undefined; lineText: LineText; order: string[] },
+  o: { resolve: (rel: string) => string | undefined; lineText: LineText; order: string[]; max: number },
 ): { notes: GuideNote[]; route: string[] } {
   const notes: GuideNote[] = [];
   const taken = new Set<string>();
   const ids = new Set<string>();
   const pending: { note: GuideNote; links: unknown }[] = [];
   raw.forEach((r, i) => {
-    if (!r || typeof r !== "object" || notes.length >= MAX_NOTES) return;
+    if (!r || typeof r !== "object" || notes.length >= o.max) return;
     const x = r as Record<string, unknown>;
     const file = o.resolve(text(x.file, 500));
     const line = int(x.line);

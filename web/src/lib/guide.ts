@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
+import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideDepth, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
 import { post, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 
@@ -13,10 +13,24 @@ export interface GuideCtl {
   elapsed: number;
   error: string | null;
   clearError: () => void;
-  make: () => void;
+  /** Make a guide for the selection, replacing the one for this code if any. */
+  make: (how: GuideHow) => void;
   /** The files a new guide would cover. */
   files: string[];
 }
+
+/** How the reader wants a guide written. */
+export interface GuideHow {
+  steer: string;
+  depth: GuideDepth;
+}
+
+/** The three depths, as the Guide tab offers them. */
+export const DEPTHS: { value: GuideDepth; label: string; title: string }[] = [
+  { value: "light", label: "Light", title: "5-8 notes: only the main logic and the risks. For code you know." },
+  { value: "standard", label: "Standard", title: "8-15 notes: the main logic, the risks and the places a reader could trip." },
+  { value: "thorough", label: "Thorough", title: "15-30 notes: every function touched, and the names and patterns a newcomer would not know." },
+];
 
 /**
  * Find the saved guide for these files (of this diff, or as plain files) and offer to make one.
@@ -38,7 +52,10 @@ export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unk
   });
   const { run } = job;
   // A finished job refreshes every query (see useJob), this lookup included.
-  const make = useCallback(() => void run(`${base}/guides`, { files, diff }), [run, base, files, diff]);
+  const make = useCallback(
+    (how: GuideHow) => void run(`${base}/guides`, { files, diff, steer: how.steer.trim() || undefined, depth: how.depth }),
+    [run, base, files, diff],
+  );
   return {
     guide: files.length ? find.data?.guide ?? null : null,
     loading: find.isLoading,

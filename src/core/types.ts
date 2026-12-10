@@ -504,6 +504,9 @@ export type GuideFlag = (typeof GUIDE_FLAGS)[number];
 /** How important a note is; sets its colour. minor: safe to skim. core: the main logic. attention: check this. */
 export const GUIDE_WEIGHTS = ["minor", "core", "attention"] as const;
 export type GuideWeight = (typeof GUIDE_WEIGHTS)[number];
+/** How many notes the reader wants: light for code they know, thorough for code new to them. */
+export const GUIDE_DEPTHS = ["light", "standard", "thorough"] as const;
+export type GuideDepth = (typeof GUIDE_DEPTHS)[number];
 
 /** One agent note under one line of a guide's code. */
 export interface GuideNote {
@@ -534,8 +537,12 @@ export interface Guide extends Shelved {
   projectId: string;
   createdAt: string;
   title: string;
-  /** Two or three sentences on the whole selection. */
+  /** The brief: a few sentences on what the whole selection does, why, and where to start. */
   summary: string;
+  /** The reader's extra instruction, kept for "Make again". */
+  steer?: string;
+  /** Missing on guides made before depth existed: those were "standard". */
+  depth?: GuideDepth;
   /** What the guide is about. `key` tells whether the code on screen is still the code it was made for. */
   scope:
     | { kind: "diff"; diff: DiffSpec; files: string[]; key: string }

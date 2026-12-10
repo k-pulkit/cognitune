@@ -13,8 +13,8 @@ import type {
   Guide, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
-import { placeNotes, placeOrder } from "./guide.js";
-import { GUIDE_MIN_NOTES, guideKey, guideSource, type GuideReq } from "./guide-source.js";
+import { depthOf, placeNotes, placeOrder } from "./guide.js";
+import { GUIDE_MIN_NOTES, guideKey, guideSource, type GuideMake } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -911,9 +911,10 @@ export class Learn {
    * Short notes under lines of a diff (`req.diff` given) or of plain files. One model call for the
    * whole selection, so notes can link across files. The guide is saved under the selection's key
    * (see guideKey), taken when the code is read: an edit during the model call must not put the
-   * guide under the key of code it was not made for.
+   * guide under the key of code it was not made for. The steer and depth shape what is written and
+   * are saved, so "Make again" can offer them; they are not part of the key.
    */
-  async guide(project: Project, req: GuideReq): Promise<Guide> {
+  async guide(project: Project, req: GuideMake): Promise<Guide> {
     const ws = new Workspace(project);
     const key = guideKey(project, req);
     const { code, files, lineText, shownLines } = guideSource(ws, req, (f) => this.bundle(ws, f));
@@ -924,14 +925,17 @@ export class Learn {
     if (shownLines < GUIDE_MIN_NOTES) throw new Error(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
     const byRel = new Map(files.map((f) => [ws.rel(f), f]));
     // Not cached: a reply whose notes miss the code would come back on every "try again".
-    const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files"), P.guidePrompt(code));
+    const steer = (req.steer ?? "").trim().slice(0, 2000) || undefined;
+    const depth = depthOf(req.depth);
+    const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files", depth), P.guidePrompt(code, steer));
     const resolve = (rel: string) => byRel.get(rel.replace(/^\.\//, ""));
-    const { notes, route } = placeNotes(arr(raw.notes), raw.route, { resolve, lineText, order: files });
+    const { notes, route } = placeNotes(arr(raw.notes), raw.route, { resolve, lineText, order: files, max: P.GUIDE_DEPTH[depth].max });
     if (notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
     const saved = this.store.put(project.id, "guides", {
       id: newId(), projectId: project.id, createdAt: now(),
       title: str(raw.title, 120) || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
-      summary: str(raw.summary, 1200),
+      summary: str(raw.summary, 1500),
+      steer, depth,
       scope: req.diff ? { kind: "diff", diff: req.diff, files, key } : { kind: "files", files, key },
       notes, route,
       order: placeOrder(raw.order, notes, route, { resolve, files }),
