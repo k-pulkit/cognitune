@@ -8,7 +8,7 @@
 - Model CLIs run with no session persistence; `COGNITUNE_AGENT=fake` for tests and demos; `COGNITUNE_TEST_CLAUDE=1` runs the opt-in real Claude CLI test.
 
 ## Open questions
-_None yet._
+- Bug (2026-12-09): on WSL with `networkingMode=VirtioProxy`, connections to the server port start resetting after about 20 minutes, so the panel reloads or goes blank. Not a cognitune fault, but the web app could retry a failed request and the extension could wait for more than two missed health checks.
 
 ## Notes
 - Design topics live in [design/](design/); older known shortcuts in `docs/TECH-DEBT.md`.

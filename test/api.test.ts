@@ -95,6 +95,27 @@ describe("api", () => {
     expect(full.additions).toBe(1);
   });
 
+  it("a renamed file with an edit shows only the edit, not a whole new file", async () => {
+    const ren = mkdtempSync(join(tmpdir(), "cognitune-ren-"));
+    execFileSync("git", ["init", "-q"], { cwd: ren });
+    const lines = Array.from({ length: 12 }, (_, i) => `x${i} = ${i}`);
+    mkdirSync(join(ren, "src"));
+    writeFileSync(join(ren, "src", "old.py"), lines.join("\n") + "\n");
+    execFileSync("git", ["add", "."], { cwd: ren });
+    execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"], { cwd: ren });
+    execFileSync("git", ["mv", "src/old.py", "src/new.py"], { cwd: ren });
+    writeFileSync(join(ren, "src", "new.py"), lines.map((l, i) => (i === 5 ? "x5 = 99" : l)).join("\n") + "\n");
+    const id = (await (await post("/projects", { root: ren })).json()).id;
+    const diff = await (await api.request(`/projects/${id}/diff?base=HEAD`)).json();
+    expect(diff.length).toBe(1);
+    const [d] = diff;
+    expect([d.path, d.status, d.additions, d.deletions]).toEqual([join(ren, "src", "new.py"), "renamed", 1, 1]);
+    expect(d.patch).toContain("rename from src/old.py");
+    expect(d.patch).toContain("-x5 = 5");
+    expect(d.patch).toContain("+x5 = 99");
+    expect(d.patch).not.toContain("+x0 = 0");
+  });
+
   it("a repo with no commits shows every file as added", async () => {
     const fresh = mkdtempSync(join(tmpdir(), "cognitune-new-"));
     execFileSync("git", ["init", "-q"], { cwd: fresh });

@@ -3,14 +3,15 @@ import "@fontsource-variable/source-serif-4/opsz.css";
 import "@fontsource-variable/source-serif-4/opsz-italic.css";
 import { applyReadingFont } from "./lib/theme";
 import "./index.css";
-import { lazy, StrictMode, Suspense } from "react";
+import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelpPage } from "@/pages/Help";
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useParams } from "react-router-dom";
+import { createBrowserRouter, isRouteErrorResponse, Navigate, Outlet, RouterProvider, useParams, useRouteError } from "react-router-dom";
 import { Shell } from "./components/Shell";
 import { Empty, Button } from "./components/ui";
 import { EmbedBridge } from "./lib/embed";
+import { reportError, reportUncaught } from "./lib/report";
 import { ProjectProvider } from "./lib/project";
 import { ProjectsPage } from "./pages/Projects";
 import { ExplorePage } from "./pages/Explore";
@@ -35,6 +36,7 @@ const MapPage = lazy(() => import("./pages/Map").then((m) => ({ default: m.MapPa
 const PracticePage = lazy(() => import("./pages/Practice").then((m) => ({ default: m.PracticePage })));
 
 applyReadingFont();
+reportUncaught();
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -55,38 +57,56 @@ function ProjectRoute() {
   );
 }
 
+/** A page that threw while drawing: say so, send it to the server log, and offer a reload. */
+function PageError() {
+  const error = useRouteError();
+  const message = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : error instanceof Error ? error.message : String(error);
+  useEffect(() => reportError("page", error), [error]);
+  return (
+    <Empty title="This page broke" action={<Button onClick={() => location.reload()}>Reload</Button>}>
+      <span className="break-words font-mono text-xs">{message}</span>
+      <br />
+      The error is in the server log (in VS Code: Output, then cognitune).
+    </Empty>
+  );
+}
+
 const router = createBrowserRouter([
   {
     element: <><Shell /><EmbedBridge /></>,
-    children: [
-      { path: "/", element: <ProjectsPage /> },
-      { path: "/settings", element: <SettingsPage /> },
-      { path: "/help", element: <HelpPage /> },
-      {
-        path: "/p/:pid",
-        element: <ProjectRoute />,
-        children: [
-          { index: true, element: <Navigate to="today" replace /> },
-          { path: "today", element: <TodayPage /> },
-          { path: "explore", element: <ExplorePage /> },
-          { path: "review", element: <ReviewPage /> },
-          { path: "map", element: <Suspense fallback={null}><MapPage /></Suspense> },
-          { path: "paths", element: <PathsPage /> },
-          { path: "paths/:id", element: <PathPage /> },
-          { path: "teach/:id", element: <TeachPage /> },
-          { path: "tutor/:id", element: <TutorPage /> },
-          { path: "walk/:id", element: <WalkPage /> },
-          { path: "hunt/:id", element: <HuntPage /> },
-          { path: "changes", element: <ChangesPage /> },
-          { path: "library", element: <LibraryPage /> },
-          { path: "progress", element: <ProgressPage /> },
-          { path: "lens/:id", element: <LensPage /> },
-          { path: "quiz/:id", element: <QuizPage /> },
-          { path: "practice/:id", element: <Suspense fallback={null}><PracticePage /></Suspense> },
-        ],
-      },
-      { path: "*", element: <Empty title="Page not found" /> },
-    ],
+    errorElement: <PageError />, // the shell itself broke
+    children: [{
+      errorElement: <PageError />, // a page broke: keep the shell around it
+      children: [
+        { path: "/", element: <ProjectsPage /> },
+        { path: "/settings", element: <SettingsPage /> },
+        { path: "/help", element: <HelpPage /> },
+        {
+          path: "/p/:pid",
+          element: <ProjectRoute />,
+          children: [
+            { index: true, element: <Navigate to="today" replace /> },
+            { path: "today", element: <TodayPage /> },
+            { path: "explore", element: <ExplorePage /> },
+            { path: "review", element: <ReviewPage /> },
+            { path: "map", element: <Suspense fallback={null}><MapPage /></Suspense> },
+            { path: "paths", element: <PathsPage /> },
+            { path: "paths/:id", element: <PathPage /> },
+            { path: "teach/:id", element: <TeachPage /> },
+            { path: "tutor/:id", element: <TutorPage /> },
+            { path: "walk/:id", element: <WalkPage /> },
+            { path: "hunt/:id", element: <HuntPage /> },
+            { path: "changes", element: <ChangesPage /> },
+            { path: "library", element: <LibraryPage /> },
+            { path: "progress", element: <ProgressPage /> },
+            { path: "lens/:id", element: <LensPage /> },
+            { path: "quiz/:id", element: <QuizPage /> },
+            { path: "practice/:id", element: <Suspense fallback={null}><PracticePage /></Suspense> },
+          ],
+        },
+        { path: "*", element: <Empty title="Page not found" /> },
+      ],
+    }],
   },
 ]);
 

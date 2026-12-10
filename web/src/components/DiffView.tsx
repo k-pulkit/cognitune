@@ -135,7 +135,7 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text" 
   // New or deleted file: only one side has lines, so a split view would be half empty.
   const allOneSide = !rows.some((r) => r.kind === "ctx") && (!rows.some((r) => r.kind === "add") || !rows.some((r) => r.kind === "del"));
 
-  if (!rows.length) return <div className="p-6 text-sm text-muted">No text changes (binary file or mode change).</div>;
+  if (!rows.length) return <div className="p-6 text-sm text-muted">No text changes (a rename only, a binary file or a mode change).</div>;
 
   if (mode === "unified" || allOneSide) {
     return (

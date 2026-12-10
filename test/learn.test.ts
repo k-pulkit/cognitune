@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { importGraph } from "../src/core/graph.js";
 import { progress, rateCard, makeCard, recordMisconception, streak } from "../src/core/insights.js";
 import { Jobs } from "../src/core/jobs.js";
@@ -379,6 +379,19 @@ describe("learning features", () => {
     expect(rj).toMatchObject({ target: w, targetKind: "walks" });
     expect((await get(`/walks/${w}`)).shelfPinned).toBe(true);
     expect((await (await api.request("/health")).json()).version).toBe("dev");
+  });
+
+  it("client errors from the web app go to the server log, trimmed", async () => {
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((m: unknown) => void logged.push(String(m)));
+    try {
+      const report = (body: string) => api.request("/client-error", { method: "POST", body, headers: { "content-type": "application/json" } });
+      expect((await report(JSON.stringify({ kind: "page", message: "x".repeat(5000), stack: "at Changes", url: "/p/1/changes" }))).status).toBe(200);
+      expect((await report("{not json")).status).toBe(200); // a bad report is logged as best it can, never an error
+      expect(logged[0]).toMatch(/^\[web\] \S+ page at \/p\/1\/changes: x{1000}\nat Changes$/);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("tighten: drops summary sentences that repeat the idea, caps lists, and limits pitfalls and checks", async () => {

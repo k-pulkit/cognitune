@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Fixes:
+
+- **A broken page says so**: a page that fails while drawing shows the error and a Reload button inside the
+  usual layout. Uncaught errors in the page go to the server log (in VS Code: Output > cognitune), so a blank
+  or broken panel leaves a trace. The VS Code extension also logs each time it reloads the panel, and why.
+- **A renamed file shows its real changes**: in Changes, a file that was renamed and edited showed up as a
+  whole new file, every line added. It now shows only the lines that changed.
+- **Dropped connections are retried**: when a request never reaches the server, the web app sends it again
+  (up to three more times, over about two seconds) instead of failing. This covers WSL setups where the
+  Windows side drops connections to the port in short bursts.
+
 ## 0.7.1 (2026-12-09)
 
 New:

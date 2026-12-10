@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Job } from "@core/types";
+import { fetchRetry } from "./retry";
 
-/** Thin fetch wrapper: JSON in, JSON out, server `{error}` becomes a thrown Error. */
+/** Thin fetch wrapper: JSON in, JSON out, server `{error}` becomes a thrown Error. A dropped connection is retried. */
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};
-  const r = await fetch(`/api${path}`, {
+  const r = await fetchRetry(`/api${path}`, {
     ...rest,
     headers: { "content-type": "application/json", ...(rest.headers ?? {}) },
     body: json === undefined ? rest.body : JSON.stringify(json),

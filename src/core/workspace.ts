@@ -284,9 +284,12 @@ export class Workspace {
     const files: DiffFile[] = [];
     const numstat = git(root, ["diff", "--relative", "--numstat", "-M", ...range, "--"]).split("\n").filter(Boolean);
     const status = new Map<string, string>();
+    /** New path to old path, for renames. */
+    const renamedFrom = new Map<string, string>();
     for (const l of git(root, ["diff", "--relative", "--name-status", "-M", ...range, "--"]).split("\n").filter(Boolean)) {
       const parts = l.split("\t");
       status.set(parts[parts.length - 1], parts[0][0]);
+      if (parts[0][0] === "R" && parts.length === 3) renamedFrom.set(parts[2], parts[1]);
     }
     for (const l of numstat) {
       const [add, del, ...rest] = l.split("\t");
@@ -295,7 +298,9 @@ export class Workspace {
       if (path.includes(" => ")) path = path.replace(/\{[^}]* => ([^}]*)\}/, "$1").replace(/^.* => /, "");
       if (only && join(root, path) !== only) continue;
       const s = status.get(path) ?? "M";
-      const patch = git(root, ["diff", "--relative", "-M", ...(full ? ["--unified=1000000"] : []), ...range, "--", path]);
+      // A rename needs both paths: with only the new one git cannot pair them and shows a whole new file.
+      const from = renamedFrom.get(path);
+      const patch = git(root, ["diff", "--relative", "-M", ...(full ? ["--unified=1000000"] : []), ...range, "--", ...(from ? [from] : []), path]);
       files.push({
         path: join(root, path),
         status: s === "A" ? "added" : s === "D" ? "deleted" : s === "R" ? "renamed" : "modified",

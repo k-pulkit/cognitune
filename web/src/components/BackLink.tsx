@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useProject } from "@/lib/project";
+import { fetchRetry } from "@/lib/retry";
 
 export function BackLink({ to = "library", label = "Library" }: { to?: string; label?: string }) {
   const { project } = useProject();
@@ -15,7 +16,7 @@ export function BackLink({ to = "library", label = "Library" }: { to?: string; l
 export function useArchive(path: string) {
   const { project } = useProject();
   return async (nav: (to: string) => void) => {
-    await fetch(`/api/projects/${project.id}/${path}`, { method: "DELETE" });
+    await fetchRetry(`/api/projects/${project.id}/${path}`, { method: "DELETE" });
     nav(`/p/${project.id}/library`);
   };
 }

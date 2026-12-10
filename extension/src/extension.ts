@@ -229,7 +229,7 @@ async function show(ctx: vscode.ExtensionContext, path: string) {
     // A live app moves without a reload. An app that never said "ready" is an error page (the
     // server was down when it loaded, or went away since): load it again.
     if (appReady) void panel.webview.postMessage({ cognitune: { type: "navigate", to: path } });
-    else loadPanel(path);
+    else loadPanel(path, "the app in the panel never said ready");
     return;
   }
   // asExternalUri maps the port when VS Code runs remote (WSL, SSH, containers); locally it is a no-op.
@@ -240,7 +240,7 @@ async function show(ctx: vscode.ExtensionContext, path: string) {
     localResourceRoots: [],
   });
   panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, "icon.png");
-  loadPanel(path);
+  loadPanel(path, "panel opened");
   panel.onDidDispose(() => (panel = undefined));
   // The status check is what notices a lost server, so make sure it runs while the panel is open.
   if (!tick) scheduleStatus();
@@ -259,9 +259,11 @@ let appReady = false;
 let panelLostServer = false;
 let loadedAt = 0;
 
-/** (Re)load the app in the panel. A new html string (new nonce) reloads the iframe. */
-function loadPanel(path: string) {
+/** (Re)load the app in the panel. A new html string (new nonce) reloads the iframe. The reason goes to the
+ * log, so a panel that went blank or jumped can be traced to the reload that caused it. */
+function loadPanel(path: string, why: string) {
   if (!panel) return;
+  out.appendLine(`${new Date().toISOString()} loading the panel at ${path}: ${why}`);
   appReady = false;
   panelLostServer = false;
   loadedAt = Date.now();
@@ -402,7 +404,8 @@ async function refreshStatus() {
   state.server = "on";
   // Also: the panel loaded while a server was being swapped (another window chose "Restart"), so the
   // app never came up. Every server since the extension's first version sends "ready" within a second.
-  if (panel && (panelLostServer || (!appReady && Date.now() - loadedAt > 10_000))) loadPanel(lastPath);
+  if (panel && (panelLostServer || (!appReady && Date.now() - loadedAt > 10_000)))
+    loadPanel(lastPath, panelLostServer ? "the server missed two health checks (3 s, then 10 s)" : "the app in the panel never said ready within 10 s");
   // Follow this folder's project if it already is one; never add it just for the status bar.
   if (!state.pid) {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -538,7 +541,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     try {
       if (!(await stopServer())) return void vscode.window.showInformationMessage(OUTSIDE());
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "cognitune" }, () => ensureServer(ctx));
-      loadPanel(state.pid ? `/p/${state.pid}/today` : lastPath);
+      loadPanel(state.pid ? `/p/${state.pid}/today` : lastPath, "server restarted from the Restart command");
       void vscode.window.setStatusBarMessage("cognitune: server restarted", 3000);
     } catch (e) {
       void vscode.window.showErrorMessage(`cognitune: ${(e as Error).message}`, "Show log").then((a) => a && out.show());

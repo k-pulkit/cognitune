@@ -96,6 +96,14 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   // ---- app -------------------------------------------------------------
 
   api.get("/health", (c) => c.json({ ok: true, version: VERSION, home: store.home, agent: agent().info }));
+  // The web app reports its uncaught errors here, so they land in the server log (Output > cognitune in
+  // VS Code) instead of a page console that is gone once the page reloads.
+  api.post("/client-error", async (c) => {
+    const b = await c.req.json<{ kind?: unknown; message?: unknown; stack?: unknown; url?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+    const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+    console.error(`[web] ${new Date().toISOString()} ${text(b.kind, 40) || "error"} at ${text(b.url, 300)}: ${text(b.message, 1000)}${b.stack ? `\n${text(b.stack, 4000)}` : ""}`);
+    return c.json({ ok: true });
+  });
   api.get("/lens-kinds", (c) => c.json(LENS_KINDS));
 
   api.get("/settings", (c) => c.json({ settings: store.settings(), agent: agent().info, home: store.home }));
