@@ -243,3 +243,266 @@ Status: REVIEW, last batch committed
   - The smoke test's Explore block failed on a reused home; it now clears old guides first.
   - Also fixed: each piece had its own 12px padding; the padding now goes round the whole file.
   - Not fixed: highlighting is decided per piece near 4000 lines; notes past the shown text are counted but not drawn; fold buttons act on the whole guide; the line-start check is weak.
+# Implementation (in progress) — cognitune
+
+## Phase 2 / Step 4b [build]: steer, depth and brief for the guide
+
+Status: CLOSE.
+Design: [guide § Steer, depth and brief](design/guide.md#steer-depth-and-brief)
+
+### SPEC
+
+1. Depth values: their own list `GUIDE_DEPTHS = ["light","standard","thorough"]`, not the lens's
+   `overview|standard|deep`: the labels differ, and a saved guide should say what the reader saw. (agent, mode loop)
+2. "Make again keeps the steer": the Guide tab fills the steer box and depth from the guide on screen,
+   and every make sends both. The server does not look up an old guide: what is sent is what is used,
+   so there is one rule and the find route stays a pure read. (agent, mode loop)
+
+### Code
+
+**Code references**
+- `src/core/types.ts::Guide`: add `GUIDE_DEPTHS`, `GuideDepth`, `steer?: string`, `depth?: GuideDepth`.
+- `src/core/guide.ts`: `GUIDE_DEPTH` table (notes range, cap, prompt line per depth); `placeNotes` gets `max`
+  in its options in place of the fixed `MAX_NOTES`; `normalizeGuide` keeps `depth` only when valid.
+- `src/core/guide-source.ts`: `GuideMake = GuideReq & { steer?, depth? }`.
+- `src/core/prompts.ts::guideSystem(scope, depth)`: the depth line; summary asks for a 3-5 sentence brief.
+  `guidePrompt(code, steer?)` adds "THE READER'S STEER".
+- `src/core/tasks.ts::guide(scope, depth)`: notes `.describe` from the depth table; summary "3-5 sentences".
+- `src/core/services.ts::Learn.guide(project, req: GuideMake)`: clean steer (trim, 2000), depth (default standard),
+  pass to prompt/task/placeNotes, save both.
+- `src/server/app.ts` POST /guides: read `steer`, `depth` from the body (bad depth → standard).
+- `src/core/agent/fake.ts`: honour the cap (no change if it already writes few notes).
+- `web/src/lib/guide.ts::useGuide`: `make(opts: {steer, depth})`.
+- `web/src/components/GuidePanel.tsx`: steer textarea + depth `Segmented`, filled from the shown guide; the
+  saved steer shown under the brief.
+
+**Interfaces**
+```ts
+export const GUIDE_DEPTHS = ["light", "standard", "thorough"] as const;
+export type GuideDepth = (typeof GUIDE_DEPTHS)[number];
+export interface GuideMake extends GuideReq { steer?: string; depth?: GuideDepth }
+export const GUIDE_DEPTH: Record<GuideDepth, { notes: string; max: number; ask: string }>;
+placeNotes(raw, route, { resolve, lineText, order, max })
+```
+
+**Test cases**
+- placeNotes with max 30 keeps 25 notes; with max 20 keeps 20.
+- normalizeGuide drops an unknown depth, keeps "thorough"; old guides with no depth/steer load unchanged.
+- guideSystem("diff","light") mentions 5-8 notes; "thorough" mentions 15-30.
+- guidePrompt(code, "focus on errors") holds the steer; without steer it is just the code.
+- Route: POST /guides with steer and depth → saved guide has both (fake agent).
+- Smoke: the Guide tab shows the steer box and depth; a guide made with a steer shows it after reload.
+
+### BUILD notes
+
+Landed in commit dff7a73: `src/core/prompts.ts::GUIDE_DEPTH`, `src/core/guide.ts::depthOf`, `placeNotes` (`max`),
+`src/core/guide-source.ts::GuideMake`, `src/server/app.ts::guideReq`, `src/core/services.ts::Learn.guide`,
+`web/src/components/GuidePanel.tsx::MakeForm`, `web/src/lib/guide.ts::DEPTHS`.
+Plan change: the depth table went to prompts.ts (beside the lens's DEPTH), not guide.ts.
+
+Bug review (Opus): no high or medium findings; 3 low, all fixed:
+- The form showed while the lookup ran, so a found guide remounted it over typed text: hidden while loading.
+- The cap test could not tell 20 from 30: now 40 notes on 40 lines, 20 kept for standard, 30 for thorough.
+- A typed steer carried over to another selection with no guide: the form key includes the files.
+152 tests and the browser smoke test pass.
+# Implementation (in progress) — cognitune
+
+## Phase 2 / Step 4c [build]: "Make a lens" from a guide, linked both ways
+
+Status: CLOSE.
+Design: [guide § Linked lens](design/guide.md#linked-lens)
+
+### SPEC
+
+1. Where the link lives: only on the lens (`lens.guideId`). The guide's lens is found by that field when a
+   guide is read and sent as `lensId`, never stored on the guide. A lens refresh makes a new lens id, so a
+   stored `guide.lensId` would go stale on every refresh; one stored side cannot disagree with itself.
+   Deleting the lens alone then unlinks it with no extra code. (agent, mode loop; differs from the design's
+   wording "guide.lensId", same behaviour.)
+2. Deleting a guide also deletes its lens, done here (not left to Step 5), so no lens ever points at a
+   missing guide. (agent, mode loop)
+
+### Code
+
+- `src/core/types.ts`: `Lens.guideId?`; `GuideRead = Guide & { lensId?: string }`.
+- `src/core/prompts.ts`: `LensExtras.guide?` and its prompt section; `GUIDE_LENS_DEPTH` light→overview,
+  standard→standard, thorough→deep.
+- `src/core/services.ts`: `lens()` takes `guide?: Guide`, sets `guideId` (kept from `old` on a refresh);
+  `guideLens(project, guideId)` returns the linked lens or makes one; `linkedLens(pid, guideId)`.
+- `src/server/app.ts`: guides read through `withLens`; `POST /guides/:id/lens` job; `DELETE /guides/:id`
+  also archives the linked lens.
+- `web`: GuidePanel "Make a lens" / "Open lens"; Lens page "Made from the guide …" link; `guideHref`
+  (Explore `?pick=`, Changes `?repo&base&head`).
+
+Tests: make → lens has guideId and the guide's files/diff/steer, find returns lensId; again → same lens, no
+new job output; lens refresh keeps guideId; delete lens → find has no lensId; delete guide → lens gone.
+
+### BUILD notes
+
+Landed in commit 9359ee2: `src/core/guide-source.ts::lensesByGuide`, `linkedLens`, `archiveGuide`;
+`src/core/services.ts::Learn.guideLens`; `src/core/prompts.ts::guideContext`, `GUIDE_LENS_DEPTH`;
+`src/server/app.ts` guide routes (`guideView`, `POST /guides/:id/lens`, `DELETE /guides/:id`);
+`web/src/components/GuidePanel.tsx::LensButton`; `web/src/pages/Lens.tsx::MadeFromGuide`;
+`web/src/lib/guide.ts::guideHref`; `web/src/pages/Changes.tsx` `base`/`head`/`pick` params.
+Beyond the plan: the cascading delete (planned for Step 5) and the Changes params (Step 5's "open a row
+back into its selection") were needed here for the link back.
+
+Bug review (Opus): 2 medium, 7 low. Fixed:
+- Make again archived the old guide directly, leaving its lens orphaned: every guide removal goes through `archiveGuide` (test).
+- A cold load of Changes cleared `do=guide` before the action panel mounted: `do` is kept.
+- `guideLens` used the stored guide, not today's shape: normalised first.
+- Two lenses for one guide: the delete removes every linked lens (test).
+- No wanted file left in the diff ticked nothing: falls back to the usual rule.
+- A link with no repo left stale params: refs are applied with the current repo.
+- A split doc comment in guide-source.ts; the guides list now reads the lenses once.
+Not fixed: Settings > Storage "remove" erases a guide file without its lens; the lens page hides the dead link.
+153 tests and the browser smoke test pass.
+# Implementation (in progress) — cognitune
+
+## Phase 2 / Step 4 [build]: the Guide tab's legend, filter, file order, map and "code changed since"
+
+Status: CLOSE.
+Design: [guide § How a note looks](design/guide.md#how-a-note-looks), [§ Changed code](design/guide.md#changed-code)
+
+### SPEC
+
+1. Which notes of an older guide still show: decided on the server inside the find route, with the
+   same line reader the guide was made with (`guideSource(...).lineText`). A note shows when the line
+   at its number still has its anchor text; no model call. The web never compares text itself. (agent, mode loop)
+2. "Same selection, older code": same files (sorted), and for a diff the same repo, From and To as
+   typed. The newest such guide is shown. (agent, mode loop)
+
+### Code
+
+- `src/core/guide-source.ts::findGuide` returns `older?: { guide, hidden }` when no guide has this key.
+- `web/src/lib/guide.ts`: `GuideCtl.stale`; `GuideView.only`/`setOnly` (weight filter), `weightCounts`;
+  `notesIn` and `jump` respect the filter.
+- `web/src/components/GuidePanel.tsx`: takes the view; legend with counts as filter buttons; files in review
+  order with a dot per note; the map (route, with link labels between steps); the stale notice with Update.
+- `web/src/components/GuideNote.tsx::GuideControls`: the stale line in the file header.
+- `ActionPanel`: `guide?: GuideView` replaces `guide` + `onJump`.
+
+Tests: findGuide after an edit → older guide, notes on edited lines hidden and counted; another selection →
+no older guide. Smoke: legend filter hides other weights; file list click jumps; map lists the route;
+edit a file in Explore → notice and Update.
+
+### BUILD notes
+
+Landed in commit 8a5195a: `src/core/guide-source.ts::findGuide` (`older`), `sameSelection`, `olderGuide`;
+`src/core/guide.ts::ANCHOR_MAX`; `web/src/lib/guide.ts` (`stale`, `only`, `weightCounts`, `visible`);
+`web/src/components/GuidePanel.tsx::StaleNotice`, `Legend`, `FileOrder`, `GuideMap`;
+`web/src/components/GuideNote.tsx::GuideControls` (stale line). ActionPanel takes the whole GuideView.
+
+Bug review (Opus): 1 high, 2 medium, 3 low. Fixed:
+- High: the older guide was never found when a ticked file had no notes (unchanged, binary): the
+  selection is now compared by the files the guide could cover (test).
+- A filter on a weight with no notes left could not be turned off: the pressed button stays enabled.
+- Fold all / unfold all acted on hidden notes: they act on the visible ones.
+- "Make again replaces this guide" was wrong for an older guide: hidden then; the notice says it is kept.
+- A file could be listed twice: deduplicated.
+Not fixed: the tree's note count shows all notes while a filter is on (kept: it counts the file's notes).
+Not covered by the smoke test: the stale notice (the smoke test runs on the repo itself and cannot edit files).
+154 tests and the browser smoke test pass.
+# Implementation (in progress) — cognitune
+
+## Phase 2 / Step 8 [build]: keep notes after an edit, send only changed files back
+
+Status: CLOSE.
+Design: [guide § The cache key](design/guide.md#the-cache-key), [§ Changed code](design/guide.md#changed-code)
+
+### SPEC
+
+1. A note whose line moved: it goes to the shown line in the same file and side with the same text,
+   the one nearest its old number (the earlier one on a tie), unless another note already sits there.
+   No match: hidden, as before. (agent, mode loop)
+2. "Changed file": each new guide saves a fingerprint per file (a hash of that file's part of the prompt:
+   its numbered patch, or its text). Update sends the model only files whose fingerprint differs, with the
+   kept notes listed by id so new notes can link to them and the route can place them. A guide without
+   fingerprints (made before this step), or a changed set of files, is made again whole. Nothing changed:
+   the moved notes are saved under the new key with no model call. (agent, mode loop)
+3. Make again and Update replace the guide and move its lens link to the new guide (design: "Make again
+   keeps the link"); only deleting a guide deletes its lens. (agent, mode loop; corrects Step 4c's fix.)
+
+### Code
+
+- `src/core/guide.ts`: `placeNotes(..., { kept })` seeds kept notes (ids, spots, link targets, route);
+  `relocate(note, linesIn, lineText, taken)`.
+- `src/core/guide-source.ts`: `GuideSource.linesIn(file, side)`, `fileHash(file)`, `codeFor(files)`;
+  `olderGuide` relocates; `replaceGuide(store, pid, oldId, newId)`.
+- `src/core/types.ts`: `scope.fileHashes?`.
+- `src/core/prompts.ts::guidePrompt(code, steer, kept?)`.
+- `src/core/services.ts::Learn.guide`: `req.update` partial path; saves `fileHashes`; replaces via `replaceGuide`.
+- `src/server/app.ts::guideReq`: `update`. Web: Update sends `update: guide.id`.
+
+Tests: a line moved down by an inserted line → older guide shows the note on its new line; Update with
+one of two files changed → the model sees only that file, the other file's notes are kept as they were;
+nothing changed but the key → no model call; old guide without fingerprints → whole remake; Make again
+keeps the lens linked.
+
+### BUILD notes
+
+Landed in commit d237b07: `src/core/guide.ts::relocate`, `placeNotes` (`kept`, id renames);
+`src/core/guide-source.ts::olderGuide`, `replaceGuide`, `GuideSource.linesIn/fileHash/codeFor`;
+`src/core/services.ts::Learn.guide` (update path), `guideBase`; `src/core/prompts.ts::guidePrompt` (kept notes, room);
+`web/src/lib/guide.ts` `make(how, update)`.
+
+Bug review (Opus): 1 high, 3 medium, 4 low; all fixed:
+- High: an Update that fell back to a whole remake left the old guide and its lens behind (test).
+- A second Update reused kept ids for new notes, so links and route pointed at the wrong notes: clashing
+  model ids are renamed, and links and route follow (test).
+- A reply that placed nothing in the changed files passed the minimum through kept notes: now an error (test).
+- Two racing runs could move a lens onto a guide then removed: only older guides are replaced.
+- Kept notes left out of the model's route keep their old order; the model is told the room left under the
+  cap, and too little room means a whole remake; two doc comments fixed; a test id that could never match fixed.
+156 tests and the browser smoke test pass.
+# Implementation (in progress) — cognitune
+
+## Phase 2 / Step 5 [build]: Library Guides tab, shelves, nested lens
+
+Status: CLOSE.
+Design: [guide § Shelves](design/guide.md#shelves)
+
+### SPEC
+
+1. Where the lens's shelf comes from: it is copied from its guide whenever the guide's shelf is saved
+   (`putShelved`), when a lens is made from a guide, and when Make again/Update replaces the guide; the
+   lens cannot be moved by itself, and Organize skips it. (agent, mode loop)
+2. The shelving model's view of a guide: title, brief, files, and the titles of its core and attention
+   notes. (agent, mode loop; as the design says)
+
+### Code
+
+- `src/core/types.ts`: `SHELF_KINDS` (one list, with guides), `ShelfKind` from it; `GuideRead.changed`.
+- `src/core/services.ts`: `itemCard` guides case; `putShelved` cascade; `shelvedWithGuide`; organize skips,
+  moveItem/reshelve refuse a linked lens; a lens made from a guide starts on its shelf.
+- `src/core/guide-source.ts::replaceGuide` carries the shelf.
+- `src/server/app.ts`: shelf routes built from SHELF_KINDS; the guides list marks `changed`.
+- web: `GuideTile`, Library Guides tab, Lenses tab hides linked lenses, `ShelfControl` "with its guide",
+  `Shell` KIND_PAGE (guides have no page).
+
+Tests: organize guides → card fields; lens follows; organize lenses skips the linked lens; move refused;
+Make again keeps the shelf; list `changed`; guide moved by route → lens moves. Smoke: Guides tab tile with
+lens, Lenses tab hides it, delete removes both.
+
+### BUILD notes
+
+Commit d6e4352. Main code: `src/core/services.ts::putShelved`, `::shelvedWithGuide`, `::itemCard` (guides),
+`src/core/guide-source.ts::replaceGuide`, the guides list route in `src/server/app.ts` (`changed`),
+`web/src/components/GuideTile.tsx`, the Guides tab in `web/src/pages/Library.tsx`.
+
+Bug review (Opus), 10 findings:
+- High, fixed: a ticked file with no notes (unchanged, binary, rename-only) made the list mark the guide
+  changed and its link find it as "older". The scope now keeps `picked`; the list and `guideHref` use it.
+  Test: "a ticked file with no notes still counts".
+- High, fixed: a shelf quiz ignored guides (files sit in `scope.files`); a guide-only shelf threw. Guides
+  now give their files and brief. Same test.
+- Medium, fixed: the lens page locked the shelf control even when the guide was gone (removed in Storage).
+  It now checks the guide exists.
+- Medium, fixed: a lens job saved the shelf its guide had at the start. The shelf is read from the guide
+  just before saving. Test: "a lens made while its guide moved".
+- Low, fixed: Make again dropped an old lens's own shelf when the guide had none; shelf counts counted a
+  guide and its lens twice; a guide re-shelve job had no link (now the Guides tab); moving a guide did not
+  refresh the cached lenses; a failed delete on a tile showed nothing (now an error line).
+- Low, not fixed: the guides list runs `guideKey` per guide (a git diff for working-tree guides). A cost,
+  not a bug; revisit if the Library gets slow.
+159 tests and the browser smoke test pass.

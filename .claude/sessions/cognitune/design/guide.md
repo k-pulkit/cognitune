@@ -10,6 +10,10 @@ Mock-ups: https://claude.ai/artifact/DSZBAvRoA6zFcYBEfe8w8P
 - [Components](#components)
 - [Data](#data)
 - [How a note looks](#how-a-note-looks)
+- [Steer, depth and brief](#steer-depth-and-brief)
+- [Changed code](#changed-code)
+- [Linked lens](#linked-lens)
+- [Shelves](#shelves)
 - [The cache key](#the-cache-key)
 - [Errors and limits](#errors-and-limits)
 - [Tests](#tests)
@@ -51,6 +55,15 @@ Added on 2026-12-09 by the user, after the first demo (all picks accepted):
 - **Legend:** in the Guide tab, with counts, and it filters by weight.
 - **Files in review order:** in the Guide tab, from the model, with a reason per file.
 - **Tiles:** Guide comes right after Lens; Notes is a wide button below the eight tiles.
+
+Added on 2026-12-10 by the user (all picks accepted):
+
+- **Depth:** three levels, Light, Standard and Thorough, like the lens's depth control.
+- **Note cap:** 30 notes for Thorough, 20 otherwise.
+- **Brief:** the summary is a "What this change does" heading with a brief of 3-5 sentences.
+- **Linked lens:** a guide can make one linked lens; deleting the guide deletes the lens, deleting
+  the lens alone keeps the guide.
+- **Shelves:** guides get shelved and unshelved views like the other kinds.
 
 ## Components
 
@@ -175,19 +188,57 @@ note in the note's colour. A click opens the file at its first note. The order c
 model (`order`); when the model leaves it out, the file of the first note in the reading order
 comes first. Ticked files with no notes come last, greyed.
 
-## Steer and changed code
+## Steer, depth and brief
 
 **Steer.** The Guide tab has a text box for an extra instruction ("focus on the error paths",
 "explain for someone new to React"). It goes into the prompt as the reader's steer and is saved on
 the guide (`steer`, at most 2000 characters). "Make again" keeps the saved steer unless the reader
 changes the box. The steer is not part of the cache key: a selection has one guide.
 
-**Changed code.** When the selection has no guide for exactly this code but has one for older code
+**Depth.** Beside the steer box, three choices, saved on the guide (`depth`) and kept by "Make
+again" like the steer. Not part of the cache key.
+
+| Depth | Notes | What the model writes |
+| --- | --- | --- |
+| Light | 5-8 | Only Core and Attention notes, short. For code you know. |
+| Standard (default) | 8-15 | Today's guide. |
+| Thorough | 15-30 | Every function touched; explains names, patterns and library calls a newcomer would not know; more Minor notes. For unknown code. |
+
+The placing cap follows the depth: 30 notes for Thorough, 20 otherwise. The minimum stays 3.
+
+**Brief.** The summary at the top of the Guide tab has the heading "What this change does" (in
+Explore: "What this code does") and a brief of 3-5 sentences: what the code does, why, and where to
+start. The model writes it in the existing `summary` field; guides saved before keep their summary
+under the same heading.
+
+## Changed code
+
+When the selection has no guide for exactly this code but has one for older code
 (same repo, From, To and files, another key), that guide stays on screen. The Guide tab and the diff
 header say "The code changed since this guide was made" with an Update button. A note is shown only
 when its line still has the text the note was written for (`anchor`); the others are hidden and
 counted in the notice. Update makes the guide again for the code as it is now (step 8 makes this
 cheaper: only changed files go back to the model).
+
+## Linked lens
+
+The Guide tab has a "Make a lens" button. It starts a lens job for the same files (in Changes, the
+same From and To), with the guide's brief and the titles of its notes as extra context, and the
+guide's steer as the lens's steer. The new lens is saved with `guideId`, and the guide gets
+`lensId`. One linked lens per guide: when the guide has a lens, the button reads "Open lens"; the
+lens page shows "Made from a guide" with a link back.
+
+- Deleting the guide also deletes its linked lens.
+- Deleting the lens alone keeps the guide; the guide's `lensId` is cleared, and the button reads
+  "Make a lens" again.
+- "Make again" on the guide keeps the link; the lens is not remade.
+
+## Shelves
+
+Guides get shelves like the other kinds (`ShelfKind` gains `guides`), with the same shelved and
+unshelved views in the Library's Guides tab. The shelving model gets, per guide: its title, its
+brief, the files, and the titles of its Attention and Core notes. A linked lens is not shelved on
+its own: it shows nested under its guide's row, on the guide's shelf.
 
 ## The cache key
 

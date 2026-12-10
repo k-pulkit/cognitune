@@ -30,3 +30,10 @@
 - [2026-12-09 22:56] plan: (user) Step 7 (guide in Explore) moved up to come next, before Step 4.
 - [2026-12-10 06:45] plan: (user) Step 4b (steer for the guide) moved up to follow Step 7, before Step 4.
 - [2026-12-10 06:51] code: Phase 2/Step 7 [build] done: guide notes in Explore between pieces of the file view, shared Notes switch and counts; 150 tests and the browser smoke test pass; mode loop; bug review 4 fixed; commit 4c2d904.
+- [2026-12-10 06:53] plan: Phase 2 grows: Step 4b adds a depth scale and the "What this change does" brief, new Step 4c makes a linked lens, Step 5 adds guide shelves, the nested lens and the cascading delete.
+- [2026-12-10 06:53] decision: (user) guide depth is Light/Standard/Thorough with a 30-note cap for Thorough; deleting a guide deletes its linked lens, deleting the lens alone keeps the guide; the shelving model gets the guide's title, brief, files and main note titles; design/guide.md updated.
+- [2026-12-10 07:03] code: Phase 2/Step 4b [build] done: guide steer, depth and brief, commit dff7a73; 152 tests and the browser smoke test pass; mode loop; bug review 3 fixed.
+- [2026-12-10 07:16] code: Phase 2/Step 4c [build] done: Make a lens from a guide, link stored on the lens, cascading delete, link back to the guide's selection, commit 9359ee2; 153 tests and the browser smoke test pass; mode loop; bug review 8 fixed.
+- [2026-12-10 09:05] code: Phase 2/Step 4 [build] done: Guide tab legend filter, file order, reading order and code changed since, commit 8a5195a; 154 tests and the browser smoke test pass; mode loop; bug review 5 fixed.
+- [2026-12-10 09:33] code: Phase 2/Step 8 [build] done: notes follow moved lines, Update sends only changed files, Make again keeps the lens, commit d237b07; 156 tests and the browser smoke test pass; mode loop; bug review 8 fixed.
+- [2026-12-10 09:46] code: (groklab) Phase 2/Step 5 [build] done: Library Guides tab, shelves, lens shelved and deleted with its guide; 159 tests and smoke pass; mode loop; bug review 9 fixed, 1 noted.
