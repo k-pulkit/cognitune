@@ -225,6 +225,27 @@ export class FakeAgent implements Agent {
         const tell = /tell them/.test(system);
         return { reply: tell ? "Here is the answer: line 2 does the work. What would change if it were missing?" : "What do you see on line 2? What does it return?" };
       }
+      case "guide": {
+        // Notes on the first three numbered rows of the first file, so they land on real lines.
+        const body = prompt.split(/^=== FILE .*$/m)[1] ?? "";
+        // A diff row is "  old   new s| text" in fixed columns; a file row is "  12| text".
+        const at = body.split("\n").map((l) => {
+          const d = /^(.{5}) (.{5}) [+ -]\| /.exec(l);
+          if (d) return d[2].trim() ? { side: "new", line: Number(d[2]) } : { side: "old", line: Number(d[1]) };
+          const f = /^\s*(\d+)\| /.exec(l);
+          return f ? { side: "new", line: Number(f[1]) } : undefined;
+        }).filter((a): a is { side: string; line: number } => !!a).slice(0, 3);
+        return {
+          title: `Guide to ${file}`,
+          summary: `A fake guide to ${file}. It shows the shape of a real one.`,
+          notes: at.map((a, i) => ({
+            id: `n${i + 1}`, file, ...a, kind: ["what", "why", "watch"][i % 3],
+            text: `Fake note ${i + 1} on line ${a.line}.`,
+            links: i + 1 < at.length ? [{ to: `n${i + 2}`, label: "Read this next" }] : [],
+          })),
+          route: at.map((_, i) => `n${i + 1}`),
+        };
+      }
       case "walk":
         return {
           blocks: [

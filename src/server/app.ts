@@ -9,7 +9,7 @@ import { Jobs } from "../core/jobs.js";
 import { LENS_KINDS } from "../core/prompts.js";
 import { Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
-import { newId, type Collection, type Store } from "../core/store.js";
+import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
 import type { AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
 import { projectNames } from "../core/nameIndex.js";
 import { lspRoutes } from "./lsp.js";
@@ -614,7 +614,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.get("/projects/:pid/export", (c) => {
     const p = project(c);
     const all: Record<string, unknown> = { project: p, exportedAt: new Date().toISOString() };
-    for (const col of ["lenses", "quizzes", "practice", "cards", "misconceptions", "teachbacks", "threads", "walks", "hunts", "paths", "notes"] as Collection[]) {
+    for (const col of COLLECTIONS) {
       all[col] = store.list(p.id, col);
     }
     return download(c, `cognitune-${p.id}.json`, JSON.stringify(all, null, 2), "application/json");

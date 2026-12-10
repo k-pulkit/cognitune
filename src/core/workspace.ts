@@ -53,6 +53,9 @@ export function isGitRepo(dir: string): boolean {
   }
 }
 
+/** How bundle() starts its last line when a file did not fit. */
+const BUNDLE_CUT = "(Not included, too large for one prompt:";
+
 export class Workspace {
   constructor(readonly project: Project) {}
 
@@ -178,8 +181,13 @@ export class Workspace {
       used += block.length;
       parts.push(block);
     }
-    if (cut.length) parts.push(`(Not included, too large for one prompt: ${cut.join(", ")})`);
+    if (cut.length) parts.push(`${BUNDLE_CUT} ${cut.join(", ")})`);
     return parts.join("\n");
+  }
+
+  /** True when bundle() had to leave a file out. Looks at the last line only: code may hold the same words. */
+  static bundleCut(bundle: string): boolean {
+    return bundle.slice(bundle.lastIndexOf("\n") + 1).startsWith(BUNDLE_CUT);
   }
 
   // ---- git -------------------------------------------------------------
@@ -320,7 +328,9 @@ export class Workspace {
         } catch {
           continue;
         }
+        // A file that ends in a newline has no extra empty last line (git shows it the same way).
         const lines = text.split("\n");
+        if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
         const patch = `--- /dev/null\n+++ b/${rel}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => "+" + l).join("\n")}`;
         files.push({ path: abs, status: "added", additions: lines.length, deletions: 0, patch });
       }
