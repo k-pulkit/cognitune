@@ -498,6 +498,43 @@ export interface Walk extends Shelved {
   edits?: { at: string; block: number; instruction: string; before: WalkBlock }[];
 }
 
+/** One agent note under one line of a guide's code. */
+export interface GuideNote {
+  id: string;
+  file: string;
+  line: number;
+  /** Which side of a diff the line is on; always "new" for a guide of plain files. */
+  side: "old" | "new";
+  /** The line's text when the guide was made, trimmed: finds the line again after an edit. */
+  anchor: string;
+  /** what the line does / why it had to change / a risk or a thing left out. */
+  kind: "what" | "why" | "watch";
+  /** Markdown, a few sentences. */
+  text: string;
+  /** Other notes this one leads to, by id. */
+  links: { to: string; label: string }[];
+}
+
+/**
+ * Short agent notes shown inside the code being read: under lines of a diff (Changes) or of
+ * files (Explore). `route` is the reading order; with the links it forms the guide's map.
+ */
+export interface Guide extends Shelved {
+  id: string;
+  projectId: string;
+  createdAt: string;
+  title: string;
+  /** Two or three sentences on the whole selection. */
+  summary: string;
+  /** What the guide is about. `key` tells whether the code on screen is still the code it was made for. */
+  scope:
+    | { kind: "diff"; diff: DiffSpec; files: string[]; key: string }
+    | { kind: "files"; files: string[]; key: string };
+  notes: GuideNote[];
+  /** Note ids in reading order. */
+  route: string[];
+}
+
 export interface PlantedBug {
   line: number;
   original: string;

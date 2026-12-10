@@ -271,6 +271,27 @@ export const teachback = () =>
 export const tutor = (level: number, tell: boolean) =>
   task("tutor", P.tutorSystem(level, tell), z.object({ reply: z.string().min(1).describe("markdown") }));
 
+// ---- guide ----------------------------------------------------------------------------------
+
+export const guide = (scope: "diff" | "files") =>
+  task("guide", P.guideSystem(scope), z.object({
+    title: s("what the selection is about, 3-8 words, no trailing period"),
+    summary: s("2-3 plain sentences on what the whole selection does"),
+    notes: z.array(z.object({
+      id: s("n1, n2, ... in the order written"),
+      file: s("relative/path, exactly as in the FILE header"),
+      side: z.enum(["old", "new"]).describe("which number column the line is in; \"old\" only for a deleted line").optional(),
+      line: line("the line the note sits under, from that side's number column"),
+      kind: z.enum(["what", "why", "watch"]).describe("what the line does / why it is this way / a risk or a thing left out"),
+      text: s("markdown, 1-3 short sentences, about this line and the few lines around it"),
+      links: z.array(z.object({
+        to: s("the id of another note"),
+        label: s("why to go there next, 3-8 words"),
+      })).describe("0-2 items: notes whose code this code depends on or is used by").optional(),
+    })).min(3).describe("5-15 notes"),
+    route: list("a note id", "every note id once, in the order that is easiest to understand").optional(),
+  }));
+
 // ---- walkthrough ----------------------------------------------------------------------------
 
 export const walk = () =>

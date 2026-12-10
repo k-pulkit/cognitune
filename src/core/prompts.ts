@@ -445,6 +445,32 @@ export function tutorPrompt(history: { role: string; text: string }[], files: st
   }CODE:\n${files}`;
 }
 
+// ---- guide ----------------------------------------------------------------------
+
+export function guideSystem(scope: "diff" | "files"): string {
+  const what = scope === "diff"
+    ? `a code change. Each file's change is shown as rows: the OLD line number, the NEW line number, a sign (+ added,
+- deleted, blank unchanged), then "|" and the text. A deleted row has only an old number; an added row only a new one.`
+    : `some files. Each line is shown with its number before "|".`;
+  return `You write a reading guide for ${what}
+The guide is a set of short notes. Each note sits under ONE line the reader can see, like a review comment, and
+explains that line and the few lines around it. The reader sees the code; do not repeat it.
+- Put a note only where it helps: the line that makes the decision, a non-obvious condition, a value used elsewhere.
+  No notes on imports, formatting or lines that explain themselves.
+- kind "what": what the code does. "why": why it is this way${scope === "diff" ? " or had to change" : ""}. "watch": a risk, a limit or a case left out.
+- A note names a line that is shown, with the number from the right column${scope === "diff" ? ' (side "new" unless the line was deleted)' : ""}.
+- links: connect notes whose code depends on each other (a value set here and used there, a function and its
+  caller, code and its test). The label says why to go there.
+- route: the order to read the notes in, by understanding, not by file order.
+- summary: what the whole selection does, for someone who has not read it.
+${READABLE}
+${STYLE}`;
+}
+
+export function guidePrompt(code: string): string {
+  return `CODE:\n${code}`;
+}
+
 // ---- walkthrough --------------------------------------------------------------
 
 export function walkSystem(): string {
