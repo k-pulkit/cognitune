@@ -213,3 +213,33 @@ export function useFolds(guide: Guide | null): Folds;
   - The token estimate was still requested on the Guide tab; stopped.
   - With git's `diff.suppressBlankEmpty` on, the server counted one row less per blank line. The patch command now turns it off; test in `test/guide.test.ts`.
   - Not fixed: the smoke test covers only unified mode (split, whole-file and cross-file jumps are not covered; the fake agent writes notes in one file).
+
+## 2026-12-10 — Phase 2 / Step 7 [build] — Explore: a guide for the ticked files
+Repo: this repo (branch main)
+Status: REVIEW, last batch committed
+
+### SPEC
+1. Explore draws a file as one block of highlighted HTML, so a note cannot sit between two lines inside it. How are notes placed? → (agent, mode loop) The file is cut into pieces after each line that has a note; each piece is its own code view numbered from its first line, and the note rows sit between the pieces. Highlighting runs per piece, so a comment or string that spans a cut may lose its colour after the cut; accepted for now.
+2. Which files does an Explore guide cover? → (agent, mode loop) The same files the other tiles use: the ticked files, or the open file when nothing is ticked. The lookup runs again when the open file's text is loaded again.
+
+### Code
+- `web/src/components/NotedCode.tsx` (new, agent): `NotedCode({ text, lang, notes, ...CodeView props, flash, onJump, isFolded, onToggle })`; with no notes it is a plain `CodeView`.
+- `web/src/components/GuideNote.tsx` (agent): new `GuideControls({ view })`, the fold buttons and the Notes switch, used by Changes and Explore.
+- `web/src/pages/Explore.tsx` (agent): `useGuideView(context, undefined, file.dataUpdatedAt, setOpenFile)`, `NotedCode` in place of `CodeView`, `GuideControls` in the header, counts in the tree through `meta`, `guide` and `onJump` to the action panel.
+- `web/src/pages/Changes.tsx` (agent): uses `GuideControls`.
+- `test/ui-smoke.mjs` (agent): an Explore guide on one file.
+
+- Tests (browser smoke test, fake agent):
+  - Explore, open a file, Guide tab, Make guide → 3 note rows between the lines of the file, line numbers still in order.
+  - A link in a note marks the next note.
+  - The tree shows the note count on the file; Notes Off hides the notes.
+
+### BUILD notes
+- Landed in commit 4c2d904: `web/src/components/NotedCode.tsx::NotedCode`, `web/src/components/GuideNote.tsx` (`GuideControls`, `NoteCount`), `web/src/pages/Explore.tsx`, `web/src/components/CodeView.tsx` (focus guard), `test/ui-smoke.mjs` (5 Explore checks).
+- Bug review (Opus): no high or medium findings; 7 low, 4 fixed:
+  - A focus jump after clicks in two pieces did not scroll; the click guard now resets when the line is in another piece.
+  - A note on the last line of a file ending in a newline left an empty piece; the trailing empty line is dropped as on the server.
+  - A reused piece showed old code while highlighting; pieces are keyed by their whole range.
+  - The smoke test's Explore block failed on a reused home; it now clears old guides first.
+  - Also fixed: each piece had its own 12px padding; the padding now goes round the whole file.
+  - Not fixed: highlighting is decided per piece near 4000 lines; notes past the shown text are counted but not drawn; fold buttons act on the whole guide; the line-start check is weak.

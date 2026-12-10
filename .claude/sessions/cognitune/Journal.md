@@ -26,3 +26,7 @@
 - [2026-12-09 22:45] code: Phase 2/Step 3 [build] done: guide notes in the Changes diff, foldable and coloured by weight, the Guide tile and the Notes button; 150 tests and the browser smoke test pass; mode loop; bug review 7 fixed, 1 left (smoke test covers unified mode only); commit ccfc42e.
 - [2026-12-09 22:49] code: Phase 2/Step 3b [quick] done: guide code clean-up with no behaviour change (guide-source.ts, useGuideView, GuidePanel.tsx, shared weight, flag and row definitions); proof: 150 tests and the browser smoke test pass unchanged; mode loop; commit 8c406b6.
 - [2026-12-09 22:49] note: Resume point: Steps 1-3b done and committed locally, nothing pushed since v0.7.3; next is Step 4 (legend, filter, files in review order, map, the "code changed since" line), then 4b (steer) and 8; fake-agent test server on port 4797 and demo server on 4796 still running.
+- [2026-12-09 22:54] note: Release 0.8.0 (guide notes in Changes, steps 1-3b) on the user's word, ahead of plan Step 6; tag v0.8.0 pushed, extension installed in VS Code.
+- [2026-12-09 22:56] plan: (user) Step 7 (guide in Explore) moved up to come next, before Step 4.
+- [2026-12-10 06:45] plan: (user) Step 4b (steer for the guide) moved up to follow Step 7, before Step 4.
+- [2026-12-10 06:51] code: Phase 2/Step 7 [build] done: guide notes in Explore between pieces of the file view, shared Notes switch and counts; 150 tests and the browser smoke test pass; mode loop; bug review 4 fixed; commit 4c2d904.
