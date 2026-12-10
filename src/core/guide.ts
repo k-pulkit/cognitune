@@ -121,10 +121,10 @@ function titleFrom(body: string): string {
   return clip(first.replace(/[.:]$/, ""), 70) || clip(body.trim(), 70) || "Note";
 }
 
-const weightOf = (v: unknown): GuideWeight => (GUIDE_WEIGHTS.includes(v as GuideWeight) ? (v as GuideWeight) : "core");
+export const weightOf = (v: unknown): GuideWeight => (GUIDE_WEIGHTS.includes(v as GuideWeight) ? (v as GuideWeight) : "core");
 
 /** Known flags only, each once, at most two. */
-function flagsOf(v: unknown): GuideFlag[] {
+export function flagsOf(v: unknown): GuideFlag[] {
   const out: GuideFlag[] = [];
   for (const f of Array.isArray(v) ? v : []) {
     if (GUIDE_FLAGS.includes(f as GuideFlag) && !out.includes(f as GuideFlag) && out.length < 2) out.push(f as GuideFlag);
@@ -290,4 +290,120 @@ export function placeNotes(
     .filter((n) => !route.includes(n.id))
     .sort((a, b) => rank(a.file) - rank(b.file) || a.line - b.line);
   return { notes, route: [...route, ...keptRest.map((n) => n.id), ...rest.map((n) => n.id)] };
+}
+
+/** A note id not in `used`, as prefix + number; the id is added to `used`. */
+export function freshId(used: Set<string>, prefix: string): string {
+  let i = 1;
+  while (used.has(`${prefix}${i}`)) i++;
+  used.add(`${prefix}${i}`);
+  return `${prefix}${i}`;
+}
+
+/**
+ * The reader's asked notes and threads of the guide being replaced, on the new guide's notes.
+ *
+ * - An asked note goes to the line that still has its text (see `relocate`); it is dropped when the text is gone.
+ * - A thread stays on a note kept with the same id and line text (an update), else joins the note now on
+ *   the line where its note's text is, else becomes an asked note there holding the old note and its thread.
+ * - A clashing id gets a fresh one. Links of carried notes and replies follow the old notes to the new
+ *   note on the same line (Make again renumbers the model's notes); a link with no such note is dropped.
+ *   The model's own notes' links are left as they are.
+ *
+ * Asked notes may share a line with other notes, so lines are not marked taken here.
+ */
+export function carryReader(old: Guide, notes: GuideNote[], src: { lineText: LineText; linesIn: (file: string, side: Side) => number[] }): GuideNote[] {
+  const out = notes.map((n) => ({ ...n }));
+  const ids = new Set(out.map((n) => n.id));
+  const none = new Set<string>();
+  // Old note id -> the id of the note that stands for it now.
+  const was = new Map<string, string>();
+  const idFor = (id: string) => (ids.has(id) ? freshId(ids, "q") : (ids.add(id), id));
+  for (const o of old.notes) {
+    const line = relocate(o, src.linesIn(o.file, o.side), src.lineText, none);
+    if (o.asked) {
+      if (line === undefined) continue;
+      const id = idFor(o.id);
+      was.set(o.id, id);
+      out.push({ ...o, id, line });
+      continue;
+    }
+    const kept = out.find((n) => n.id === o.id && n.file === o.file && n.side === o.side && n.anchor === o.anchor && !n.asked);
+    const there = kept ?? (line === undefined ? undefined : out.find((n) => n.file === o.file && n.side === o.side && n.line === line && !n.asked));
+    if (there) was.set(o.id, there.id);
+    if (!o.thread?.length) continue;
+    if (kept) kept.thread = o.thread;
+    else if (there) there.thread = [...(there.thread ?? []), ...o.thread].slice(-GUIDE_THREAD_MAX);
+    else if (line !== undefined) {
+      const id = idFor(o.id);
+      was.set(o.id, id);
+      out.push({ ...o, id, line, asked: { question: o.thread[0].question } });
+    }
+  }
+  const fix = (ls: { to: string; label: string }[] | undefined, self: string) => {
+    const r: { to: string; label: string }[] = [];
+    for (const l of ls ?? []) {
+      const to = was.get(l.to);
+      if (to && to !== self && !r.some((x) => x.to === to)) r.push({ ...l, to });
+    }
+    return r;
+  };
+  return out.map((n, i) => {
+    const thread = n.thread?.map((t) => { const ls = fix(t.links, n.id); return { ...t, links: ls.length ? ls : undefined }; });
+    if (i < notes.length) return thread ? { ...n, thread } : n;
+    return { ...n, links: fix(n.links, n.id), thread };
+  });
+}
+
+/** At most this many questions on one note. */
+export const GUIDE_THREAD_MAX = 10;
+/** At most this many pointer notes per answer. */
+export const GUIDE_POINTERS_MAX = 3;
+
+/**
+ * The answer's pointer notes, checked against the code like a guide's own notes: a pointer on a line
+ * that is not shown is dropped. Ids are fresh ("q1", "q2", ...); `rename` maps the model's ids to them.
+ */
+export function placePointers(
+  raw: unknown, question: string,
+  o: { resolve: (rel: string) => string | undefined; lineText: LineText; used: Set<string> },
+): { notes: GuideNote[]; rename: Map<string, string> } {
+  const notes: GuideNote[] = [];
+  const rename = new Map<string, string>();
+  for (const r of Array.isArray(raw) ? raw : []) {
+    if (!r || typeof r !== "object" || notes.length >= GUIDE_POINTERS_MAX) continue;
+    const x = r as Record<string, unknown>;
+    const file = o.resolve(text(x.file, 500));
+    const line = int(x.line);
+    const body = text(x.text, 1500);
+    if (!file || !line || !body) continue;
+    const sides: Side[] = x.side === "old" ? ["old"] : x.side === "new" ? ["new"] : ["new", "old"];
+    const side = sides.find((sd) => o.lineText(file, sd, line) !== undefined);
+    if (!side) continue;
+    const id = freshId(o.used, "q");
+    const own = text(x.id, 40);
+    if (own) rename.set(own, id);
+    notes.push({
+      id, file, line, side,
+      anchor: (o.lineText(file, side, line) ?? "").trim().slice(0, ANCHOR_MAX),
+      title: clip(text(x.title, 300), 90) || titleFrom(body),
+      weight: "minor", flags: [], text: body, links: [],
+      asked: { question },
+    });
+  }
+  return { notes, rename };
+}
+
+/** The answer's links: to notes of the guide or to its own pointers, each once, at most 3. */
+export function answerLinks(raw: unknown, o: { known: Set<string>; rename: Map<string, string>; self?: string }): { to: string; label: string }[] {
+  const out: { to: string; label: string }[] = [];
+  for (const l of Array.isArray(raw) ? raw : []) {
+    if (!l || typeof l !== "object" || out.length >= 3) continue;
+    const x = l as Record<string, unknown>;
+    const id = text(x.to, 40);
+    const to = o.rename.get(id) ?? id;
+    if (!o.known.has(to) || to === o.self || out.some((y) => y.to === to)) continue;
+    out.push({ to, label: text(x.label, 120) || "Related" });
+  }
+  return out;
 }

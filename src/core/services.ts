@@ -14,7 +14,7 @@ import type {
 } from "./types.js";
 import { SHELF_KINDS } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
-import { depthOf, normalizeGuide, placeNotes, placeOrder } from "./guide.js";
+import { answerLinks, ANCHOR_MAX, carryReader, depthOf, GUIDE_THREAD_MAX, normalizeGuide, placeNotes, placeOrder, placePointers, weightOf, flagsOf, freshId } from "./guide.js";
 import { GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake } from "./guide-source.js";
 
 /**
@@ -998,6 +998,12 @@ export class Learn {
         : { ...placed, title: str(raw.title, 120), summary: str(raw.summary, 1500), order: raw.order };
     }
     if (made.notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
+    // The reader's questions on the guide this one replaces come along: the Update target, else the newest
+    // guide for exactly this code (Make again).
+    const before = updating
+      ? this.store.get(project.id, "guides", updating)
+      : this.store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+    if (before) made.notes = carryReader(normalizeGuide(before), made.notes, src);
     const saved = this.store.put(project.id, "guides", {
       id: newId(), projectId: project.id, createdAt: now(),
       title: made.title || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
@@ -1018,6 +1024,104 @@ export class Learn {
   }
 
   /**
+   * The reader's question while reading a guide: on selected lines (the answer becomes a note under the
+   * last one) or on a note (the answer joins its thread). The answer may add up to 3 pointer notes at
+   * other lines of the guide's files. The guide keeps its id; the answer is merged into the guide as it is
+   * saved when the job ends, so two questions asked together both land.
+   */
+  async guideAsk(
+    project: Project, guideId: string,
+    req: { question: string } & ({ file: string; side?: "old" | "new"; from: number; to: number } | { noteId: string }),
+  ): Promise<Guide> {
+    const saved = this.store.get(project.id, "guides", guideId);
+    if (!saved) throw new Error("guide not found");
+    const g = normalizeGuide(saved);
+    const question = (req.question ?? "").trim();
+    if (!question) throw new Error("ask a question");
+    if (question.length > 1000) throw new Error("the question is too long (at most 1000 characters)");
+    const diff = g.scope.kind === "diff" ? g.scope.diff : undefined;
+    const ws = new Workspace(project);
+    let same = false;
+    try {
+      same = guideKey(project, { files: g.scope.picked ?? g.scope.files, diff }) === g.scope.key;
+    } catch {
+      same = false;
+    }
+    if (!same) throw new Error("the code changed since this guide was made; update the guide first");
+    const src = guideSource(ws, { files: g.scope.files, diff }, (f) => this.bundle(ws, f));
+    const scope = diff ? "diff" : "files";
+
+    let about: string;
+    let file: string;
+    let place: { side: "old" | "new"; from: number; to: number } | undefined;
+    let note: GuideNote | undefined;
+    if ("noteId" in req) {
+      note = g.notes.find((n) => n.id === req.noteId);
+      if (!note) throw new Error("note not found");
+      if ((note.thread?.length ?? 0) >= GUIDE_THREAD_MAX) throw new Error(`this note has ${GUIDE_THREAD_MAX} questions already; ask on the lines instead`);
+      file = note.file;
+      const said = (note.thread ?? []).map((r) => `Q: ${r.question}\nA: ${r.answer}`).join("\n");
+      about = `note ${note.id} on ${ws.rel(note.file)}:${note.line} (${note.side}): ${note.title}\n${note.text}${said ? `\nEarlier questions on it:\n${said}` : ""}`;
+    } else {
+      file = ws.guard(req.file);
+      if (!g.scope.files.includes(file)) throw new Error("that file is not in this guide");
+      const side = req.side === "old" ? "old" : "new";
+      const from = Math.floor(Number(req.from)), to = Math.floor(Number(req.to));
+      if (!(from >= 1) || !(to >= from)) throw new Error("select the lines to ask about");
+      if (to - from + 1 > 80) throw new Error("select fewer lines (at most 80)");
+      const shown = src.linesIn(file, side).filter((l) => l >= from && l <= to);
+      if (!shown.length || src.lineText(file, side, to) === undefined) throw new Error("the selected lines are not in the guide's code");
+      place = { side, from, to };
+      about = `lines ${from}-${to} (${side}) of ${ws.rel(file)}:\n${shown.map((l) => `${l}| ${src.lineText(file, side, l)}`).join("\n")}`;
+    }
+    const whole = src.code;
+    const all = whole.length <= this.settings()["context.maxBytes"] && !Workspace.bundleCut(whole);
+    const code = all ? whole : src.codeFor([file]);
+    const raw = await this.ask(ws, T.guideAsk(scope), P.guideAskPrompt({
+      code, brief: g.summary, about, question,
+      notes: g.notes.map((n) => ({ id: n.id, file: ws.rel(n.file), line: n.line, weight: n.weight, title: n.title })),
+    }));
+    const answer = str(raw.text, 4000);
+    if (!answer) throw new Error("the model gave no answer; try again");
+
+    // Merged into the guide as saved now: another question may have finished during the model call.
+    const nowSaved = this.store.get(project.id, "guides", guideId);
+    if (!nowSaved) throw new Error("the guide was replaced or deleted while the question was being answered; ask again");
+    const cur = normalizeGuide(nowSaved);
+    const used = new Set(cur.notes.map((n) => n.id));
+    const byRel = new Map(src.files.map((f) => [ws.rel(f), f]));
+    const { notes: pointers, rename } = placePointers(raw.pointers, question, {
+      // With only the asked file sent, a pointer elsewhere would name lines the model never saw.
+      resolve: (rel) => { const f = byRel.get(rel.replace(/^\.\//, "")); return f && (all || f === file) ? f : undefined; },
+      lineText: src.lineText, used,
+    });
+    const known = new Set([...used]);
+    let notes: GuideNote[];
+    if (note) {
+      const target = cur.notes.find((n) => n.id === note!.id);
+      if (!target) throw new Error("the note is gone from this guide");
+      // Another question on this note may have finished during the model call.
+      if ((target.thread?.length ?? 0) >= GUIDE_THREAD_MAX) throw new Error(`this note has ${GUIDE_THREAD_MAX} questions already; ask on the lines instead`);
+      const links = answerLinks(raw.links, { known, rename, self: target.id });
+      const reply = { question, answer, at: now(), links: links.length ? links : undefined };
+      notes = cur.notes.map((n) => (n.id === target.id ? { ...n, thread: [...(n.thread ?? []), reply].slice(-GUIDE_THREAD_MAX) } : n));
+    } else {
+      const id = freshId(used, "q");
+      const links = answerLinks(raw.links, { known, rename, self: id });
+      const asked: GuideNote = {
+        id, file, line: place!.to, side: place!.side,
+        anchor: (src.lineText(file, place!.side, place!.to) ?? "").trim().slice(0, ANCHOR_MAX),
+        title: str(raw.title, 90) || "Your question",
+        weight: weightOf(raw.weight), flags: flagsOf(raw.flags),
+        text: answer, links,
+        asked: { question, lines: [place!.from, place!.to] },
+      };
+      notes = [...cur.notes, asked];
+    }
+    return this.store.put(project.id, "guides", { ...cur, notes: [...notes, ...pointers] });
+  }
+
+  /**
    * What an update of an older guide keeps: the notes in files whose code the model would see unchanged
    * (same fingerprint), and which files must go back to the model. Undefined means "make it whole": the
    * old guide is gone, has no fingerprints (made before they existed), covers other files, or every file changed.
@@ -1031,7 +1135,8 @@ export class Learn {
     if (changed.length === files.length) return undefined;
     const gone = new Set(changed);
     // A file with the same fingerprint shows the same numbered code, so its notes' lines still hold.
-    const kept = old.notes.filter((n) => !gone.has(n.file)).map((n) => ({ ...n, links: n.links.filter((l) => !gone.has(old.notes.find((x) => x.id === l.to)?.file ?? "")) }));
+    // The reader's asked notes are not the model's: carryReader puts them back after the model call.
+    const kept = old.notes.filter((n) => !n.asked && !gone.has(n.file)).map((n) => ({ ...n, links: n.links.filter((l) => !gone.has(old.notes.find((x) => x.id === l.to)?.file ?? "")) }));
     // Too little room left for new notes under the depth's cap: better made again whole.
     if (max - kept.length < GUIDE_MIN_NOTES) return undefined;
     const ids = new Set(kept.map((n) => n.id));

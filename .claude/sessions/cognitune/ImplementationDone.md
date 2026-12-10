@@ -506,3 +506,51 @@ Bug review (Opus), 10 findings:
 - Low, not fixed: the guides list runs `guideKey` per guide (a git diff for working-tree guides). A cost,
   not a bug; revisit if the Library gets slow.
 159 tests and the browser smoke test pass.
+# Implementation (in progress) — cognitune
+
+## Phase 2 / Step 12 [build]: the Guide pane at narrow widths
+
+Status: CLOSE.
+Design: [guide § How a note looks](design/guide.md#how-a-note-looks)
+
+### SPEC
+
+1. What "narrow" breaks: at the right pane's 300px minimum the pane itself is fine; in a narrow window
+   (800px, a VS Code side panel) the fixed panes do not shrink, so the code in the middle gets about
+   160px and each note wraps one word per line; at 560px the action panel is cut off. (agent, mode loop)
+2. Fix: panes fit the window. The fixed pane shrinks toward its `min` to leave `restMin` for the other
+   pane; a collapsible pane folds to its rail (hover to peek) while there is no room, not saved as the
+   user's choice. The note header wraps its flags below a title of at least 8rem. (agent, mode loop)
+
+### Code
+
+- `web/src/components/Split.tsx::Split`: new prop `restMin` (default 260); a ResizeObserver measures
+  the split; `width = min(size, max(min, avail - restMin))`; `tight = collapsible && avail - min < restMin`;
+  `folded = collapsed || tight`; the peek width fits the window; a drag starts from the drawn width.
+- `web/src/pages/Explore.tsx`, `web/src/pages/Changes.tsx`: the tree split gets `restMin={580}` (code
+  plus panel), the panel split `restMin={240}`.
+- `web/src/components/GuideNote.tsx::GuideNoteRow`: header `flex-wrap`, title `min-w-[8rem] basis-0`.
+- Test: `test/ui-smoke.mjs`, Explore guide at 800px: the tree folds, the Guide pane stays, a note's
+  title is at least 120px wide.
+- Added mid-step at the user's request: the brief renders as markdown with cited `file:line` places as
+  links (`GuidePanel.tsx::Brief`, nearest note, else open the file; Ctrl/Cmd-click opens the editor in
+  VS Code), the prompt asks for such citations, and a long steer shows two lines with Show more
+  (`GuidePanel.tsx::Steer`). `resolveCited` moved from Lens.tsx to `web/src/lib/lines.ts`.
+
+### BUILD notes
+
+Commit 66c71de. Main code: `web/src/components/Split.tsx::Split` (`restMin`, `fits`, `tight`, `folded`),
+`web/src/components/GuideNote.tsx::GuideNoteRow` header, `web/src/components/GuidePanel.tsx::Brief`, `::Steer`.
+
+Bug review (Opus), 7 findings on the Split part:
+- Medium, fixed: "[" / "]" while folded for lack of room saved a fold the user could not see; now it
+  toggles the peek and saves nothing.
+- Medium, fixed: `openSignal` (Lens) did nothing while folded for lack of room; now it peeks the pane.
+- Low, fixed: the default `restMin` changed every split in the app; it is now 0 (old behaviour) and
+  only Explore and Changes opt in.
+- Low, fixed: a drag past the room cap grew the saved size; the drag is capped. A stale peek after the
+  pane is inline again is cleared. The peek can no longer be wider than the split.
+- Low, kept: a drag while the pane is fitted saves the fitted width (the user did drag).
+The brief and steer additions came after the review; covered by the smoke test (brief link goes to
+its note), not reviewed separately.
+159 tests and the browser smoke test pass (new checks: 800px window, brief link).

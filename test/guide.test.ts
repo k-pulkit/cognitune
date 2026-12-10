@@ -5,15 +5,15 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Agent } from "../src/core/agent/index.js";
 import { FakeAgent } from "../src/core/agent/fake.js";
-import { depthOf, normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
-import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey } from "../src/core/guide-source.js";
+import { carryReader, depthOf, normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
+import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey, olderGuide } from "../src/core/guide-source.js";
 import { Learn } from "../src/core/services.js";
 import { check } from "../src/core/model.js";
 import { guide as guideTask } from "../src/core/tasks.js";
 import { GUIDE_DEPTH, guidePrompt, guideSystem } from "../src/core/prompts.js";
 import { createApi } from "../src/server/app.js";
 import { Store } from "../src/core/store.js";
-import type { Guide, Project } from "../src/core/types.js";
+import type { Guide, GuideNote, Project } from "../src/core/types.js";
 import { Workspace } from "../src/core/workspace.js";
 
 const PATCH = `diff --git a/a.ts b/a.ts
@@ -244,6 +244,40 @@ describe("placing notes", () => {
       note({ id: "n4", side: "new", line: 3 }),
     ], ["n4"], o);
     expect(route).toEqual(["n4", "n3", "n2", "n1"]);
+  });
+});
+
+describe("the reader's notes over new code", () => {
+  const code = ["a1", "a2", "a3", "a4"];
+  const src = { lineText: (_f: string, _s: string, l: number) => code[l - 1], linesIn: () => [1, 2, 3, 4] };
+  const n = (id: string, line: number, more: Partial<GuideNote> = {}): GuideNote =>
+    ({ id, file: "a.ts", side: "new", line, anchor: code[line - 1], title: id, weight: "core", flags: [], text: id, links: [], ...more });
+  const reply = (q: string, to?: string) => ({ question: q, answer: "A", at: "t", links: to ? [{ to, label: "see" }] : undefined });
+
+  it("Make again: carried links follow old notes to the note now on their line; the model's links stay", () => {
+    const old = { notes: [
+      n("n1", 3),
+      n("n2", 1, { thread: [reply("on a1", "n1")] }),
+      n("n3", 4, { thread: [reply("on a4")] }),
+      n("q1", 2, { asked: { question: "a2?" }, links: [{ to: "n1", label: "x" }, { to: "n3", label: "y" }] }),
+    ] } as unknown as Guide;
+    // The model renumbered: the note on "a3" is n3 now, and n2 links to that new n3.
+    const made = [n("n1", 2), n("n2", 1, { links: [{ to: "n3", label: "next" }] }), n("n3", 3)];
+    const out = carryReader(old, made, src);
+    const by = (id: string) => out.find((x) => x.id === id)!;
+    expect(by("n2").links.map((l) => l.to)).toEqual(["n3"]);
+    expect(by("n2").thread![0].links!.map((l) => l.to)).toEqual(["n3"]);
+    // Old n3's thread had no note left on "a4": it is an asked note with a fresh id.
+    const a4 = out.find((x) => x.anchor === "a4")!;
+    expect([a4.id, a4.asked?.question]).toEqual(["q1", "on a4"]);
+    const asked = out.find((x) => x.asked?.question === "a2?")!;
+    expect([asked.id, asked.links.map((l) => l.to)]).toEqual(["q2", ["n3", "q1"]]);
+  });
+
+  it("the older view keeps an asked note on a line that has a guide note", () => {
+    const g = { notes: [n("n1", 1), n("n2", 3), n("q1", 3, { asked: { question: "?" } })], route: ["n1", "n2"] } as unknown as Guide;
+    const { guide, hidden } = olderGuide(g, src);
+    expect([guide.notes.map((x) => x.id), hidden]).toEqual([["n1", "n2", "q1"], 0]);
   });
 });
 
@@ -635,6 +669,83 @@ describe("guide key and routes", () => {
     // The job read the guide unshelved; the guide was shelved before the lens was saved.
     const lens = await learn.lens(project, { kind: "custom", question: "q", files: [f("a.ts")], guide: { ...g1, shelf: undefined } });
     expect(store.get(project.id, "lenses", lens.id)!.shelf).toBe(shelf);
+  });
+
+  it("ask on lines: the answer is a note under the last line, with a pointer it links to; the guide keeps its id", async () => {
+    const learn = new Learn(store, new FakeAgent());
+    const g = await learn.guide(project, { files: [f("a.ts")] });
+    const after = await learn.guideAsk(project, g.id, { file: f("a.ts"), side: "new", from: 2, to: 3, question: "why two?" });
+    expect(after.id).toBe(g.id);
+    const asked = after.notes.filter((n) => n.asked);
+    const answer = asked.find((n) => n.asked!.lines)!;
+    expect([answer.line, answer.asked, answer.text, answer.anchor]).toEqual([3, { question: "why two?", lines: [2, 3] }, "Fake answer to: why two?", "a3"]);
+    const pointer = asked.find((n) => !n.asked!.lines)!;
+    expect([pointer.line, pointer.weight, pointer.asked]).toEqual([1, "minor", { question: "why two?" }]);
+    expect(answer.links.map((l) => l.to)).toEqual([pointer.id, "n1"]);
+    // Asked notes are not in the reading route, and the guide's own notes are unchanged.
+    expect(after.route).toEqual(g.route);
+    expect(store.get(project.id, "guides", g.id)!.notes).toHaveLength(g.notes.length + 2);
+  });
+
+  it("ask on a note: the answer joins its thread, at most 10; bad asks are refused", async () => {
+    const learn = new Learn(store, new FakeAgent());
+    const g = await learn.guide(project, { files: [f("a.ts")] });
+    const after = await learn.guideAsk(project, g.id, { noteId: "n1", question: "what is a1?" });
+    const n1 = after.notes.find((n) => n.id === "n1")!;
+    expect(n1.thread!.map((r) => [r.question, r.answer])).toEqual([["what is a1?", "Fake answer to: what is a1?"]]);
+    expect(n1.thread![0].links!.length).toBeGreaterThan(0);
+    for (let i = 1; i < 10; i++) await learn.guideAsk(project, g.id, { noteId: "n1", question: `q${i}` });
+    await expect(learn.guideAsk(project, g.id, { noteId: "n1", question: "one more" })).rejects.toThrow(/10 questions/);
+    await expect(learn.guideAsk(project, g.id, { noteId: "nope", question: "x" })).rejects.toThrow(/note not found/);
+    await expect(learn.guideAsk(project, g.id, { file: f("a.ts"), from: 1, to: 81, question: "x" })).rejects.toThrow(/fewer lines/);
+    await expect(learn.guideAsk(project, g.id, { file: f("b.ts"), from: 1, to: 1, question: "x" })).rejects.toThrow(/not in this guide/);
+    await expect(learn.guideAsk(project, g.id, { file: f("a.ts"), from: 9, to: 9, question: "x" })).rejects.toThrow(/not in the guide's code/);
+    await expect(learn.guideAsk(project, g.id, { file: f("a.ts"), from: 1, to: 1, question: " " })).rejects.toThrow(/ask a question/);
+    edit("a.ts", "a1\nchanged\na3\na4\n");
+    await expect(learn.guideAsk(project, g.id, { file: f("a.ts"), from: 1, to: 1, question: "x" })).rejects.toThrow(/update the guide first/);
+  });
+
+  it("asked notes and threads are kept by Make again and by Update after an edit", async () => {
+    const learn = new Learn(store, new FakeAgent());
+    const sel = { files: [f("a.ts")] };
+    const g1 = await learn.guide(project, sel);
+    await learn.guideAsk(project, g1.id, { file: f("a.ts"), from: 4, to: 4, question: "and a4?" });
+    // Make again on the same code: the new guide has the asked notes.
+    const g2 = await learn.guide(project, sel);
+    expect(g2.notes.filter((n) => n.asked).map((n) => [n.line, n.asked!.question])).toEqual([[4, "and a4?"], [1, "and a4?"]]);
+    await learn.guideAsk(project, g2.id, { noteId: "n1", question: "about a1" });
+    await learn.guideAsk(project, g2.id, { noteId: "n3", question: "about a3" });
+    // Three lines added on top: the guide's own notes land on the new lines 1-3, so the threads of n1 ("a1")
+    // and n3 ("a3") have no note on their lines any more and become asked notes there.
+    edit("a.ts", "x\ny\nz\na1\na2\na3\na4\n");
+    const g3 = await learn.guide(project, { ...sel, update: g2.id });
+    expect(store.get(project.id, "guides", g2.id)).toBeUndefined();
+    const asked = g3.notes.filter((n) => n.asked).map((n) => [n.anchor, n.line, n.asked!.question, n.thread?.map((r) => r.question)]);
+    // The threads first (in the old guide's note order), then the asked notes; each answer's pointer sat on "a1".
+    expect(asked).toEqual([
+      ["a1", 4, "about a1", ["about a1"]],
+      ["a3", 6, "about a3", ["about a3"]],
+      ["a4", 7, "and a4?", undefined],
+      ["a1", 4, "and a4?", undefined],
+      ["a1", 4, "about a1", undefined],
+      ["a1", 4, "about a3", undefined],
+    ]);
+    // Links point only at notes that exist.
+    const ids = new Set(g3.notes.map((n) => n.id));
+    expect(g3.notes.every((n) => n.links.every((l) => ids.has(l.to)) && (n.thread ?? []).every((r) => (r.links ?? []).every((l) => ids.has(l.to))))).toBe(true);
+    expect(new Set(g3.notes.map((n) => n.id)).size).toBe(g3.notes.length);
+  });
+
+  it("ask routes: start a job for lines or a note; unknown guide or note is a 404", async () => {
+    const api = createApi(store);
+    const learn = new Learn(store, new FakeAgent());
+    const g = await learn.guide(project, { files: [f("a.ts")] });
+    const post = (path: string, b: unknown) => api.request(`/projects/${project.id}${path}`, { method: "POST", body: JSON.stringify(b), headers: { "content-type": "application/json" } });
+    expect((await post(`/guides/${g.id}/ask`, { file: f("a.ts"), from: 1, to: 2, question: "q" })).status).toBe(202);
+    expect((await post(`/guides/${g.id}/notes/n1/ask`, { question: "q" })).status).toBe(202);
+    expect((await post(`/guides/${g.id}/notes/zz/ask`, { question: "q" })).status).toBe(404);
+    expect((await post(`/guides/nope/ask`, { file: f("a.ts"), from: 1, to: 2, question: "q" })).status).toBe(404);
+    expect((await post(`/guides/${g.id}/ask`, { file: f("a.ts"), from: 1, to: 2 })).status).toBe(400);
   });
 
   it("files: an edit changes the key", () => {

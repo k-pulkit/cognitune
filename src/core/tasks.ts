@@ -300,6 +300,25 @@ export const guide = (scope: "diff" | "files", depth: GuideDepth = "standard") =
     })).describe("every file once, in the order to review them").optional(),
   }));
 
+/** An answer to the reader's question while reading a guide, with up to 3 pointer notes elsewhere. */
+export const guideAsk = (scope: "diff" | "files") =>
+  task("guideAsk", P.guideAskSystem(scope), z.object({
+    title: s("the answer in 3-8 words, as a plain statement"),
+    weight: z.enum(GUIDE_WEIGHTS).describe("as for a guide note").optional(),
+    flags: z.array(z.string()).describe(`0-2 items from: ${GUIDE_FLAGS.join(", ")}`).optional(),
+    text: s("markdown, the answer: 1-5 short sentences"),
+    links: z.array(z.object({ to: s("the id of a note in NOTES or of one of your pointers"), label: s("why to go there, 3-8 words") }))
+      .describe("0-3 items").optional(),
+    pointers: z.array(z.object({
+      id: s("p1, p2, p3"),
+      file: s("relative/path, exactly as in the FILE header"),
+      side: z.enum(["old", "new"]).describe("as for a guide note").optional(),
+      line: line("the line the pointer sits under"),
+      title: opt("3-8 words"),
+      text: s("markdown, 1-2 sentences: what this place has to do with the answer"),
+    })).describe("0-3 other places the answer needs the reader to see; none when the asked lines are enough").optional(),
+  }));
+
 // ---- walkthrough ----------------------------------------------------------------------------
 
 export const walk = () =>

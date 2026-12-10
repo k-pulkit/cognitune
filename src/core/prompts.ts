@@ -531,6 +531,45 @@ ${kept.notes.map((n) => `- ${n.id} [${n.weight}] ${n.file}:${n.line} ${n.title}`
   return `${steer ? `THE READER'S STEER:\n${steer}\n\n` : ""}${keptPart}CODE:\n${code}`;
 }
 
+export function guideAskSystem(scope: "diff" | "files"): string {
+  return `A reader is going through a reading guide for ${scope === "diff" ? "a code change" : "some files"} and asks a question about
+some lines (or about one of the guide's notes). The code is shown as for the guide: ${scope === "diff"
+    ? "rows with the OLD and NEW line numbers, a sign, then \"|\" and the text"
+    : "each line with its number before \"|\""}.
+Answer the question directly, for this reader, in 1-5 short sentences. The answer is shown as a note under the
+asked lines; the reader sees the code, so do not repeat it.
+- When the answer depends on code elsewhere (where a value comes from, who calls this, what a test checks), add up
+  to 3 pointers: each sits under one shown line of any FILE and says in 1-2 sentences what that place has to do
+  with the answer. Link to them from the answer. No pointers when the asked lines are enough.
+- links may also name notes in NOTES by id.
+- A pointer names a line that is shown, with the number from the right column${scope === "diff" ? ' (side "new" unless the line was deleted)' : ""}.
+- If the code does not answer the question, say so and say what would.
+${READABLE}
+${STYLE}`;
+}
+
+export function guideAskPrompt(o: {
+  code: string; brief: string;
+  notes: { id: string; file: string; line: number; weight: string; title: string }[];
+  /** What the question is about: the asked lines, or the note and its thread so far. */
+  about: string; question: string;
+}): string {
+  return `THE GUIDE'S BRIEF:
+${o.brief}
+
+NOTES (id [weight] file:line title):
+${o.notes.map((n) => `- ${n.id} [${n.weight}] ${n.file}:${n.line} ${n.title}`).join("\n") || "(none)"}
+
+ASKED ABOUT:
+${o.about}
+
+THE READER'S QUESTION:
+${o.question}
+
+CODE:
+${o.code}`;
+}
+
 // ---- walkthrough --------------------------------------------------------------
 
 export function walkSystem(): string {

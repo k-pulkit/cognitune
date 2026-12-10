@@ -109,9 +109,10 @@ export function olderGuide(g: Guide, source: Pick<GuideSource, "lineText" | "lin
   const stays = (n: GuideNote) => source.lineText(n.file, n.side, n.line)?.trim().slice(0, ANCHOR_MAX) === n.anchor;
   const order = [...g.notes].sort((a, b) => Number(!stays(a)) - Number(!stays(b)));
   for (const n of order) {
-    const line = relocate(n, source.linesIn(n.file, n.side), source.lineText, taken);
+    // The reader's asked notes share lines with guide notes, so they neither take nor need a free line.
+    const line = relocate(n, source.linesIn(n.file, n.side), source.lineText, n.asked ? new Set() : taken);
     if (line === undefined) continue;
-    taken.add(`${n.file}\n${n.side}\n${line}`);
+    if (!n.asked) taken.add(`${n.file}\n${n.side}\n${line}`);
     kept.push(line === n.line ? n : { ...n, line });
   }
   // Back in the guide's own order.

@@ -530,6 +530,22 @@ export interface GuideNote {
   text: string;
   /** Other notes this one leads to, by id. */
   links: { to: string; label: string }[];
+  /**
+   * Set on a note the reader asked for: the answer to a question on selected lines (or a pointer the
+   * answer added elsewhere). `lines` is the selected range; the note sits under its last line.
+   */
+  asked?: { question: string; lines?: [number, number] };
+  /** Questions the reader asked on this note, oldest first, with their answers. */
+  thread?: GuideReply[];
+}
+
+/** One question on a note and its answer. */
+export interface GuideReply {
+  question: string;
+  answer: string;
+  at: string;
+  /** Notes the answer points to (existing notes or pointer notes it added). */
+  links?: { to: string; label: string }[];
 }
 
 /**

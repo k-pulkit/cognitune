@@ -249,6 +249,19 @@ export class FakeAgent implements Agent {
           route: at.map((_, i) => `n${i + 1}`),
         };
       }
+      case "guideAsk": {
+        // The answer links to the first note named, and adds one pointer at line 1 of the asked file.
+        const q = /THE READER'S QUESTION:\n(.*)/.exec(prompt)?.[1] ?? "";
+        const asked = /^ASKED ABOUT:\n(?:lines \d+-\d+ \(\w+\) of |note \S+ on )([^\s:]+)/m.exec(prompt)?.[1] ?? file;
+        const firstNote = /^- (\S+) \[/m.exec(prompt)?.[1];
+        return {
+          title: "Fake answer",
+          weight: "core",
+          text: `Fake answer to: ${q}`,
+          links: [{ to: "p1", label: "Where it starts" }, ...(firstNote ? [{ to: firstNote, label: "The guide's note" }] : [])],
+          pointers: [{ id: "p1", file: asked, side: "new", line: 1, title: "Fake pointer", text: "Fake pointer text." }],
+        };
+      }
       case "walk":
         return {
           blocks: [

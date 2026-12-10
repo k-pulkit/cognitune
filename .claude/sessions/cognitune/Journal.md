@@ -37,3 +37,6 @@
 - [2026-12-10 09:05] code: Phase 2/Step 4 [build] done: Guide tab legend filter, file order, reading order and code changed since, commit 8a5195a; 154 tests and the browser smoke test pass; mode loop; bug review 5 fixed.
 - [2026-12-10 09:33] code: Phase 2/Step 8 [build] done: notes follow moved lines, Update sends only changed files, Make again keeps the lens, commit d237b07; 156 tests and the browser smoke test pass; mode loop; bug review 8 fixed.
 - [2026-12-10 09:46] code: (groklab) Phase 2/Step 5 [build] done: Library Guides tab, shelves, lens shelved and deleted with its guide; 159 tests and smoke pass; mode loop; bug review 9 fixed, 1 noted.
+- [2026-12-10 15:40] plan: (user) Plan refined: Step 12 fixes the Guide pane at narrow widths; Steps 10 and 11 add asking on selected code lines or a note, answers as notes kept by Update and Make again; releases stay for later.
+- [2026-12-10 15:40] decision: (user) a question on selected code lines becomes a new note there; the selection is in one file, the answer may link notes and add up to 3 pointer notes elsewhere; any note takes follow-up questions as a thread.
+- [2026-12-10 15:55] code: (groklab) Phase 2/Step 12 [build] done: panes fit narrow windows, note headers wrap, brief links cited lines, long steer folds; 159 tests and smoke pass; mode loop; bug review 6 fixed.

@@ -14,6 +14,7 @@ Mock-ups: https://claude.ai/artifact/DSZBAvRoA6zFcYBEfe8w8P
 - [Changed code](#changed-code)
 - [Linked lens](#linked-lens)
 - [Shelves](#shelves)
+- [Ask while reading](#ask-while-reading)
 - [The cache key](#the-cache-key)
 - [Errors and limits](#errors-and-limits)
 - [Tests](#tests)
@@ -240,6 +241,61 @@ unshelved views in the Library's Guides tab. The shelving model gets, per guide:
 brief, the files, and the titles of its Attention and Core notes. A linked lens is not shelved on
 its own: it shows nested under its guide's row, on the guide's shelf.
 
+## Ask while reading
+
+**Who it's for:** a reader in the middle of a guide who has a question about the code in front of them.
+**How we'll know it worked:** they select lines, ask, and a note with the answer appears under those
+lines within one model call; it is still there after Update or Make again.
+
+**Two ways to ask.**
+- **On a selection.** Select one or more lines in a guided diff (Changes) or file (Explore). An
+  "Ask about these lines" button appears beside the selection, the same pattern as the lens's
+  "redo this part" (`web/src/components/Revise.tsx`). The answer becomes a new note under the last
+  selected line.
+- **On a note.** Each note, unfolded, has an "Ask about this" box. The answer is added under the note
+  as a short thread: your question, then the answer. More questions add to the same thread.
+
+**Select code, answer anywhere.** You drag over lines of code, as you would to copy them; you do not
+pick files. Those lines sit in one file and on one side of a diff; a selection
+that crosses files is refused ("select lines in one file"). The answer can reach further than the
+selection when the question needs it:
+- It can link to existing notes anywhere in the guide, with a label, like any note's links.
+- It can add up to 3 short pointer notes at other lines in the guide's files ("this is where the value
+  comes from"), each marked "you asked" and linked from the answer, so the map shows the path.
+
+**What the model sees.** The selected lines (or the note's line and text), about 40 lines of code
+around them, the guide's brief, every note's id, file, line and title, and the code of the guide's
+other files (as the guide itself was made from, within the same size cap; past the cap, only the
+selected file and the note titles). One model call, no cache. The answer is a few sentences of
+markdown with a 3-8 word title, a weight, up to 2 flags and its links; pointer notes have the same
+shape. Pointer notes are placed and checked like the guide's own notes (`placeNotes`); one that misses
+its line is dropped, and the answer still stands.
+
+**Data.**
+- `GuideNote` gains `asked?: { question: string; lines?: [number, number] }`: set on a note made from
+  a selection; `lines` is the selected range, shown as a bar beside those lines when the note is open.
+- `GuideNote` gains `thread?: { question: string; answer: string; at: string }[]`: questions asked on
+  the note, oldest first. At most 10 per note.
+- An asked note draws in the note style with a "you asked" mark. The legend, the weight filter, the
+  counts and the map treat it as a note. It is not in the reading route unless it links to a note there.
+
+**Kept by Update and Make again.** Asked notes and threads are the reader's, so neither is lost:
+- Update keeps them as it keeps unchanged notes; an asked note in a changed file is found again by its
+  line text (`relocate`), and hidden if the text is gone.
+- Make again carries every asked note and every thread to the new guide the same way; a thread on a
+  note the new guide does not have moves to an asked note at that line.
+
+**Routes.**
+- `POST /guides/:id/ask` `{ file, side, from, to, question }` → a job; its result is the updated guide.
+- `POST /guides/:id/notes/:noteId/ask` `{ question }` → a job; the same.
+- Both refuse a guide whose code changed since (the lines may not match): "Update the guide first."
+
+Asked notes go to the end of the guide's map and are not added to the reading route. An answer on a
+note may also link to notes and add pointer notes, the same way as an answer on a selection.
+
+**Errors and limits.** Question at most 1000 characters. A selection over 80 lines is refused ("select
+fewer lines"). A selection on lines with no guide yet: the button is not shown.
+
 ## The cache key
 
 The key answers one question: is this guide still about the code on the screen?
@@ -274,6 +330,5 @@ and can still be opened. The last phase step keeps its notes where their lines s
 
 ## Later
 
-- Answer a note with a follow-up question.
 - A drawn graph for guides with many linked places.
 - Quiz or cards made from a guide.
