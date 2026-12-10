@@ -41,3 +41,4 @@
 - [2026-12-10 15:40] decision: (user) a question on selected code lines becomes a new note there; the selection is in one file, the answer may link notes and add up to 3 pointer notes elsewhere; any note takes follow-up questions as a thread.
 - [2026-12-10 15:55] code: (groklab) Phase 2/Step 12 [build] done: panes fit narrow windows, note headers wrap, brief links cited lines, long steer folds; 159 tests and smoke pass; mode loop; bug review 6 fixed.
 - [2026-12-10 16:10] code: Phase 2/Step 10 [build] done: ask on selected lines or a note, pointer notes, carried through Update and Make again; 165/165 tests (4 skipped), smoke ok; mode loop; bug review 6 fixed, 2 kept.
+- [2026-12-10 16:29] code: Phase 2/Step 11 [build] done: Ask about these lines on a selection in Explore and Changes, Ask about this and threads on notes, you-asked mark and line bar; 165/165 tests (4 skipped), smoke ok; mode loop; bug review 5 fixed.
