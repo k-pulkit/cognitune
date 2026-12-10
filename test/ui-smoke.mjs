@@ -335,6 +335,12 @@ await shot("9-changes");
   await shot("15-guide-asked");
   await page.getByRole("button", { name: "Off", exact: true }).click();
   ok((await notes.count()) === 0 && (await page.locator(".code-view").count()) === 1, "explore: Notes off shows the plain file");
+  // Activity: a guide question's row opens the guide where it shows.
+  await page.goto(`${url}/p/${pid}/today`);
+  await page.getByTitle("Activity: running and recent model jobs").click();
+  await page.getByRole("button", { name: /Question · What does this do\?/ }).first().click();
+  await page.waitForURL(/\/explore\?.*do=guide/, { timeout: 10000 });
+  ok(true, "activity: a guide question opens its guide");
 }
 // Fold the file tree, peek it by hovering the rail, pin it back
 await page.goto(`${url}/p/${pid}/explore`);

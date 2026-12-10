@@ -83,6 +83,11 @@ function jobLink(pid: string, j: Job): string | null {
     const page = j.targetKind && KIND_PAGE[j.targetKind];
     return j.target && page ? `/p/${pid}/${page}/${j.target}` : null;
   }
+  // A guide (made, or asked about): its result is the guide, and a question's target is the guide asked.
+  if (j.kind === "guide") {
+    const id = j.status === "done" ? j.resultId : j.target;
+    return id ? `/p/${pid}/guide/${id}` : null;
+  }
   if (j.status === "done" && j.resultId && RESULT_PAGE[j.kind]) return `/p/${pid}/${RESULT_PAGE[j.kind]}/${j.resultId}`;
   if (j.target && TARGET_PAGE[j.kind]) return `/p/${pid}/${TARGET_PAGE[j.kind]}/${j.target}`;
   return null;

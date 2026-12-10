@@ -560,7 +560,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const b = await body<{ file?: string; side?: "old" | "new"; from?: number; to?: number; question?: string }>(c);
     if (!b.file || !b.question?.trim()) return fail(c, 400, "pick lines and ask a question");
     const req = { file: b.file, side: b.side, from: Number(b.from), to: Number(b.to), question: b.question };
-    return startJob(c, "guide", p, (l) => l.guideAsk(p, id, req), { label: `Question · ${clip(b.question, 50)}` });
+    return startJob(c, "guide", p, (l) => l.guideAsk(p, id, req), { label: `Question · ${clip(b.question, 50)}`, target: id });
   });
   /** A question on one note of a guide: the answer joins the note's thread. */
   api.post("/projects/:pid/guides/:id/notes/:noteId/ask", async (c) => {
@@ -572,7 +572,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     if (!g.notes.some((n) => n.id === noteId)) return fail(c, 404, "note not found");
     const b = await body<{ question?: string }>(c);
     if (!b.question?.trim()) return fail(c, 400, "ask a question");
-    return startJob(c, "guide", p, (l) => l.guideAsk(p, id, { noteId, question: b.question! }), { label: `Question · ${clip(b.question, 50)}` });
+    return startJob(c, "guide", p, (l) => l.guideAsk(p, id, { noteId, question: b.question! }), { label: `Question · ${clip(b.question, 50)}`, target: id });
   });
 
   crud("threads", "threads");

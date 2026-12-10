@@ -28,6 +28,7 @@ import { TutorPage } from "./pages/Tutor";
 import { WalkPage } from "./pages/Walk";
 import { HuntPage } from "./pages/Hunt";
 import { PathPage, PathsPage } from "./pages/Paths";
+import { GuideOpenPage } from "./pages/GuideOpen";
 
 // The map pulls in d3-force; load it only when opened.
 const MapPage = lazy(() => import("./pages/Map").then((m) => ({ default: m.MapPage })));
@@ -100,6 +101,7 @@ const router = createBrowserRouter([
             { path: "library", element: <LibraryPage /> },
             { path: "progress", element: <ProgressPage /> },
             { path: "lens/:id", element: <LensPage /> },
+            { path: "guide/:id", element: <GuideOpenPage /> },
             { path: "quiz/:id", element: <QuizPage /> },
             { path: "practice/:id", element: <Suspense fallback={null}><PracticePage /></Suspense> },
           ],

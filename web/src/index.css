@@ -137,7 +137,10 @@ body {
 :root[data-read="serif"] .read code, :root[data-read="serif"] .prose-g :not(pre) > code { font-size: 0.84em; }
 .md-inline strong, .read strong { font-weight: 600; }
 /* A guide note sits between code rows: the interface font, one step below the code's 13px. */
-:root .guide-note .prose-g.guide-note-text { font-family: theme(fontFamily.sans); font-size: 12px; line-height: 1.5; letter-spacing: 0; }
+/* Notes read at the same size as the guide's brief (.prose-g): 16px, 17px with the serif reading font. */
+.guide-note { font-size: 16px; }
+:root[data-read="serif"] .guide-note { font-size: 17px; }
+:root .guide-note .prose-g.guide-note-text { font-family: theme(fontFamily.sans); font-size: inherit; line-height: 1.6; letter-spacing: 0; }
 :root .guide-note .prose-g.guide-note-text > * + * { margin-top: 0.4em; }
 :root .guide-note .prose-g.guide-note-text :not(pre) > code { font-size: 0.95em; }
 .prose-g > * + * { margin-top: 1.25em; }

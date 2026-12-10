@@ -46,7 +46,7 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
       data-guide-note={note.id}
       data-weight={note.weight}
       data-folded={folded ? "1" : "0"}
-      className={clsx("guide-note my-0.5 ml-10 mr-4 rounded-r-md border-l-[3px] font-sans text-[12px] leading-snug", tone.box, flash && "ring-2 ring-accent/60")}
+      className={clsx("guide-note my-0.5 ml-10 mr-4 rounded-r-md border-l-[3px] font-sans leading-snug", tone.box, flash && "ring-2 ring-accent/60")}
     >
       <button
         type="button" aria-expanded={!folded} onClick={onToggle}
@@ -121,7 +121,7 @@ function AskNote({ count, busy, onAsk }: { count: number; busy: boolean; onAsk: 
     <div className="mt-1.5">
       <textarea
         data-ask-note-box
-        className="input min-h-[52px] resize-y text-[12.5px]"
+        className="input min-h-[52px] resize-y text-[14px]"
         placeholder="Your question.  Ctrl+Enter to send, Esc to close."
         value={text} maxLength={1000} autoFocus
         onChange={(e) => setText(e.target.value)}
