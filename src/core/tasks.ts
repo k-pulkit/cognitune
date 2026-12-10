@@ -282,7 +282,10 @@ export const guide = (scope: "diff" | "files") =>
       file: s("relative/path, exactly as in the FILE header"),
       side: z.enum(["old", "new"]).describe("which number column the line is in; \"old\" only for a deleted line").optional(),
       line: line("the line the note sits under, from that side's number column"),
-      kind: z.enum(["what", "why", "watch"]).describe("what the line does / why it is this way / a risk or a thing left out"),
+      title: opt("the note in 3-8 words, as a plain statement; shown when the note is folded"),
+      weight: z.enum(["minor", "core", "attention"]).describe("minor: small or mechanical, safe to skim / core: the main logic / attention: a risk, a behaviour change or a thing left out").optional(),
+      // Any string passes here: one unknown flag must not cost the note its known ones (flagsOf filters).
+      flags: z.array(z.string()).describe("0-2 items, only the ones that clearly apply, from: behavior, api, data, error, test, perf, security, todo").optional(),
       text: s("markdown, 1-3 short sentences, about this line and the few lines around it"),
       links: z.array(z.object({
         to: s("the id of another note"),
@@ -290,6 +293,10 @@ export const guide = (scope: "diff" | "files") =>
       })).describe("0-2 items: notes whose code this code depends on or is used by").optional(),
     })).min(3).describe("5-15 notes"),
     route: list("a note id", "every note id once, in the order that is easiest to understand").optional(),
+    order: z.array(z.object({
+      file: s("relative/path, exactly as in the FILE header"),
+      why: opt("why to review it at this place, 3-8 words: \"start here: the entry point\", \"then its only caller\", \"tests last\""),
+    })).describe("every file once, in the order to review them").optional(),
   }));
 
 // ---- walkthrough ----------------------------------------------------------------------------

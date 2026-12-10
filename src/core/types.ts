@@ -498,6 +498,13 @@ export interface Walk extends Shelved {
   edits?: { at: string; block: number; instruction: string; before: WalkBlock }[];
 }
 
+/** What a guide note is about, shown as a small chip. */
+export const GUIDE_FLAGS = ["behavior", "api", "data", "error", "test", "perf", "security", "todo"] as const;
+export type GuideFlag = (typeof GUIDE_FLAGS)[number];
+/** How important a note is; sets its colour. minor: safe to skim. core: the main logic. attention: check this. */
+export const GUIDE_WEIGHTS = ["minor", "core", "attention"] as const;
+export type GuideWeight = (typeof GUIDE_WEIGHTS)[number];
+
 /** One agent note under one line of a guide's code. */
 export interface GuideNote {
   id: string;
@@ -507,8 +514,11 @@ export interface GuideNote {
   side: "old" | "new";
   /** The line's text when the guide was made, trimmed: finds the line again after an edit. */
   anchor: string;
-  /** what the line does / why it had to change / a risk or a thing left out. */
-  kind: "what" | "why" | "watch";
+  /** What the folded note shows, 3-8 words. */
+  title: string;
+  weight: GuideWeight;
+  /** Up to 2. */
+  flags: GuideFlag[];
   /** Markdown, a few sentences. */
   text: string;
   /** Other notes this one leads to, by id. */
@@ -533,6 +543,8 @@ export interface Guide extends Shelved {
   notes: GuideNote[];
   /** Note ids in reading order. */
   route: string[];
+  /** The files in the order to review them, each with a few words on why it comes there. */
+  order: { file: string; why: string }[];
 }
 
 export interface PlantedBug {

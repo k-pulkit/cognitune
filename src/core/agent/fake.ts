@@ -238,8 +238,10 @@ export class FakeAgent implements Agent {
         return {
           title: `Guide to ${file}`,
           summary: `A fake guide to ${file}. It shows the shape of a real one.`,
+          order: [{ file, why: "start here" }],
           notes: at.map((a, i) => ({
-            id: `n${i + 1}`, file, ...a, kind: ["what", "why", "watch"][i % 3],
+            id: `n${i + 1}`, file, ...a, title: `Fake title ${i + 1}`, weight: ["core", "attention", "minor"][i % 3],
+            flags: [["behavior"], ["error", "todo"], []][i % 3],
             text: `Fake note ${i + 1} on line ${a.line}.`,
             links: i + 1 < at.length ? [{ to: `n${i + 2}`, label: "Read this next" }] : [],
           })),

@@ -7,10 +7,11 @@ import {
 } from "../core/insights.js";
 import { Jobs } from "../core/jobs.js";
 import { LENS_KINDS } from "../core/prompts.js";
+import { normalizeGuide } from "../core/guide.js";
 import { findGuide, guideKey, Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
-import type { AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
+import type { AgentInfo, Answer, Card, DiffSpec, Graph, Guide, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
 import { projectNames } from "../core/nameIndex.js";
 import { lspRoutes } from "./lsp.js";
 import { browse, Workspace } from "../core/workspace.js";
@@ -488,7 +489,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   // ---- guides ----------------------------------------------------------------
 
-  crud("guides", "guides");
+  crud("guides", "guides", (g: Guide) => normalizeGuide(g));
   const guideReq = async (c: Context) => {
     const raw = await body<unknown>(c);
     const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown };

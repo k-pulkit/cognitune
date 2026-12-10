@@ -13,7 +13,7 @@ import type {
   Guide, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
-import { numberedPatch, patchLineText, patchRows, placeNotes, type LineText } from "./guide.js";
+import { normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder, type LineText } from "./guide.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -65,7 +65,7 @@ export function guideKey(project: Project, req: { files: string[]; diff?: DiffSp
 export function findGuide(store: Store, project: Project, req: { files: string[]; diff?: DiffSpec }): { key: string; guide: Guide | null } {
   const key = guideKey(project, req);
   const hits = store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  return { key, guide: hits[0] ?? null };
+  return { key, guide: hits[0] ? normalizeGuide(hits[0]) : null };
 }
 
 export class Learn {
@@ -1002,11 +1002,8 @@ export class Learn {
     const byRel = new Map(files.map((f) => [ws.rel(f), f]));
     // Not cached: a reply whose notes miss the code would come back on every "try again".
     const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files"), P.guidePrompt(code));
-    const { notes, route } = placeNotes(arr(raw.notes), raw.route, {
-      resolve: (rel) => byRel.get(rel.replace(/^\.\//, "")),
-      lineText,
-      order: files,
-    });
+    const resolve = (rel: string) => byRel.get(rel.replace(/^\.\//, ""));
+    const { notes, route } = placeNotes(arr(raw.notes), raw.route, { resolve, lineText, order: files });
     if (notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
     const saved = this.store.put(project.id, "guides", {
       id: newId(), projectId: project.id, createdAt: now(),
@@ -1014,6 +1011,7 @@ export class Learn {
       summary: str(raw.summary, 1200),
       scope: req.diff ? { kind: "diff", diff: req.diff, files, key } : { kind: "files", files, key },
       notes, route,
+      order: placeOrder(raw.order, notes, route, { resolve, files }),
     });
     // "Make again" replaces. Listed after the save, so two runs for one selection that finish close
     // together still leave a single guide.

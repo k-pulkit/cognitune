@@ -5,11 +5,13 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Agent } from "../src/core/agent/index.js";
 import { FakeAgent } from "../src/core/agent/fake.js";
-import { numberedPatch, patchLineText, patchRows, placeNotes } from "../src/core/guide.js";
+import { normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
 import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey, Learn } from "../src/core/services.js";
+import { check } from "../src/core/model.js";
+import { guide as guideTask } from "../src/core/tasks.js";
 import { createApi } from "../src/server/app.js";
 import { Store } from "../src/core/store.js";
-import type { Project } from "../src/core/types.js";
+import type { Guide, Project } from "../src/core/types.js";
 
 const PATCH = `diff --git a/a.ts b/a.ts
 index 111..222 100644
@@ -66,13 +68,13 @@ describe("placing notes", () => {
     lineText: (file: string, side: "old" | "new", line: number) => (file === "/p/a.ts" ? text(side, line) : file === "/p/b.ts" && side === "new" && line === 1 ? "  b one  " : undefined),
     order: ["/p/a.ts", "/p/b.ts"],
   };
-  const note = (x: Record<string, unknown>) => ({ file: "a.ts", kind: "what", text: "A note.", ...x });
+  const note = (x: Record<string, unknown>) => ({ file: "a.ts", text: "A note.", ...x });
 
   it("keeps a note on a real line with the line's text as its anchor", () => {
-    const { notes } = placeNotes([note({ id: "n1", side: "new", line: 2, kind: "why" }), note({ id: "n2", file: "b.ts", line: 1 })], undefined, o);
-    expect(notes.map((n) => [n.id, n.file, n.side, n.line, n.anchor, n.kind])).toEqual([
-      ["n1", "/p/a.ts", "new", 2, "TWO", "why"],
-      ["n2", "/p/b.ts", "new", 1, "b one", "what"],
+    const { notes } = placeNotes([note({ id: "n1", side: "new", line: 2, weight: "attention" }), note({ id: "n2", file: "b.ts", line: 1 })], undefined, o);
+    expect(notes.map((n) => [n.id, n.file, n.side, n.line, n.anchor, n.weight])).toEqual([
+      ["n1", "/p/a.ts", "new", 2, "TWO", "attention"],
+      ["n2", "/p/b.ts", "new", 1, "b one", "core"],
     ]);
   });
 
@@ -98,14 +100,100 @@ describe("placing notes", () => {
     expect(placeNotes([note({ id: "d", side: "old", line: 13 })], undefined, o).notes).toEqual([]);
   });
 
-  it("the first note on a line wins, ids stay unique, a bad kind becomes what", () => {
+  it("the first note on a line wins, ids stay unique, a bad weight becomes core", () => {
     const { notes } = placeNotes([
-      note({ id: "n1", side: "new", line: 1, kind: "shout" }),
+      note({ id: "n1", side: "new", line: 1, weight: "shout" }),
       note({ id: "n9", side: "new", line: 1 }),
       note({ id: "n1", side: "new", line: 3 }),
       note({ side: "new", line: 4 }),
     ], undefined, o);
-    expect(notes.map((n) => [n.id, n.line, n.kind])).toEqual([["n1", 1, "what"], ["n1-3", 3, "what"], ["n4", 4, "what"]]);
+    expect(notes.map((n) => [n.id, n.line, n.weight])).toEqual([["n1", 1, "core"], ["n1-3", 3, "core"], ["n4", 4, "core"]]);
+  });
+
+  it("fills in a title, keeps only known flags (each once, two at most)", () => {
+    const { notes } = placeNotes([
+      note({ id: "a", side: "new", line: 1, text: "The `WAITS` list **grows** by one. More text here.", flags: ["perf", "shiny", "perf", "todo", "api"] }),
+      note({ id: "b", side: "new", line: 3, title: "  A given title  ", flags: "error" }),
+      note({ id: "c", side: "new", line: 4, text: "A very long first sentence that keeps going and going well past the length a folded row can show in one line" }),
+    ], undefined, o);
+    expect(notes.map((n) => [n.title, n.flags])).toEqual([
+      ["The WAITS list grows by one", ["perf", "todo"]],
+      ["A given title", []],
+      ["A very long first sentence that keeps going and going well past the…", []],
+    ]);
+  });
+
+  it("a title made from the text keeps code and names whole", () => {
+    const title = (text: string) => placeNotes([note({ id: "a", side: "new", line: 1, text })], undefined, o).notes[0].title;
+    expect(title("Sets `MAX_NOTES` to the `__init__` value.")).toBe("Sets MAX_NOTES to the __init__ value");
+    expect(title("The snake_case name and `x => y` stay, a * b too.")).toBe("The snake_case name and x => y stay, a * b too");
+    expect(title("e.g. this one breaks. Then more.")).toBe("e.g. this one breaks");
+    expect(title("Note: the retry count is fixed. More.")).toBe("Note: the retry count is fixed");
+    expect(title("See [the docs](https://x.y/z) for this.")).toBe("See the docs for this");
+    expect(title("> ## A quoted heading")).toBe("A quoted heading");
+    expect(title("**")).toBe("**");
+    // A cut never splits an emoji in two.
+    const cut = title(`${"a".repeat(66)}\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}`);
+    expect(cut).toBe(`${"a".repeat(66)}\u{1F600}…`);
+    const long = placeNotes([note({ id: "a", side: "new", line: 1, title: "t".repeat(120) })], undefined, o).notes[0].title;
+    expect(long).toBe(`${"t".repeat(87)}…`);
+  });
+
+  it("the reply check keeps a note's known flags and the file order when one item is off", () => {
+    const n = (id: string, line: number, x: object = {}) => ({ id, file: "a.ts", line, text: "A note.", ...x });
+    const r = check(guideTask("diff"), {
+      title: "t", summary: "s",
+      notes: [n("n1", 1, { flags: ["perf", "shiny"] }), n("n2", 2), n("n3", 3)],
+      order: [{ file: "a.ts", why: "start" }, { file: "b.ts" }],
+    });
+    if (!("value" in r)) throw new Error(r.issue);
+    expect(r.value.notes[0].flags).toEqual(["perf", "shiny"]);
+    expect(r.value.order).toEqual([{ file: "a.ts", why: "start" }, { file: "b.ts" }]);
+    expect(placeNotes(r.value.notes, undefined, o).notes[0].flags).toEqual(["perf"]);
+  });
+
+  it("a saved note with a bad weight or flags, or a leftover kind, is repaired", () => {
+    const g = normalizeGuide({
+      id: "g1", projectId: "p", createdAt: "2026-12-09T00:00:00.000Z", title: "t", summary: "s",
+      scope: { kind: "files", files: ["/p/a.ts"], key: "k" },
+      notes: [
+        { id: "n1", file: "/p/a.ts", line: 1, side: "new", anchor: "x", kind: "watch", title: "T", weight: "high", flags: "perf", text: "x", links: [] },
+        { id: "n2", file: "/p/a.ts", line: 2, side: "new", anchor: "y", kind: "why", title: "T", weight: "minor", flags: ["api", "nope"], text: "x", links: [] },
+      ],
+      route: ["n1", "n2"], order: [{ file: "/p/a.ts", why: "" }],
+    } as unknown as Guide);
+    expect(g.notes.map((x) => [x.weight, x.flags, "kind" in x])).toEqual([["attention", [], false], ["minor", ["api"], false]]);
+  });
+
+  it("the file order: the model's first, then missed files with notes, then files with none", () => {
+    const { notes, route } = placeNotes([note({ id: "n1", side: "new", line: 1 }), note({ id: "n2", file: "b.ts", line: 1 })], ["n2", "n1"], o);
+    const files = ["/p/a.ts", "/p/b.ts", "/p/c.ts"];
+    const oo = { resolve: (rel: string) => (rel === "c.ts" ? "/p/c.ts" : o.resolve(rel)), files };
+    expect(placeOrder([{ file: "a.ts", why: "start here" }, { file: "a.ts", why: "again" }, { file: "zz.ts", why: "unknown" }], notes, route, oo)).toEqual([
+      { file: "/p/a.ts", why: "start here" },
+      { file: "/p/b.ts", why: "" },
+      { file: "/p/c.ts", why: "" },
+    ]);
+    // No order from the model: the reading order decides, files with no notes last.
+    expect(placeOrder(undefined, notes, route, oo).map((x) => x.file)).toEqual(["/p/b.ts", "/p/a.ts", "/p/c.ts"]);
+    // A file that is not part of the selection is dropped even when it resolves.
+    expect(placeOrder([{ file: "c.ts", why: "x" }], notes, route, { ...oo, files: ["/p/a.ts", "/p/b.ts"] }).map((x) => x.file)).toEqual(["/p/b.ts", "/p/a.ts"]);
+  });
+
+  it("a guide saved in the old shape is read in the new one; a new guide is left as it is", () => {
+    const old = {
+      id: "g1", projectId: "p", createdAt: "2026-12-09T00:00:00.000Z", title: "t", summary: "s",
+      scope: { kind: "files", files: ["/p/a.ts", "/p/b.ts"], key: "k" },
+      notes: [
+        { id: "n1", file: "/p/b.ts", line: 1, side: "new", anchor: "x", kind: "watch", text: "Careful here. More.", links: [] },
+        { id: "n2", file: "/p/a.ts", line: 2, side: "new", anchor: "y", kind: "why", text: "Because of that.", links: [] },
+      ],
+      route: ["n2", "n1"],
+    } as unknown as Guide;
+    const g = normalizeGuide(old);
+    expect(g.notes.map((n) => [n.weight, n.title, n.flags, "kind" in n])).toEqual([["attention", "Careful here", [], false], ["core", "Because of that", [], false]]);
+    expect(g.order).toEqual([{ file: "/p/a.ts", why: "" }, { file: "/p/b.ts", why: "" }]);
+    expect(normalizeGuide(g)).toBe(g);
   });
 
   it("the route keeps the model's order, then adds the rest by file and line", () => {
@@ -152,6 +240,12 @@ describe("guide service", () => {
       ["old", 2, "const total = a + 2;"],
       ["new", 2, "const total = a + 3;"],
     ]);
+    expect(guide.notes.map((n) => [n.title, n.weight, n.flags])).toEqual([
+      ["Fake title 1", "core", ["behavior"]],
+      ["Fake title 2", "attention", ["error", "todo"]],
+      ["Fake title 3", "minor", []],
+    ]);
+    expect(guide.order).toEqual([{ file, why: "start here" }]);
     expect(guide.notes[0].links).toEqual([{ to: "n2", label: "Read this next" }]);
     expect(guide.route).toEqual(["n1", "n2", "n3"]);
     expect(store.list(project.id, "guides").map((x) => x.id)).toEqual([guide.id]);
@@ -174,7 +268,7 @@ describe("guide service", () => {
       name: "lost",
       complete: async () => "```json\n" + JSON.stringify({
         title: "t", summary: "s",
-        notes: [1, 2, 3].map((i) => ({ id: `n${i}`, file: "src/add.ts", side: "new", line: 900 + i, kind: "what", text: "Nowhere." })),
+        notes: [1, 2, 3].map((i) => ({ id: `n${i}`, file: "src/add.ts", side: "new", line: 900 + i, weight: "core", text: "Nowhere." })),
       }) + "\n```",
     };
     await expect(new Learn(store, lost).guide(project, { files: [join(root, "src", "add.ts")], diff: { base: "HEAD", head: "" } }))
@@ -189,7 +283,7 @@ describe("guide service", () => {
       name: "lost",
       complete: async () => {
         calls++;
-        return "```json\n" + JSON.stringify({ title: "t", summary: "s", notes: [1, 2, 3].map((i) => ({ id: `n${i}`, file: "src/add.ts", line: 900 + i, kind: "what", text: "Nowhere." })) }) + "\n```";
+        return "```json\n" + JSON.stringify({ title: "t", summary: "s", notes: [1, 2, 3].map((i) => ({ id: `n${i}`, file: "src/add.ts", line: 900 + i, weight: "core", text: "Nowhere." })) }) + "\n```";
       },
     };
     const learn = new Learn(store, lost);
@@ -215,7 +309,7 @@ describe("guide service", () => {
     expect(guide.notes.map((n) => [n.line, n.anchor])).toEqual([[1, "one"], [2, "two"], [3, "three"]]);
     const stray: Agent = {
       name: "stray",
-      complete: async () => "```json\n" + JSON.stringify({ title: "t", summary: "s", notes: [1, 2, 3, 4].map((i) => ({ id: `n${i}`, file: "src/fresh.ts", line: i, kind: "what", text: "A note." })) }) + "\n```",
+      complete: async () => "```json\n" + JSON.stringify({ title: "t", summary: "s", notes: [1, 2, 3, 4].map((i) => ({ id: `n${i}`, file: "src/fresh.ts", line: i, weight: "core", text: "A note." })) }) + "\n```",
     };
     // Line 4 is the empty string after the final newline: no note can sit there, in either scope.
     expect((await new Learn(store, stray).guide(project, { files: [file], diff: { base: "HEAD", head: "" } })).notes.map((n) => n.line)).toEqual([1, 2, 3]);
@@ -375,6 +469,16 @@ describe("guide key and routes", () => {
 
     edit("a.ts", "a1\nA2\na3\nA4\n");
     expect((await (await send("/guides/find", body)).json()).guide).toBeNull();
+
+    // A guide file saved before notes had a weight is listed in today's shape.
+    const { writeFileSync: write } = await import("node:fs");
+    const oldShape = { ...hit.guide, id: "oldshape1", scope: { ...hit.guide.scope, key: "old-key" }, order: undefined,
+      notes: hit.guide.notes.map(({ title: _t, weight: _w, flags: _f, ...n }: Record<string, unknown>) => ({ ...n, kind: "watch" })) };
+    write(join(store.home, "projects", project.id, "guides", "oldshape1.json"), JSON.stringify(oldShape));
+    const listed = (await (await api.request(`/projects/${project.id}/guides/oldshape1`)).json());
+    expect(listed.notes.every((n: { weight: string; title: string; flags: string[] }) => n.weight === "attention" && n.title && Array.isArray(n.flags))).toBe(true);
+    expect(listed.order.length).toBeGreaterThan(0);
+    await api.request(`/projects/${project.id}/guides/oldshape1`, { method: "DELETE" });
 
     // Two runs for one selection, started together: one guide is left.
     const [one, two] = await Promise.all([run(body), run(body)]);

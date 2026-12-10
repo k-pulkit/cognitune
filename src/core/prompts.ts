@@ -457,11 +457,19 @@ The guide is a set of short notes. Each note sits under ONE line the reader can 
 explains that line and the few lines around it. The reader sees the code; do not repeat it.
 - Put a note only where it helps: the line that makes the decision, a non-obvious condition, a value used elsewhere.
   No notes on imports, formatting or lines that explain themselves.
-- kind "what": what the code does. "why": why it is this way${scope === "diff" ? " or had to change" : ""}. "watch": a risk, a limit or a case left out.
+- weight says how much the note matters. "minor": a small or mechanical change, safe to skim. "core": the main
+  logic; reading these notes alone must be enough to understand the ${scope === "diff" ? "change" : "code"}. "attention": the reader should check
+  this: a risk, a behaviour change others may not expect, a limit, a case left out. Most guides have 1-3 "attention"
+  notes; do not mark everything.
+- flags: at most 2 per note, only when they clearly apply. behavior (what the program does changes), api (a
+  signature, route or data shape), data (stored data or its format), error (a failure path), test, perf, security,
+  todo (left out on purpose, or unfinished).
+- title: the note as one plain statement of 3-8 words. It is all the reader sees while the note is folded.
 - A note names a line that is shown, with the number from the right column${scope === "diff" ? ' (side "new" unless the line was deleted)' : ""}.
 - links: connect notes whose code depends on each other (a value set here and used there, a function and its
   caller, code and its test). The label says why to go there.
 - route: the order to read the notes in, by understanding, not by file order.
+- order: the files in the order to review them, each with a few words on why it comes at that place.
 - summary: what the whole selection does, for someone who has not read it.
 ${READABLE}
 ${STYLE}`;

@@ -1,4 +1,4 @@
-import type { GuideNote } from "./types.js";
+import { GUIDE_FLAGS, GUIDE_WEIGHTS, type Guide, type GuideFlag, type GuideNote, type GuideWeight } from "./types.js";
 
 /**
  * The parts of a guide that need no model and no files: reading a patch into numbered rows, and
@@ -20,7 +20,6 @@ export type Side = "old" | "new";
 /** The text of a line the reader can see, or undefined when the line is not shown. */
 export type LineText = (file: string, side: Side, line: number) => string | undefined;
 
-const KINDS: GuideNote["kind"][] = ["what", "why", "watch"];
 export const MAX_NOTES = 20;
 const MAX_LINKS = 3;
 
@@ -77,6 +76,99 @@ const int = (v: unknown) => {
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : undefined;
 };
 
+/** Cut to `max` characters (not UTF-16 units, so an emoji is never split), with "…" when cut. */
+function clip(s: string, max: number): string {
+  const chars = Array.from(s);
+  return chars.length <= max ? s : `${chars.slice(0, max - 3).join("").trimEnd()}…`;
+}
+
+/**
+ * A title for a note the model gave none: the first sentence of its text, without markdown marks.
+ * Text inside backticks is code and is kept as written, so `MAX_NOTES` and `x => y` survive.
+ */
+function titleFrom(body: string): string {
+  const plain = body
+    .split(/`([^`]*)`/)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+            .replace(/^\s*(?:(?:#+|>+)\s+)+/gm, "")
+            .replace(/(\*\*|\*)(\S.*?\S|\S)\1/g, "$2"),
+    )
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+  // The first sentence, but never a stub: one word ("Note.") or an abbreviation ("e.g.").
+  let first = plain;
+  for (const m of plain.matchAll(/[.!?](?=\s)/g)) {
+    const head = plain.slice(0, m.index);
+    if (head.includes(" ") && !/(?:^|[\s(])(?:e\.g|i\.e|vs|etc|cf|approx)$/i.test(head)) {
+      first = head;
+      break;
+    }
+  }
+  return clip(first.replace(/[.:]$/, ""), 70) || clip(body.trim(), 70) || "Note";
+}
+
+const weightOf = (v: unknown): GuideWeight => (GUIDE_WEIGHTS.includes(v as GuideWeight) ? (v as GuideWeight) : "core");
+
+/** Known flags only, each once, at most two. */
+function flagsOf(v: unknown): GuideFlag[] {
+  const out: GuideFlag[] = [];
+  for (const f of Array.isArray(v) ? v : []) {
+    if (GUIDE_FLAGS.includes(f as GuideFlag) && !out.includes(f as GuideFlag) && out.length < 2) out.push(f as GuideFlag);
+  }
+  return out;
+}
+
+/**
+ * The files in the order to review them. The model's order comes first (first mention wins, files
+ * outside the selection are dropped). Files it missed follow: those with notes in reading order,
+ * then those with no notes, each with an empty reason.
+ */
+export function placeOrder(
+  raw: unknown,
+  notes: GuideNote[],
+  route: string[],
+  o: { resolve: (rel: string) => string | undefined; files: string[] },
+): { file: string; why: string }[] {
+  const out: { file: string; why: string }[] = [];
+  const seen = new Set<string>();
+  const add = (file: string | undefined, why: string) => {
+    if (!file || seen.has(file) || !o.files.includes(file)) return;
+    seen.add(file);
+    out.push({ file, why });
+  };
+  for (const r of Array.isArray(raw) ? raw : []) {
+    if (r && typeof r === "object") add(o.resolve(text((r as Record<string, unknown>).file, 500)), text((r as Record<string, unknown>).why, 120));
+  }
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  for (const id of route) add(byId.get(id)?.file, "");
+  for (const n of notes) add(n.file, "");
+  for (const f of o.files) add(f, "");
+  return out;
+}
+
+/**
+ * A saved guide in today's shape. Guides made before notes had a weight carry `kind`
+ * (what / why / watch) and no title, flags or file order; the saved file is left as it is.
+ */
+export function normalizeGuide(g: Guide): Guide {
+  const notes = g.notes.map((n) => {
+    const { kind, ...rest } = n as GuideNote & { kind?: string };
+    const weight = GUIDE_WEIGHTS.includes(rest.weight) ? rest.weight : kind === "watch" ? "attention" : "core";
+    const flags = flagsOf(rest.flags);
+    const title = typeof rest.title === "string" && rest.title.trim() ? rest.title : titleFrom(String(rest.text ?? ""));
+    const same = kind === undefined && weight === rest.weight && title === rest.title
+      && Array.isArray(rest.flags) && flags.length === rest.flags.length;
+    return same ? n : ({ ...rest, title, weight, flags } as GuideNote);
+  });
+  const order = g.order ?? placeOrder(undefined, notes, g.route, { resolve: () => undefined, files: g.scope.files });
+  return notes.every((n, i) => n === g.notes[i]) && order === g.order ? g : { ...g, notes, order };
+}
+
 /**
  * Keep the notes that sit on a line the reader can see, and make the links and the reading order
  * consistent with what was kept.
@@ -116,7 +208,9 @@ export function placeNotes(
     const note: GuideNote = {
       id, file, line, side,
       anchor: (o.lineText(file, side, line) ?? "").trim().slice(0, 400),
-      kind: KINDS.includes(x.kind as GuideNote["kind"]) ? (x.kind as GuideNote["kind"]) : "what",
+      title: clip(text(x.title, 300), 90) || titleFrom(body),
+      weight: weightOf(x.weight),
+      flags: flagsOf(x.flags),
       text: body,
       links: [],
     };
