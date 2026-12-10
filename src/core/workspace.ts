@@ -324,7 +324,8 @@ export class Workspace {
       const s = status.get(path) ?? "M";
       // A rename needs both paths: with only the new one git cannot pair them and shows a whole new file.
       const from = renamedFrom.get(path);
-      const patch = git(root, ["diff", "--relative", "-M", ...(full ? ["--unified=1000000"] : []), ...range, "--", ...(from ? [from] : []), path]);
+      // A blank context line must keep its leading space: the row parsers count rows by their first character.
+      const patch = git(root, ["-c", "diff.suppressBlankEmpty=false", "diff", "--relative", "-M", ...(full ? ["--unified=1000000"] : []), ...range, "--", ...(from ? [from] : []), path]);
       files.push({
         path: join(root, path),
         status: s === "A" ? "added" : s === "D" ? "deleted" : s === "R" ? "renamed" : "modified",

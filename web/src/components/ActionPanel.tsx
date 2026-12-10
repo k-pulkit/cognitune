@@ -3,11 +3,12 @@ import { NameBox } from "@/components/NameBox";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Bug, Compass, Footprints, GraduationCap, Hammer, ListChecks, MessageCircleQuestion, PenLine, Plus, Sparkles, StickyNote, Target, Trash2, X,
+  Bug, Compass, Footprints, GraduationCap, Hammer, ListChecks, MessageCircleQuestion, MessagesSquare, PenLine, Plus, RefreshCw, Sparkles, StickyNote, Target, Trash2, X,
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { DiffSpec, LensKind, Misconception, Note } from "@core/types";
 import { del, get, post, useJob } from "@/lib/api";
+import type { GuideCtl } from "@/lib/guide";
 import { useProject } from "@/lib/project";
 import { shortPath } from "@/lib/path";
 import { ContextPicker } from "./ContextPicker";
@@ -16,18 +17,20 @@ import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
 /** Chips shown before "+N more". */
 const FEW = 5;
 
-export type Activity = "lens" | "quiz" | "practice" | "teach" | "walk" | "hunt" | "tutor" | "notes";
+export type Activity = "lens" | "guide" | "quiz" | "practice" | "teach" | "walk" | "hunt" | "tutor" | "notes";
 
+/** The tile grid, in order. Notes is not a tile: it has its own wide button below the grid. */
 const ACTIVITIES: { id: Activity; label: string; icon: typeof Compass; hint: string }[] = [
   { id: "lens", label: "Lens", icon: Compass, hint: "Read an explanation through one question" },
+  { id: "guide", label: "Guide", icon: MessagesSquare, hint: "Short notes inside the code, with links between related places" },
   { id: "quiz", label: "Quiz", icon: ListChecks, hint: "Answer questions in your own words" },
   { id: "teach", label: "Teach", icon: GraduationCap, hint: "Explain it yourself; get graded" },
   { id: "tutor", label: "Tutor", icon: MessageCircleQuestion, hint: "Ask; get questions and hints back" },
   { id: "walk", label: "Walk", icon: Footprints, hint: "One block at a time, with a check each" },
   { id: "practice", label: "Practice", icon: Hammer, hint: "Write the key lines back" },
   { id: "hunt", label: "Bug hunt", icon: Bug, hint: "Find the bugs planted in a copy" },
-  { id: "notes", label: "Notes", icon: StickyNote, hint: "Your notes on this file" },
 ];
+const NOTES = { id: "notes" as const, label: "Notes", icon: StickyNote, hint: "Your notes on this file" };
 
 /** Activities that work on one open file rather than on the context. */
 const ONE_FILE: Activity[] = ["walk", "hunt", "notes"];
@@ -50,8 +53,12 @@ const HUNT_LEVELS = [
  * teach-back and tutor about a change; `practiceFile` is the open file for the one-file activities.
  */
 export function ActionPanel({
-  files, diff, practiceFile, onRemove, onSetFiles,
+  files, diff, practiceFile, onRemove, onSetFiles, guide, onJump,
 }: {
+  /** The guide for the page's selection. Without it the page has no place to draw notes, so the tile is left out. */
+  guide?: GuideCtl;
+  /** Go to a guide note (open its file, scroll to it). */
+  onJump?: (id: string) => void;
   files: string[];
   diff?: DiffSpec;
   practiceFile?: string | null;
@@ -66,7 +73,8 @@ export function ActionPanel({
   const [picking, setPicking] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const nav = useNavigate();
-  const [tab, setTab] = useState<Activity>(() => (ACTIVITIES.some((a) => a.id === params.get("do")) ? (params.get("do") as Activity) : "lens"));
+  const tiles = guide ? ACTIVITIES : ACTIVITIES.filter((a) => a.id !== "guide");
+  const [tab, setTab] = useState<Activity>(() => ([...tiles, NOTES].some((a) => a.id === params.get("do")) ? (params.get("do") as Activity) : "lens"));
   const [kind, setKind] = useState(diff ? "change" : "explain");
   const [question, setQuestion] = useState("");
   /** Extra instruction for how the lens is written, on top of the lens kind or question. */
@@ -99,7 +107,7 @@ export function ActionPanel({
   const est = useQuery({
     queryKey: ["estimate", project.id, files],
     queryFn: () => post<{ tokens: number; cut: boolean }>(`${base}/estimate`, { files }),
-    enabled: !noFiles && !oneFile,
+    enabled: !noFiles && !oneFile && tab !== "guide",
     staleTime: 30_000,
   });
 
@@ -119,13 +127,13 @@ export function ActionPanel({
     job.run(`${base}/quizzes`, weakOnly ? { files: [], weak: true } : { files, diff, count: count ?? undefined }, (j) => nav(`${p}/quiz/${j.resultId}`));
   const one = (path: string, body: object, to: string) => job.run(`${base}/${path}`, body, (j) => nav(`${p}/${to}/${j.resultId}`));
 
-  const tile = ACTIVITIES.find((a) => a.id === tab)!;
+  const tile = [...tiles, NOTES].find((a) => a.id === tab) ?? tiles[0];
   const openWeak = weak.data?.length ?? 0;
 
   return (
     <div className="flex h-full flex-col bg-panel">
       <div className="grid grid-cols-4 gap-1 border-b border-line p-2">
-        {ACTIVITIES.map((a) => (
+        {tiles.map((a) => (
           <button
             key={a.id}
             onClick={() => setTab(a.id)}
@@ -140,10 +148,24 @@ export function ActionPanel({
           </button>
         ))}
       </div>
+      {/* Notes are yours, not something the model makes: a row of its own, apart from the tiles. */}
+      <div className="border-b border-line p-2">
+        <button
+          onClick={() => setTab("notes")}
+          title={NOTES.hint}
+          className={clsx(
+            "flex w-full items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-[12px] font-medium transition",
+            tab === "notes" ? "bg-accent/12 text-accent" : "text-muted hover:bg-raised hover:text-ink",
+          )}
+        >
+          <NOTES.icon className="h-4 w-4" />
+          {NOTES.label}
+        </button>
+      </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
         <p className="-mb-1 text-xs text-muted">{tile.hint}.</p>
 
-        {!oneFile && (
+        {!oneFile && tab !== "guide" && (
           <section>
             <div className="label flex items-center gap-1">
               <span>Context · {files.length}</span>
@@ -389,6 +411,8 @@ export function ActionPanel({
           </>
         )}
 
+        {tab === "guide" && guide && <GuidePanel guide={guide} diff={diff} onJump={onJump} />}
+
         {tab === "notes" && practiceFile && <NotesPanel file={practiceFile} line={focusLine} />}
 
         {job.busy && job.job && <JobProgress kind={job.job.kind} elapsed={job.elapsed} />}
@@ -396,6 +420,59 @@ export function ActionPanel({
       </div>
       {picking && <ContextPicker current={files} onApply={setFiles} onClose={() => setPicking(false)} />}
     </div>
+  );
+}
+
+/** The Guide tab: start one, or the summary of the one that is showing. */
+function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?: DiffSpec; onJump?: (id: string) => void }) {
+  const { rel } = useProject();
+  const n = g.files.length;
+  const where = diff ? "the diff" : "the files";
+  const perFile = new Map<string, number>();
+  for (const note of g.guide?.notes ?? []) perFile.set(note.file, (perFile.get(note.file) ?? 0) + 1);
+  return (
+    <>
+      {g.guide ? (
+        <section data-guide-summary>
+          <div className="label">What this {diff ? "change" : "code"} does</div>
+          <div className="text-[15px] font-semibold leading-snug">{g.guide.title}</div>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{g.guide.summary}</p>
+          <div className="label mt-4">{g.guide.notes.length} notes in {where}</div>
+          <div className="space-y-1">
+            {[...perFile].map(([file, count]) => {
+              const first = g.guide!.route.map((id) => g.guide!.notes.find((x) => x.id === id)).find((x) => x?.file === file);
+              return (
+                <button key={file} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-raised" onClick={() => first && onJump?.(first.id)} title={rel(file)}>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{shortPath(rel(file))}</span>
+                  <span className="shrink-0 text-[12px] text-accent">{count} {count === 1 ? "note" : "notes"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <section>
+          <p className="rounded-lg border border-dashed border-line p-3 text-[14px] text-muted">
+            {n === 0
+              ? "Tick the files you want explained."
+              : `The agent reads ${n === 1 ? "this file" : `these ${n} files`} once and writes short notes under the lines that matter, in ${where} itself. Notes that depend on each other are linked.`}
+          </p>
+        </section>
+      )}
+      {g.busy ? (
+        <JobProgress kind="guide" elapsed={g.elapsed} />
+      ) : (
+        <Button
+          variant={g.guide ? "secondary" : "primary"} className="w-full" disabled={n === 0 || g.loading}
+          icon={g.guide ? <RefreshCw className="h-4 w-4" /> : <MessagesSquare className="h-4 w-4" />}
+          onClick={g.make}
+        >
+          {g.guide ? "Make again" : `Make guide for ${n === 1 ? "this file" : `these ${n} files`}`}
+        </Button>
+      )}
+      {g.guide && !g.busy && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
+      {g.error && <ErrorNote error={g.error} onClose={g.clearError} />}
+    </>
   );
 }
 

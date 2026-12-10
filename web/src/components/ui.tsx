@@ -85,6 +85,7 @@ export function ErrorNote({ error, onClose }: { error: string; onClose?: () => v
 
 const STEPS: Record<string, string[]> = {
   lens: ["Reading the files", "Finding the core idea", "Writing the lesson"],
+  guide: ["Reading the code", "Choosing the lines that matter", "Writing the notes"],
   quiz: ["Reading the files", "Choosing what matters", "Writing questions"],
   grade: ["Reading your answers", "Checking against the code", "Writing feedback"],
   practice: ["Reading the file", "Choosing the key logic", "Cutting the holes"],

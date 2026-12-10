@@ -157,6 +157,52 @@ await page.getByPlaceholder("Type to filter").waitFor();
 await shot("12-combobox");
 await page.keyboard.press("Escape");
 await shot("9-changes");
+// Guide: notes inside the diff. Take a recent commit small enough to guide, so this also runs on a clean tree.
+{
+  const repoPath = (await (await page.request.get(`${url}/api/projects/${pid}/repos`)).json())[0].path;
+  let pair;
+  for (let i = 0; i + 1 < Math.min(refs.commits.length, 10) && !pair; i++) {
+    const [head, base] = [refs.commits[i].sha, refs.commits[i + 1].sha];
+    const r = await page.request.get(`${url}/api/projects/${pid}/diff?repo=${encodeURIComponent(repoPath)}&base=${base}&head=${head}`);
+    const files = r.ok() ? await r.json() : [];
+    const lines = files.reduce((n, f) => n + f.additions + f.deletions, 0);
+    if (files.length && files[0].additions + files[0].deletions >= 3 && lines <= 1500) pair = { base, head };
+  }
+  ok(!!pair, "a recent commit is small enough for a guide");
+  if (pair) {
+    // A guide left by an earlier run on the same home would show at once and then be replaced mid-test.
+    for (const g of await (await page.request.get(`${url}/api/projects/${pid}/guides`)).json()) await page.request.delete(`${url}/api/projects/${pid}/guides/${g.id}`);
+    await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [`cognitune.changes.${pid}`, JSON.stringify({ repo: repoPath, refs: { [repoPath]: pair }, mode: "unified" })]);
+    await page.goto(`${url}/p/${pid}/changes?do=guide`);
+    await page.getByRole("button", { name: /^Make guide for/ }).click();
+    const notes = page.locator("[data-guide-note]");
+    await notes.first().waitFor({ timeout: 30000 });
+    ok((await notes.count()) === 3, "the guide's notes sit under lines of the diff");
+    const folded = () => notes.evaluateAll((els) => els.map((e) => `${e.dataset.weight}:${e.dataset.folded}`).join(" "));
+    ok((await folded()) === "core:0 attention:0 minor:1", "notes start by weight: core and attention open, minor folded");
+    ok(await page.getByText("Fake note 1 on line").isVisible() && !(await page.getByText("Fake note 3 on line").count()), "an open note shows its text, a folded one only its title");
+    ok((await page.locator("[data-guide-note] [data-flag]").allTextContents()).join(" ") === "behavior error todo", "notes show their flags");
+    ok((await page.locator("[data-note-count]").first().textContent()) === "3", "the tree shows the file's note count");
+    await shot("13-guide-notes");
+    await notes.first().getByRole("button").first().click();
+    ok((await folded()) === "core:1 attention:0 minor:1", "a click on a note's header folds it");
+    await page.reload();
+    await notes.first().waitFor();
+    ok((await folded()) === "core:1 attention:0 minor:1", "the folds are remembered after a reload");
+    await page.getByTitle("Unfold all notes", { exact: true }).click();
+    ok((await folded()) === "core:0 attention:0 minor:0", "Unfold all opens every note");
+    // A link in a note goes to the note it names.
+    await notes.first().getByRole("button", { name: /Read this next/ }).click();
+    await page.locator("[data-guide-note].ring-2").waitFor();
+    ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "a link in a note marks the note it leads to");
+    await page.getByTitle("Fold all notes", { exact: true }).click();
+    ok((await folded()) === "core:1 attention:1 minor:1" && !(await page.getByText(/Fake note \d on line/).count()), "Fold all leaves only the headers");
+    await shot("14-guide-folded");
+    await page.getByRole("button", { name: "Off", exact: true }).click();
+    ok((await notes.count()) === 0, "the Notes switch hides the notes");
+    await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
+  }
+}
 // Fold the file tree, peek it by hovering the rail, pin it back
 await page.goto(`${url}/p/${pid}/explore`);
 await page.getByPlaceholder("Filter files").waitFor();

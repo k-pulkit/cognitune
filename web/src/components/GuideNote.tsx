@@ -1,0 +1,75 @@
+import { useEffect, useRef } from "react";
+import clsx from "clsx";
+import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import type { GuideNote, GuideWeight } from "@core/types";
+import { FLAGS, WEIGHTS } from "@/lib/guide";
+import { Markdown } from "./Markdown";
+
+/** The DOM id of a note, so a link or the map can scroll to it. */
+export const noteDomId = (id: string) => `guide-note-${id}`;
+
+/** The colour of each weight: the bar and tint of a note, its label, and a dot or badge elsewhere. */
+export const WEIGHT_TONE: Record<GuideWeight, { box: string; ink: string; dot: string; badge: string }> = {
+  attention: { box: "border-warn bg-warn/10", ink: "text-warn", dot: "bg-warn", badge: "bg-warn/15 text-warn" },
+  core: { box: "border-accent bg-accent/8", ink: "text-accent", dot: "bg-accent", badge: "bg-accent/12 text-accent" },
+  minor: { box: "border-muted/50 bg-muted/8", ink: "text-muted", dot: "bg-muted/60", badge: "bg-muted/15 text-muted" },
+};
+
+const LABEL = Object.fromEntries(WEIGHTS.map((w) => [w.id, w])) as Record<GuideWeight, (typeof WEIGHTS)[number]>;
+
+/**
+ * One agent note, drawn under its line like a review comment. Folded, it is one row: the weight,
+ * the title and the flags. Unfolded, it also shows the text and the links to other notes.
+ */
+export function GuideNoteRow({ note, folded, flash, onToggle, onJump }: {
+  note: GuideNote; folded: boolean;
+  /** Set when a jump landed here; a new number for each jump, so the same note can be jumped to again. */
+  flash?: number;
+  onToggle?: () => void; onJump?: (id: string) => void;
+}) {
+  const tone = WEIGHT_TONE[note.weight];
+  const Mark = folded ? ChevronRight : ChevronDown;
+  const box = useRef<HTMLDivElement>(null);
+  // Also runs when the row is drawn anew (another file opened, the whole file loaded), so the
+  // note is in view however long its rows took to come.
+  useEffect(() => {
+    if (flash) box.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [flash]);
+  return (
+    <div
+      ref={box}
+      id={noteDomId(note.id)}
+      data-guide-note={note.id}
+      data-weight={note.weight}
+      data-folded={folded ? "1" : "0"}
+      className={clsx("guide-note my-0.5 ml-10 mr-4 rounded-r-md border-l-[3px] font-sans text-[12px] leading-snug", tone.box, flash && "ring-2 ring-accent/60")}
+    >
+      <button
+        type="button" aria-expanded={!folded} onClick={onToggle}
+        title={folded ? "Show this note" : "Fold this note"}
+        className="flex w-full items-center gap-1.5 px-2 py-1 text-left"
+      >
+        <Mark className={clsx("h-3 w-3 shrink-0", tone.ink)} />
+        <span className={clsx("shrink-0 text-[10.5px] font-semibold uppercase tracking-wider", tone.ink)} title={LABEL[note.weight].means}>{LABEL[note.weight].label}</span>
+        <span className={clsx("min-w-0 flex-1 font-medium text-ink", folded && "truncate")}>{note.title}</span>
+        {note.flags.map((f) => (
+          <span key={f} data-flag={f} title={FLAGS[f].means} className="shrink-0 rounded-sm border border-line bg-panel px-1 font-mono text-[10.5px] text-muted">{FLAGS[f].label}</span>
+        ))}
+      </button>
+      {!folded && (
+        <div className="guide-note-body px-2 pb-1.5 pl-[26px]">
+          <Markdown className="guide-note-text">{note.text}</Markdown>
+          {note.links.length > 0 && onJump && (
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+              {note.links.map((l) => (
+                <button key={l.to} type="button" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" onClick={() => onJump(l.to)}>
+                  {l.label} <ArrowRight className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

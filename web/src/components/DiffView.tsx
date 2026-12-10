@@ -1,6 +1,8 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
+import type { GuideNote } from "@core/types";
 import { CODE_THEMES, shiki } from "@/lib/shiki";
+import { GuideNoteRow } from "./GuideNote";
 
 /** Plain-text fallback above this size; shiki gets slow on huge diffs. */
 const MAX_HIGHLIGHT_LINES = 4000;
@@ -117,8 +119,16 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
  * `fullPatch` is the same diff with the whole file as context: it gives the colours, and with
  * `whole` it is what is shown.
  */
-export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text" }: {
+export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle }: {
   patch: string; fullPatch?: string; whole?: boolean; mode: "split" | "unified"; lang?: string;
+  /** Guide notes for this file; each is drawn under its line. */
+  notes?: GuideNote[];
+  /** The note to mark (the one just jumped to). */
+  flash?: { id: string; n: number };
+  onJump?: (id: string) => void;
+  /** Whether a note shows only its header; without it every note is open. */
+  isFolded?: (n: GuideNote) => boolean;
+  onToggle?: (n: GuideNote) => void;
 }) {
   const changed = useMemo(() => parsePatch(patch), [patch]);
   const full = useMemo(() => (fullPatch ? parsePatch(fullPatch) : null), [fullPatch]);
@@ -135,6 +145,24 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text" 
   // New or deleted file: only one side has lines, so a split view would be half empty.
   const allOneSide = !rows.some((r) => r.kind === "ctx") && (!rows.some((r) => r.kind === "add") || !rows.some((r) => r.kind === "del"));
 
+  // Notes by the row they sit under: "new" notes by new line number, "old" notes by old line number.
+  const noteMap = useMemo(() => {
+    const m = new Map<string, GuideNote[]>();
+    for (const n of notes ?? []) {
+      const k = `${n.side}:${n.line}`;
+      m.set(k, [...(m.get(k) ?? []), n]);
+    }
+    return m;
+  }, [notes]);
+  const notesAt = (r: Row | undefined): GuideNote[] => {
+    if (!r || r.kind === "hunk" || !noteMap.size) return [];
+    return [
+      ...(r.kind !== "add" && r.left !== undefined ? noteMap.get(`old:${r.left}`) ?? [] : []),
+      ...(r.kind !== "del" && r.right !== undefined ? noteMap.get(`new:${r.right}`) ?? [] : []),
+    ];
+  };
+  const cards = (list: GuideNote[]) => list.map((n) => <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} />);
+
   if (!rows.length) return <div className="p-6 text-sm text-muted">No text changes (a rename only, a binary file or a mode change).</div>;
 
   if (mode === "unified" || allOneSide) {
@@ -144,19 +172,24 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text" 
           r.kind === "hunk" ? (
             <div key={i} className="diff-hunk px-4">{r.text}</div>
           ) : (
-            <div key={i} className={clsx("flex", r.kind === "add" && "diff-add", r.kind === "del" && "diff-del")}>
-              <span className={num}>{r.left ?? ""}</span>
-              <span className={num}>{r.right ?? ""}</span>
-              <span className="w-4 shrink-0 select-none text-muted">{r.kind === "add" ? "+" : r.kind === "del" ? "-" : ""}</span>
-              <span className={TEXT}>{rowText(r)}</span>
-            </div>
+            <Fragment key={i}>
+              <div className={clsx("flex", r.kind === "add" && "diff-add", r.kind === "del" && "diff-del")}>
+                <span className={num}>{r.left ?? ""}</span>
+                <span className={num}>{r.right ?? ""}</span>
+                <span className="w-4 shrink-0 select-none text-muted">{r.kind === "add" ? "+" : r.kind === "del" ? "-" : ""}</span>
+                <span className={TEXT}>{rowText(r)}</span>
+              </div>
+              {cards(notesAt(r))}
+            </Fragment>
           ),
         )}
       </div>
     );
   }
 
-  return <SplitDiff rows={splitRows(rows)} text={rowText} />;
+  // In a pair, a context row is the same row on both sides: take its notes once.
+  const pairNotes = (p: Pair) => cards(p.left && p.left === p.right ? notesAt(p.left) : [...notesAt(p.left), ...notesAt(p.right)]);
+  return <SplitDiff rows={splitRows(rows)} text={rowText} under={pairNotes} />;
 }
 
 type Pair = { left?: Row; right?: Row; hunk?: string };
@@ -166,7 +199,7 @@ type Pair = { left?: Row; right?: Row; hunk?: string };
  * row taller and the two sides stay lined up. The divider spans the full height and drags
  * (double-click centres it).
  */
-function SplitDiff({ rows, text }: { rows: Pair[]; text: (r: Row) => ReactNode }) {
+function SplitDiff({ rows, text, under }: { rows: Pair[]; text: (r: Row) => ReactNode; under: (p: Pair) => ReactNode[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(() => {
     try {
@@ -214,7 +247,11 @@ function SplitDiff({ rows, text }: { rows: Pair[]; text: (r: Row) => ReactNode }
           s.hunk ? (
             <div key={i} className="diff-hunk diff-hunk-solid relative z-20 col-span-2 whitespace-pre-wrap [overflow-wrap:anywhere] px-4">{s.hunk}</div>
           ) : (
-            [cell(s.left, 0, `${i}l`), cell(s.right, 1, `${i}r`)]
+            [
+              cell(s.left, 0, `${i}l`), cell(s.right, 1, `${i}r`),
+              // Above the divider (z-10), on the panel colour, so the note reads as one block across both sides.
+              ...under(s).map((n, k) => <div key={`${i}n${k}`} className="relative z-20 col-span-2 bg-panel">{n}</div>),
+            ]
           ),
         )}
       </div>

@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, GitCompare } from "lucide-react";
-import type { DiffFile, DiffSpec, GitRepo } from "@core/types";
+import { ChevronsDownUp, ChevronsUpDown, ExternalLink, GitCompare } from "lucide-react";
+import type { DiffFile, DiffSpec, GitRepo, GuideWeight } from "@core/types";
 import { get } from "@/lib/api";
 import { langOf } from "@/lib/path";
 import { load, save, useProject } from "@/lib/project";
 import { ActionPanel } from "@/components/ActionPanel";
 import { Combobox, type ComboOption } from "@/components/Combobox";
 import { DiffView } from "@/components/DiffView";
+import { WEIGHT_TONE } from "@/components/GuideNote";
+import { useFolds, useGuide } from "@/lib/guide";
 import { FileTree } from "@/components/FileTree";
 import { treeFromPaths } from "@/lib/tree";
 import { Split } from "@/components/Split";
@@ -147,6 +149,43 @@ export function ChangesPage() {
   });
   const fullPatch = fullDiff.data?.[0]?.patch;
   const byPath = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
+  // The guide covers the ticked files of this diff. `dataUpdatedAt` makes it look again when the diff is reloaded.
+  const guideFiles = useMemo(() => files.filter((f) => picked.has(f.path)).map((f) => f.path), [files, picked]);
+  const guide = useGuide(ready ? guideFiles : [], spec, diff.dataUpdatedAt);
+  const [showNotes, setShowNotes] = useState(true);
+  const [flash, setFlash] = useState<{ id: string; n: number }>();
+  const folds = useFolds(guide.guide);
+  // Per file: how many notes, and the highest weight among them (it colours the count in the tree).
+  const noteCount = useMemo(() => {
+    const rank = { minor: 0, core: 1, attention: 2 } as const;
+    const m = new Map<string, { count: number; top: GuideWeight }>();
+    for (const n of guide.guide?.notes ?? []) {
+      const c = m.get(n.file);
+      m.set(n.file, { count: (c?.count ?? 0) + 1, top: c && rank[c.top] >= rank[n.weight] ? c.top : n.weight });
+    }
+    return m;
+  }, [guide.guide]);
+  const anyOpen = !!guide.guide?.notes.some((n) => !folds.isFolded(n));
+  const anyFolded = !!guide.guide?.notes.some((n) => folds.isFolded(n));
+  const activeNotes = useMemo(
+    () => (showNotes && guide.guide && activeFile ? guide.guide.notes.filter((n) => n.file === activeFile.path) : undefined),
+    [showNotes, guide.guide, activeFile],
+  );
+  /** Go to a note: open its file, turn the notes on, unfold it, and scroll to it once it is drawn. */
+  const jump = (id: string) => {
+    const n = guide.guide?.notes.find((x) => x.id === id);
+    if (!n) return;
+    setShowNotes(true);
+    folds.open(n);
+    setActive(n.file);
+    setFlash({ id, n: Date.now() });
+  };
+  useEffect(() => {
+    if (!flash) return;
+    // The mark is a pointer, not a state: it goes away again. The note scrolls itself into view.
+    const off = setTimeout(() => setFlash(undefined), 2500);
+    return () => clearTimeout(off);
+  }, [flash]);
   const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, files.map((f) => f.path)) : []), [spec.repo, files]);
 
   if (repos.isLoading) return <div className="p-8"><Spinner /></div>;
@@ -228,6 +267,9 @@ export function ChangesPage() {
               if (!f) return null;
               return (
                 <>
+                  {noteCount.get(path) ? (
+                    <span data-note-count className={clsx("rounded px-1 text-[11px] font-medium", WEIGHT_TONE[noteCount.get(path)!.top].badge)} title="Guide notes in this file">{noteCount.get(path)!.count}</span>
+                  ) : null}
                   <span className="font-mono text-[11.5px] text-good">+{f.additions}</span>
                   <span className="font-mono text-[11.5px] text-bad">-{f.deletions}</span>
                   <span className={clsx("w-3 text-center font-mono text-[12px] font-bold uppercase", STATUS_TONE[f.status])} title={f.status}>{f.status[0]}</span>
@@ -256,6 +298,18 @@ export function ChangesPage() {
           <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the first change"
             onClick={() => toEditor({ type: "reveal", path: activeFile.path, line: firstChange(activeFile.patch) })} />
         )}
+        {guide.guide && showNotes && (
+          <>
+            <Button size="sm" variant="ghost" disabled={!anyOpen} icon={<ChevronsDownUp className="h-3.5 w-3.5" />} title="Fold all notes" onClick={() => folds.setAll(true)} />
+            <Button size="sm" variant="ghost" disabled={!anyFolded} icon={<ChevronsUpDown className="h-3.5 w-3.5" />} title="Unfold all notes" onClick={() => folds.setAll(false)} />
+          </>
+        )}
+        {guide.guide && (
+          <Segmented value={showNotes ? "on" : "off"} onChange={(v) => setShowNotes(v === "on")} options={[
+            { value: "on", label: "Notes", title: "Show the guide's notes under their lines" },
+            { value: "off", label: "Off", title: "Hide the notes: the plain diff" },
+          ]} />
+        )}
         <Segmented value={whole ? "file" : "changes"} onChange={(v) => setWhole(v === "file")} options={[
           { value: "changes", label: "Changes", title: "Only the changed parts, with a few lines around each" },
           { value: "file", label: "Whole file", title: "Every line of the file, changes marked" },
@@ -263,7 +317,7 @@ export function ChangesPage() {
         <Segmented value={mode} onChange={setMode} options={[{ value: "split", label: "Split" }, { value: "unified", label: "Unified" }]} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-panel">
-        {activeFile ? <DiffView patch={activeFile.patch} fullPatch={fullPatch} whole={whole} mode={mode} lang={langOf(activeFile.path)} /> : <Empty title="Pick a file" />}
+        {activeFile ? <DiffView patch={activeFile.patch} fullPatch={fullPatch} whole={whole} mode={mode} lang={langOf(activeFile.path)} notes={activeNotes} flash={flash} onJump={jump} isFolded={folds.isFolded} onToggle={folds.toggle} /> : <Empty title="Pick a file" />}
       </div>
     </div>
   );
@@ -278,6 +332,8 @@ export function ChangesPage() {
       right={<Split id="changes-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel
             files={[...picked, ...extra]}
             diff={spec}
+            guide={guide}
+            onJump={jump}
             onRemove={(f) => {
               setPicked(new Set([...picked].filter((x) => x !== f)));
               setExtra(extra.filter((x) => x !== f));

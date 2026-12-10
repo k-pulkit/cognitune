@@ -131,6 +131,10 @@ body {
 .dark .prose-g :not(pre) > code, .dark .md-inline code, .dark .read code, .dark .read-sm code { background: rgb(var(--ink) / 0.09); }
 :root[data-read="serif"] .read code, :root[data-read="serif"] .prose-g :not(pre) > code { font-size: 0.84em; }
 .md-inline strong, .read strong { font-weight: 600; }
+/* A guide note sits between code rows: the interface font, one step below the code's 13px. */
+:root .guide-note .prose-g.guide-note-text { font-family: theme(fontFamily.sans); font-size: 12px; line-height: 1.5; letter-spacing: 0; }
+:root .guide-note .prose-g.guide-note-text > * + * { margin-top: 0.4em; }
+:root .guide-note .prose-g.guide-note-text :not(pre) > code { font-size: 0.95em; }
 .prose-g > * + * { margin-top: 1.25em; }
 /* Headings stay in the UI face, so the page keeps one voice for structure and one for reading. */
 .prose-g h1, .prose-g h2, .prose-g h3 { @apply font-sans font-semibold tracking-tight; }
