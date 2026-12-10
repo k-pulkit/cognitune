@@ -51,7 +51,7 @@ const NEXT: Record<ThemePref, ThemePref> = { system: "light", light: "dark", dar
 
 const JOB_NAME: Record<JobKind, string> = {
   lens: "lens", quiz: "quiz", grade: "grading", practice: "practice", review: "review", teachback: "teach-back", tutor: "tutor reply",
-  walk: "walkthrough", walkcheck: "check", hunt: "bug hunt", huntgrade: "grading", path: "path", shelve: "shelving", lspinstall: "install",
+  walk: "walkthrough", walkcheck: "check", hunt: "bug hunt", huntgrade: "grading", path: "path", shelve: "shelving", lspinstall: "install", guide: "guide",
 };
 /** Where a finished job's result opens; kinds without a page of their own are left out. */
 const RESULT_PAGE: Partial<Record<JobKind, string>> = {

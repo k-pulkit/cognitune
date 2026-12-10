@@ -7,7 +7,7 @@ import {
 } from "../core/insights.js";
 import { Jobs } from "../core/jobs.js";
 import { LENS_KINDS } from "../core/prompts.js";
-import { Learn, normalizePractice } from "../core/services.js";
+import { findGuide, guideKey, Learn, normalizePractice } from "../core/services.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { COLLECTIONS, newId, type Collection, type Store } from "../core/store.js";
 import type { AgentInfo, Answer, Card, DiffSpec, Graph, Hunt, Job, JobKind, LearningPath, Note, PathStop, Project, Rating, RelatedItem, Settings, ShelfKind, YamlSchema } from "../core/types.js";
@@ -89,7 +89,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
     const msg = err instanceof Error ? err.message : String(err);
-    const status = /outside the project|bad ref|not a file|pick at least|already graded|write a few|ask a question|write something|no open weak|pick a shelf|needs a file inside a git repo|no commits yet/.test(msg) ? 400 : /ENOENT|not found/.test(msg) ? 404 : 500;
+    const status = /outside the project|bad ref|not a file|pick at least|already graded|write a few|ask a question|write something|no open weak|pick a shelf|needs a file inside a git repo|no commits yet|not a git repository/.test(msg) ? 400 : /ENOENT|not found/.test(msg) ? 404 : 500;
     return c.json({ error: msg }, status);
   });
 
@@ -484,6 +484,29 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const p = project(c);
     const req = await body<{ files?: string[]; text?: string; diff?: DiffSpec }>(c);
     return startJob(c, "teachback", p, (l) => l.teachback(p, { files: req.files ?? [], text: req.text ?? "", diff: req.diff }), { label: `Teach-back · ${filesLabel(req.files)}` });
+  });
+
+  // ---- guides ----------------------------------------------------------------
+
+  crud("guides", "guides");
+  const guideReq = async (c: Context) => {
+    const raw = await body<unknown>(c);
+    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown };
+    const files = Array.isArray(b.files) ? b.files.filter((f): f is string => typeof f === "string") : [];
+    if (!files.length) throw new HttpError(400, "pick at least one file");
+    if (b.diff === undefined || b.diff === null) return { files, diff: undefined };
+    // A diff that is half there must not quietly turn into a guide of whole files.
+    const d = b.diff as { repo?: unknown; base?: unknown; head?: unknown };
+    if (typeof d !== "object" || typeof d.base !== "string" || !d.base || typeof d.head !== "string") throw new HttpError(400, "bad diff: it needs a base and a head");
+    return { files, diff: { repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head } as DiffSpec };
+  };
+  /** The saved guide for a selection, if the code is still the same: no model call. */
+  api.post("/projects/:pid/guides/find", async (c) => c.json(findGuide(store, project(c), await guideReq(c))));
+  api.post("/projects/:pid/guides", async (c) => {
+    const p = project(c);
+    const req = await guideReq(c);
+    guideKey(p, req); // bad files or refs fail here with a 400, not later inside the job
+    return startJob(c, "guide", p, (l) => l.guide(p, req), { label: `Guide · ${filesLabel(req.files)}` });
   });
 
   crud("threads", "threads");

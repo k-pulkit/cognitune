@@ -302,7 +302,7 @@ export interface Practice extends Shelved {
 
 export type JobKind =
   | "lens" | "quiz" | "grade" | "practice" | "review"
-  | "teachback" | "tutor" | "walk" | "walkcheck" | "hunt" | "huntgrade" | "path" | "shelve" | "lspinstall";
+  | "teachback" | "tutor" | "walk" | "walkcheck" | "hunt" | "huntgrade" | "path" | "shelve" | "lspinstall" | "guide";
 
 export interface Job {
   id: string;

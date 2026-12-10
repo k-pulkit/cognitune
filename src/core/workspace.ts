@@ -276,6 +276,22 @@ export class Workspace {
   }
 
   /**
+   * What a diff is between, in a form that does not move: the repo folder and the commit id each
+   * ref points at now. `fixed` is true when both sides are commits, so the code can never change;
+   * the working tree and the index (`head` "" or STAGED) can.
+   */
+  diffIdentity(spec: DiffSpec): { repo: string; base: string; head: string; fixed: boolean } {
+    const root = this.repo(spec.repo);
+    if (!root) throw new Error("not a git repository");
+    const id = (ref: string) => {
+      const r = this.resolveRef(root, ref);
+      return r === EMPTY_TREE ? r : git(root, ["rev-parse", "--verify", `${r}^{commit}`]).trim();
+    };
+    const fixed = spec.head !== "" && spec.head !== STAGED;
+    return { repo: root, base: id(spec.base), head: fixed ? id(spec.head) : spec.head, fixed };
+  }
+
+  /**
    * Changed files between `base` and `head` (empty head = working tree, untracked files included;
    * `STAGED` = the index, so only what `git commit` would take).
    * `--relative` keeps paths relative to the folder, also when it sits inside a bigger repo.

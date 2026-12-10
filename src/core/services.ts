@@ -40,6 +40,34 @@ const BINARY_TEXT = "(binary file)";
 /** An untracked binary file comes back from Workspace.diff() as one added row holding that text. */
 const isBinaryPatch = (rows: { kind: string; text: string }[]) => rows.length === 1 && rows[0].kind === "add" && rows[0].text === BINARY_TEXT;
 
+/**
+ * The key of a guide's selection: equal keys mean the same code is on screen, so a saved guide still
+ * fits. Two commits are named by their commit ids (a branch that moves gives a new key). The
+ * working tree and the index can change under the same names, so their key holds the patch text.
+ */
+export function guideKey(project: Project, req: { files: string[]; diff?: DiffSpec }): string {
+  const ws = new Workspace(project);
+  const files = [...new Set(req.files.map((f) => ws.guard(f)))].sort();
+  if (!files.length) throw new Error("pick at least one file");
+  const rels = files.map((f) => ws.rel(f));
+  if (!req.diff) return hashText(JSON.stringify(["files", rels, files.map((f) => ws.hash(f) ?? "")]));
+  const at = ws.diffIdentity(req.diff);
+  const parts: unknown[] = ["diff", ws.rel(at.repo), at.base, at.head, rels];
+  if (!at.fixed) {
+    const want = new Set(files);
+    const patches = ws.diff(req.diff).filter((f) => want.has(f.path)).sort((a, b) => (a.path < b.path ? -1 : 1));
+    parts.push(patches.map((f) => [ws.rel(f.path), f.patch]));
+  }
+  return hashText(JSON.stringify(parts));
+}
+
+/** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
+export function findGuide(store: Store, project: Project, req: { files: string[]; diff?: DiffSpec }): { key: string; guide: Guide | null } {
+  const key = guideKey(project, req);
+  const hits = store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return { key, guide: hits[0] ?? null };
+}
+
 export class Learn {
   private readonly cache: ReplyCache;
 
@@ -917,11 +945,13 @@ export class Learn {
 
   /**
    * Short notes under lines of a diff (`req.diff` given) or of plain files. One model call for the
-   * whole selection, so notes can link across files. `key` identifies the selection's code; the
-   * caller computes it and uses it to find this guide again without a model call.
+   * whole selection, so notes can link across files. The guide is saved under the selection's key
+   * (see guideKey), taken when the code is read: an edit during the model call must not put the
+   * guide under the key of code it was not made for.
    */
-  async guide(project: Project, req: { files: string[]; diff?: DiffSpec }, key: string): Promise<Guide> {
+  async guide(project: Project, req: { files: string[]; diff?: DiffSpec }): Promise<Guide> {
     const ws = new Workspace(project);
+    const key = guideKey(project, req);
     const picked = [...new Set(req.files.map((f) => ws.guard(f)))];
     if (!picked.length) throw new Error("pick at least one file");
     let code: string;
@@ -978,13 +1008,19 @@ export class Learn {
       order: files,
     });
     if (notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
-    return this.store.put(project.id, "guides", {
+    const saved = this.store.put(project.id, "guides", {
       id: newId(), projectId: project.id, createdAt: now(),
       title: str(raw.title, 120) || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
       summary: str(raw.summary, 1200),
       scope: req.diff ? { kind: "diff", diff: req.diff, files, key } : { kind: "files", files, key },
       notes, route,
     });
+    // "Make again" replaces. Listed after the save, so two runs for one selection that finish close
+    // together still leave a single guide.
+    for (const g of this.store.list(project.id, "guides")) {
+      if (g.scope.key === key && g.id !== saved.id) this.store.archive(project.id, "guides", g.id);
+    }
+    return saved;
   }
 
   // ---- walkthrough ---------------------------------------------------------
