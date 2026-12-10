@@ -1,4 +1,6 @@
-import { GUIDE_DEPTHS, GUIDE_FLAGS, GUIDE_WEIGHTS, type Guide, type GuideDepth, type GuideFlag, type GuideNote, type GuideWeight } from "./types.js";
+import { GUIDE_DEPTHS, GUIDE_FLAGS, GUIDE_THREAD_MAX, GUIDE_WEIGHTS, type Guide, type GuideDepth, type GuideFlag, type GuideNote, type GuideWeight } from "./types.js";
+
+export { GUIDE_THREAD_MAX };
 
 /**
  * The parts of a guide that need no model and no files: reading a patch into numbered rows, and
@@ -355,8 +357,6 @@ export function carryReader(old: Guide, notes: GuideNote[], src: { lineText: Lin
   });
 }
 
-/** At most this many questions on one note. */
-export const GUIDE_THREAD_MAX = 10;
 /** At most this many pointer notes per answer. */
 export const GUIDE_POINTERS_MAX = 3;
 

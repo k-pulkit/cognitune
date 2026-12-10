@@ -10,12 +10,14 @@ type CodeProps = Omit<ComponentProps<typeof CodeView>, "firstLine" | "className"
  * HTML, so the file is cut after each line that has a note and the notes sit between the pieces.
  * Each piece is highlighted on its own: a comment that spans a cut loses its colour after it.
  */
-export function NotedCode({ notes, flash, onJump, isFolded, onToggle, ...code }: CodeProps & {
+export function NotedCode({ notes, flash, onJump, isFolded, onToggle, onAsk, askBusy, ...code }: CodeProps & {
   notes?: GuideNote[];
   flash?: { id: string; n: number };
   onJump?: (id: string) => void;
   isFolded?: (n: GuideNote) => boolean;
   onToggle?: (n: GuideNote) => void;
+  onAsk?: (n: GuideNote, question: string) => void;
+  askBusy?: boolean;
 }) {
   const lines = useMemo(() => {
     const t = code.text.split("\n");
@@ -46,7 +48,7 @@ export function NotedCode({ notes, flash, onJump, isFolded, onToggle, ...code }:
         <Fragment key={`${p.from}-${p.text.length}`}>
           <CodeView {...code} text={p.text} firstLine={p.from} />
           {p.after.map((n) => (
-            <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} />
+            <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} onAsk={onAsk && ((q) => onAsk(n, q))} askBusy={askBusy} />
           ))}
         </Fragment>
       ))}

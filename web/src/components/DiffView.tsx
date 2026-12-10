@@ -3,6 +3,7 @@ import clsx from "clsx";
 import type { GuideNote } from "@core/types";
 import { CODE_THEMES, shiki } from "@/lib/shiki";
 import { GuideNoteRow } from "./GuideNote";
+import type { LineRange } from "./AskOnSelect";
 
 /** Plain-text fallback above this size; shiki gets slow on huge diffs. */
 const MAX_HIGHLIGHT_LINES = 4000;
@@ -119,7 +120,7 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
  * `fullPatch` is the same diff with the whole file as context: it gives the colours, and with
  * `whole` it is what is shown.
  */
-export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle }: {
+export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle, bars, onAsk, askBusy }: {
   patch: string; fullPatch?: string; whole?: boolean; mode: "split" | "unified"; lang?: string;
   /** Guide notes for this file; each is drawn under its line. */
   notes?: GuideNote[];
@@ -129,6 +130,11 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
   /** Whether a note shows only its header; without it every note is open. */
   isFolded?: (n: GuideNote) => boolean;
   onToggle?: (n: GuideNote) => void;
+  /** Line ranges to mark with a bar (the lines an open asked note is about). */
+  bars?: LineRange[];
+  /** Ask a question on a note; the answer joins its thread. */
+  onAsk?: (n: GuideNote, question: string) => void;
+  askBusy?: boolean;
 }) {
   const changed = useMemo(() => parsePatch(patch), [patch]);
   const full = useMemo(() => (fullPatch ? parsePatch(fullPatch) : null), [fullPatch]);
@@ -161,7 +167,11 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
       ...(r.kind !== "del" && r.right !== undefined ? noteMap.get(`new:${r.right}`) ?? [] : []),
     ];
   };
-  const cards = (list: GuideNote[]) => list.map((n) => <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} />);
+  const cards = (list: GuideNote[]) => list.map((n) => <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} onAsk={onAsk && ((q) => onAsk(n, q))} askBusy={askBusy} />);
+  const barred = (r: Row) => !!bars?.some((b) => {
+    const n = b.side === "old" ? (r.kind !== "add" ? r.left : undefined) : (r.kind !== "del" ? r.right : undefined);
+    return n !== undefined && n >= b.from && n <= b.to;
+  });
 
   if (!rows.length) return <div className="p-6 text-sm text-muted">No text changes (a rename only, a binary file or a mode change).</div>;
 
@@ -173,7 +183,7 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
             <div key={i} className="diff-hunk px-4">{r.text}</div>
           ) : (
             <Fragment key={i}>
-              <div className={clsx("flex", r.kind === "add" && "diff-add", r.kind === "del" && "diff-del")}>
+              <div className={clsx("flex", r.kind === "add" && "diff-add", r.kind === "del" && "diff-del", barred(r) && "asked-bar")} data-old={r.left} data-new={r.right}>
                 <span className={num}>{r.left ?? ""}</span>
                 <span className={num}>{r.right ?? ""}</span>
                 <span className="w-4 shrink-0 select-none text-muted">{r.kind === "add" ? "+" : r.kind === "del" ? "-" : ""}</span>
@@ -189,7 +199,7 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
 
   // In a pair, a context row is the same row on both sides: take its notes once.
   const pairNotes = (p: Pair) => cards(p.left && p.left === p.right ? notesAt(p.left) : [...notesAt(p.left), ...notesAt(p.right)]);
-  return <SplitDiff rows={splitRows(rows)} text={rowText} under={pairNotes} />;
+  return <SplitDiff rows={splitRows(rows)} text={rowText} under={pairNotes} barred={barred} />;
 }
 
 type Pair = { left?: Row; right?: Row; hunk?: string };
@@ -199,7 +209,7 @@ type Pair = { left?: Row; right?: Row; hunk?: string };
  * row taller and the two sides stay lined up. The divider spans the full height and drags
  * (double-click centres it).
  */
-function SplitDiff({ rows, text, under }: { rows: Pair[]; text: (r: Row) => ReactNode; under: (p: Pair) => ReactNode[] }) {
+function SplitDiff({ rows, text, under, barred }: { rows: Pair[]; text: (r: Row) => ReactNode; under: (p: Pair) => ReactNode[]; barred: (r: Row) => boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(() => {
     try {
@@ -233,8 +243,10 @@ function SplitDiff({ rows, text, under }: { rows: Pair[]; text: (r: Row) => Reac
     window.addEventListener("pointerup", up);
   };
 
+  // A context row's left cell is the same line as its right one: a selection there asks on the new side.
   const cell = (r: Row | undefined, side: 0 | 1, key: string) => (
-    <div key={key} className={clsx("flex min-w-0", r?.kind === "del" && "diff-del", r?.kind === "add" && "diff-add", !r && "bg-raised/60")}>
+    <div key={key} className={clsx("flex min-w-0", r?.kind === "del" && "diff-del", r?.kind === "add" && "diff-add", !r && "bg-raised/60", r && barred(r) && "asked-bar")}
+      data-old={side === 0 ? r?.left : undefined} data-new={side === 1 || r?.kind === "ctx" ? r?.right : undefined}>
       <span className={num}>{r ? (side === 0 ? r.left : r.right) : ""}</span>
       <span className={TEXT}>{r ? text(r) : ""}</span>
     </div>

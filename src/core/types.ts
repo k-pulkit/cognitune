@@ -540,6 +540,9 @@ export interface GuideNote {
 }
 
 /** One question on a note and its answer. */
+/** At most this many questions on one note. */
+export const GUIDE_THREAD_MAX = 10;
+
 export interface GuideReply {
   question: string;
   answer: string;

@@ -85,6 +85,7 @@ export function CodeView({
     <div
       ref={box}
       className={clsx("code-view font-mono", onLineClick && "clickable", className)}
+      data-first-line={firstLine}
       style={firstLine > 1 ? ({ "--line-start": firstLine - 1 } as React.CSSProperties) : undefined}
       onClick={(e) => {
         if (window.getSelection()?.toString()) return; // selecting text is not a click on a line

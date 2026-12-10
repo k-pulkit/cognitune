@@ -182,6 +182,30 @@ await shot("9-changes");
     ok(await page.locator("[data-guide-summary]").getByText("Focus on the error paths").isVisible(), "the guide shows the steer it was made with");
     ok((await page.locator("[data-guide-steer]").inputValue()) === "Focus on the error paths", "the steer box keeps the saved steer for Make again");
     ok((await notes.count()) === 3, "the guide's notes sit under lines of the diff");
+    // A selection over two diff rows offers to ask about those lines (new side).
+    const want = await page.locator("[data-new]:not([data-old])").first().evaluate((first) => {
+      const rows = [...document.querySelectorAll("[data-new]:not([data-old])")].filter((e) => !e.closest(".guide-note"));
+      const a = rows[0], b = rows[1] ?? rows[0];
+      const r = document.createRange();
+      r.setStart(a, 0);
+      r.setEnd(b, b.childNodes.length);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      first.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      const x = Number(a.dataset.new), y = Number(b.dataset.new);
+      return x === y ? `Ask about line ${x}` : `Ask about lines ${Math.min(x, y)}-${Math.max(x, y)}`;
+    });
+    await page.locator("[data-ask-lines]").click();
+    ok((await page.locator("[data-ask-box]").getByText(want, { exact: true }).count()) === 1, "a selection in the diff offers to ask about its lines");
+    await page.keyboard.press("Escape");
+    // A triple click selects one row; its end at the start of the next row does not take that row.
+    const row = page.locator("[data-new]:not([data-old])").first();
+    const rowNo = await row.getAttribute("data-new");
+    await row.locator("span").last().click({ clickCount: 3 });
+    await page.locator("[data-ask-lines]").click();
+    ok((await page.locator("[data-ask-box]").getByText(`Ask about line ${rowNo}`, { exact: true }).count()) === 1, "a triple click in the diff asks about that one line");
+    await page.keyboard.press("Escape");
     const folded = () => notes.evaluateAll((els) => els.map((e) => `${e.dataset.weight}:${e.dataset.folded}`).join(" "));
     ok((await folded()) === "core:0 attention:0 minor:1", "notes start by weight: core and attention open, minor folded");
     ok(await page.getByText("Fake note 1 on line").isVisible() && !(await page.getByText("Fake note 3 on line").count()), "an open note shows its text, a folded one only its title");
@@ -278,6 +302,37 @@ await shot("9-changes");
   await notes.first().getByRole("button", { name: /Read this next/ }).click();
   await page.locator("[data-guide-note].ring-2").waitFor();
   ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "explore: a link in a note marks the note it leads to");
+  // Ask on selected lines: file lines 5-6 sit in the last piece (it starts at line 4).
+  // A triple click on line 8 asks about line 8 only.
+  await page.locator('.code-view[data-first-line="4"] [data-line="5"]').click({ clickCount: 3 });
+  await page.locator("[data-ask-lines]").click();
+  ok((await page.locator("[data-ask-box]").getByText("Ask about line 8", { exact: true }).count()) === 1, "explore: a triple click asks about that one line");
+  await page.keyboard.press("Escape");
+  await page.locator('.code-view[data-first-line="4"]').evaluate((view) => {
+    const l = (n) => view.querySelector(`[data-line="${n}"]`);
+    const r = document.createRange();
+    r.setStart(l(2), 0);
+    r.setEnd(l(3), l(3).childNodes.length);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    view.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+  await page.locator("[data-ask-lines]").click();
+  ok((await page.locator("[data-ask-box]").getByText("Ask about lines 5-6").count()) === 1, "explore: a selection offers to ask about its lines");
+  await page.locator("[data-ask-box] textarea").fill("Why is this here?");
+  await page.locator("[data-ask-box]").getByRole("button", { name: "Ask", exact: true }).click();
+  const asked = page.locator("[data-guide-note]", { has: page.locator("[data-asked]") }).filter({ hasText: "You asked about lines 5-6" });
+  await asked.first().waitFor({ timeout: 30000 });
+  ok((await asked.first().getByText("Fake answer to: Why is this here?").count()) === 1 && (await page.locator(".code-view .line.asked-bar").count()) === 2, "explore: the answer is a note marked you asked, with a bar on the asked lines");
+  // Ask on a note: the answer joins its thread.
+  const n1 = page.locator('[data-guide-note="n1"]');
+  await n1.locator("[data-ask-note]").click();
+  await n1.locator("[data-ask-note-box]").fill("What does this do?");
+  await n1.getByRole("button", { name: "Ask", exact: true }).click();
+  await n1.locator("[data-thread-reply]").first().waitFor({ timeout: 30000 });
+  ok((await n1.locator("[data-thread-reply]").getByText("Fake answer to: What does this do?").count()) === 1, "explore: a question on a note shows in its thread");
+  await shot("15-guide-asked");
   await page.getByRole("button", { name: "Off", exact: true }).click();
   ok((await notes.count()) === 0 && (await page.locator(".code-view").count()) === 1, "explore: Notes off shows the plain file");
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckSquare, ExternalLink, FolderPlus, Layers, Square, X } from "lucide-react";
@@ -11,6 +11,7 @@ import { shortPath } from "@/lib/path";
 import { ActionPanel } from "@/components/ActionPanel";
 import { CardDialog } from "@/components/CardDialog";
 import { NotedCode } from "@/components/NotedCode";
+import { GuideAskLayer } from "@/components/AskOnSelect";
 import { GuideControls, NoteCount } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
 import { FileTree } from "@/components/FileTree";
@@ -138,6 +139,13 @@ export function ExplorePage() {
     </div>
   );
 
+  // An open asked note marks the lines it is about; keyed by value so the code is not highlighted again on every render.
+  const barKey = JSON.stringify(guide.bars(openFile ?? undefined));
+  const marks = useMemo(
+    () => [...(noteMarks ?? []), ...(JSON.parse(barKey) as { from: number; to: number }[]).map((b) => ({ from: b.from, to: b.to, cls: "asked-bar" }))],
+    [noteMarks, barKey],
+  );
+  const codeBox = useRef<HTMLDivElement>(null);
   const center = (
     <div className="flex h-full flex-col">
       {openFile ? (
@@ -161,13 +169,15 @@ export function ExplorePage() {
               {ticked ? "In context" : "Add to context"}
             </Button>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto bg-panel">
+          <div ref={codeBox} className="min-h-0 flex-1 overflow-auto bg-panel">
+            <GuideAskLayer view={guide} root={codeBox} file={openFile ?? undefined} />
             {file.isLoading && <div className="p-6"><Spinner /></div>}
             {file.error && <div className="p-4"><ErrorNote error={(file.error as Error).message} /></div>}
             {file.data && (
               <NotedCode
-                text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={noteMarks} onLineClick={(n) => setOpenFile(openFile, n)}
+                text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={marks} onLineClick={(n) => setOpenFile(openFile, n)}
                 notes={guide.notesIn(openFile)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
+                onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy}
               />
             )}
             {file.data?.truncated && <div className="p-3 text-xs text-warn">File cut at 400 KB.</div>}

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import type { GuideNote, GuideWeight } from "@core/types";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, MessageCircleQuestion } from "lucide-react";
+import { GUIDE_THREAD_MAX, type GuideNote, type GuideWeight } from "@core/types";
 import { FLAGS, WEIGHTS, type GuideView } from "@/lib/guide";
 import { Button, Segmented } from "./ui";
 import { Markdown } from "./Markdown";
@@ -22,8 +22,11 @@ const LABEL = Object.fromEntries(WEIGHTS.map((w) => [w.id, w])) as Record<GuideW
  * One agent note, drawn under its line like a review comment. Folded, it is one row: the weight,
  * the title and the flags. Unfolded, it also shows the text and the links to other notes.
  */
-export function GuideNoteRow({ note, folded, flash, onToggle, onJump }: {
+export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, askBusy }: {
   note: GuideNote; folded: boolean;
+  /** Ask a question on this note (the answer joins its thread); no box without it. */
+  onAsk?: (question: string) => void;
+  askBusy?: boolean;
   /** Set when a jump landed here; a new number for each jump, so the same note can be jumped to again. */
   flash?: number;
   onToggle?: () => void; onJump?: (id: string) => void;
@@ -53,25 +56,84 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump }: {
         <Mark className={clsx("h-3 w-3 shrink-0", tone.ink)} />
         <span className={clsx("shrink-0 text-[10.5px] font-semibold uppercase tracking-wider", tone.ink)} title={LABEL[note.weight].means}>{LABEL[note.weight].label}</span>
         {/* At least 8rem: in a narrow pane the flags wrap below rather than squeeze the title. */}
+        {note.asked && <span data-asked className="shrink-0 rounded-sm bg-accent/12 px-1 text-[10.5px] font-semibold text-accent" title={`You asked: ${note.asked.question}`}>you asked</span>}
         <span className={clsx("min-w-[8rem] flex-1 basis-0 font-medium text-ink", folded && "truncate")}>{note.title}</span>
+        {!!note.thread?.length && <span data-thread-count className="shrink-0 text-[11px] text-muted" title="Questions asked on this note">{note.thread.length} {note.thread.length === 1 ? "question" : "questions"}</span>}
         {note.flags.map((f) => (
           <span key={f} data-flag={f} title={FLAGS[f].means} className="shrink-0 rounded-sm border border-line bg-panel px-1 font-mono text-[10.5px] text-muted">{FLAGS[f].label}</span>
         ))}
       </button>
       {!folded && (
         <div className="guide-note-body px-2 pb-1.5 pl-[26px]">
-          <Markdown className="guide-note-text">{note.text}</Markdown>
-          {note.links.length > 0 && onJump && (
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
-              {note.links.map((l) => (
-                <button key={l.to} type="button" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" onClick={() => onJump(l.to)}>
-                  {l.label} <ArrowRight className="h-3 w-3" />
-                </button>
-              ))}
-            </div>
+          {note.asked && (
+            <p className="mb-1 text-muted"><span className="font-medium">You asked{note.asked.lines ? ` about ${note.asked.lines[0] === note.asked.lines[1] ? `line ${note.asked.lines[0]}` : `lines ${note.asked.lines[0]}-${note.asked.lines[1]}`}` : ""}:</span> {note.asked.question}</p>
           )}
+          <Markdown className="guide-note-text">{note.text}</Markdown>
+          <Links links={note.links} onJump={onJump} />
+          {note.thread?.map((r, i) => (
+            <div key={i} data-thread-reply className="mt-1.5 border-t border-line/60 pt-1.5">
+              <p className="font-medium text-ink">Q: {r.question}</p>
+              <Markdown className="guide-note-text">{r.answer}</Markdown>
+              <Links links={r.links ?? []} onJump={onJump} />
+            </div>
+          ))}
+          {onAsk && <AskNote count={note.thread?.length ?? 0} busy={!!askBusy} onAsk={onAsk} />}
         </div>
       )}
+    </div>
+  );
+}
+
+function Links({ links, onJump }: { links: { to: string; label: string }[]; onJump?: (id: string) => void }) {
+  if (!links.length || !onJump) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+      {links.map((l) => (
+        <button key={l.to} type="button" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" onClick={() => onJump(l.to)}>
+          {l.label} <ArrowRight className="h-3 w-3" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Ask about this" under an open note: a link that opens a small box for the question. */
+function AskNote({ count, busy, onAsk }: { count: number; busy: boolean; onAsk: (q: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const full = count >= GUIDE_THREAD_MAX;
+  const send = () => {
+    if (!text.trim() || busy || full) return;
+    onAsk(text.trim());
+    setText("");
+    setOpen(false);
+  };
+  if (!open) {
+    return (
+      <button type="button" data-ask-note className="mt-1.5 inline-flex items-center gap-1 text-muted enabled:hover:text-accent disabled:opacity-60" disabled={busy || full}
+        title={full ? `This note has ${GUIDE_THREAD_MAX} questions; select its lines to ask more` : busy ? "Wait for the current question to be answered" : "Ask a question about this note"}
+        onClick={() => setOpen(true)}>
+        <MessageCircleQuestion className="h-3 w-3" /> Ask about this
+      </button>
+    );
+  }
+  return (
+    <div className="mt-1.5">
+      <textarea
+        data-ask-note-box
+        className="input min-h-[52px] resize-y text-[12.5px]"
+        placeholder="Your question.  Ctrl+Enter to send, Esc to close."
+        value={text} maxLength={1000} autoFocus
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+          if (e.key === "Escape") setOpen(false);
+        }}
+      />
+      <div className="mt-1 flex items-center gap-2">
+        <Button size="sm" variant="primary" disabled={!text.trim() || busy} onClick={send}>Ask</Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </div>
   );
 }

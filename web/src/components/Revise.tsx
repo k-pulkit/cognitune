@@ -136,8 +136,10 @@ export function ReviseOnSelect({ root, label, busy, onRevise }: {
 }
 
 /** Bottom-right note while a rewrite runs, then what changed, with Undo. */
-export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose }: {
+export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose, verb = "Rewriting" }: {
   busy: boolean;
+  /** The word for the running work, before `what`. */
+  verb?: string;
   elapsed: number;
   what?: string;
   done?: string;
@@ -151,7 +153,7 @@ export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose 
       {busy ? (
         <>
           <Spinner />
-          <span>Rewriting {what?.toLowerCase()}… <span className="tabular-nums text-muted">{elapsed}s</span></span>
+          <span>{verb} {what?.toLowerCase()}… <span className="tabular-nums text-muted">{elapsed}s</span></span>
         </>
       ) : error ? (
         <span className="text-bad">{error}</span>

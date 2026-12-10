@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideDepth, type GuideRead, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
 import { post, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
+import type { LineRange } from "@/components/AskOnSelect";
 
 /** A guide for the current selection: what the page draws, and how the action panel starts one. */
 export interface GuideCtl {
@@ -211,6 +212,24 @@ export interface GuideView {
   visible: GuideNote[];
   anyOpen: boolean;
   anyFolded: boolean;
+  /** Questions while reading: on selected lines, or on a note. */
+  ask: GuideAsk;
+  /** The lines each open asked note in this file is about, for a bar beside them. */
+  bars: (file: string | undefined) => LineRange[];
+}
+
+/** Asking the guide a question. One question at a time; it runs beside a guide being made. */
+export interface GuideAsk {
+  /** A guide for exactly this code is on screen (a guide for older code must be updated first). */
+  canAsk: boolean;
+  busy: boolean;
+  elapsed: number;
+  error: string | null;
+  clearError: () => void;
+  /** Ask on lines of a file: the answer becomes a note under the last line, and the page jumps to it. */
+  lines: (file: string, lines: LineRange, question: string) => void;
+  /** Ask on a note: the answer joins its thread. */
+  note: (n: GuideNote, question: string) => void;
 }
 
 /**
@@ -266,7 +285,42 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     open(n.file);
     setFlash({ id, n: Date.now() });
   };
+  const { project } = useProject();
+  const askJob = useJob();
+  // The notes before a question on lines: the new asked note is the one not among them.
+  const before = useRef<Set<string> | null>(null);
+  // The job ends before the guide is fetched again, so wait for a guide that has the new note.
+  useEffect(() => {
+    const was = before.current;
+    const neu = was && guide?.notes.find((n) => !was.has(n.id) && n.asked?.lines);
+    if (!neu) return;
+    before.current = null;
+    jump(neu.id);
+  }, [guide]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (askJob.error) before.current = null;
+  }, [askJob.error]);
+  const canAsk = !!guide && !ctl.stale;
+  const ask: GuideAsk = {
+    canAsk,
+    busy: askJob.busy,
+    elapsed: askJob.elapsed,
+    error: askJob.error,
+    clearError: askJob.clearError,
+    lines: (file, l, question) => {
+      if (!guide || !canAsk) return;
+      before.current = new Set(guide.notes.map((n) => n.id));
+      void askJob.run(`/projects/${project.id}/guides/${guide.id}/ask`, { file, side: l.side, from: l.from, to: l.to, question });
+    },
+    note: (n, question) => {
+      if (!guide || !canAsk) return;
+      void askJob.run(`/projects/${project.id}/guides/${guide.id}/notes/${encodeURIComponent(n.id)}/ask`, { question });
+    },
+  };
+  const bars = (file: string | undefined): LineRange[] =>
+    !shown || !file ? [] : visible.filter((n) => n.file === file && n.asked?.lines && !folds.isFolded(n)).map((n) => ({ side: n.side, from: n.asked!.lines![0], to: n.asked!.lines![1] }));
   return {
+    ask, bars,
     ctl, folds, shown, setShown, flash, jump, open, counts, only, setOnly, weightCounts,
     notesIn: (file) => (shown && file ? byFile.get(file) : undefined),
     visible,
