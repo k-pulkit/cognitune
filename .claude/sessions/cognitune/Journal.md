@@ -13,3 +13,6 @@
 - [2026-12-09 21:58] note: Mode pair -> loop.
 - [2026-12-09 22:06] code: Phase 2/Step 1 [build] done: guide types, store collection, task, note placing and the guide service for a diff or files; 136 tests pass; mode loop; bug review 6 fixed; commits 01f41c5 and 22b8990.
 - [2026-12-09 22:06] bugfix: Changes and Explore show the full file name on hover when the header cuts it short; commit ebb4328.
+- [2026-12-09 22:07] decision: (user) in the action panel the Guide tile comes right after Lens, and Notes leaves the tile grid for a wider button in its own section below the eight tiles.
+- [2026-12-09 22:11] code: Phase 2/Step 2 [build] done: the selection key, find-by-key and the guide routes; 143 tests pass; mode loop; bug review 5 fixed; commit 39f1cae.
+- [2026-12-09 22:11] bugfix: the VS Code panel reloaded whenever two health checks failed, also with the server still running (WSL connection drops): it now retries a failed check and reloads only when a different server answers; commit 935c80a.

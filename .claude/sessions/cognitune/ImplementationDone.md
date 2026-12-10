@@ -69,3 +69,55 @@ async guide(project: Project, req: { files: string[]; diff?: DiffSpec }, key: st
   - The export left out `guides` (and `shelves`): it now walks `COLLECTIONS`.
   - A binary file was explained as text: skipped in both scopes.
 - Not fixed, older behaviour: a user git config with `color.diff=always` or an external diff tool would break patch parsing everywhere, not only here.
+
+## 2026-12-09 — Phase 2 / Step 2 [build] — The selection key and the guide routes
+Repo: this repo (branch main)
+Status: REVIEW, last batch committed
+
+### SPEC
+1. `main..feature` names two commits, but the branches move. What makes the key stable? → (agent, mode loop) The key uses the commit ids the two refs point at when the key is made, not the ref names. When a branch moves, the key changes and the old guide shows as out of date.
+2. Who replaces the old guide on "Make again", and when? → (agent, mode loop) The service, after the new guide is saved: older guides with the same key are archived. A failed run leaves the old guide in place.
+3. The find request sends the ticked files in the body, so it is a POST, not a GET with a long query. (agent, mode loop)
+
+### Code
+- `src/core/workspace.ts`: new `Workspace.diffIdentity(spec)`: the repo folder and the commit id of each side; `fixed` is true when both sides are commits.
+- `src/core/services.ts`: new exported `guideKey(project, req)` and `findGuide(store, project, req)`; `Learn.guide` archives older guides with the same key after saving.
+- `src/core/types.ts`: `JobKind` gains `"guide"`. `web/src/components/Shell.tsx:52` `JOB_NAME`: add `guide`.
+- `src/server/app.ts`: `POST /projects/:pid/guides/find`, `POST /projects/:pid/guides` (a job), and `crud("guides")` for list, read and delete. The shelf routes come with the Library step.
+- `test/guide.test.ts`: key and route tests.
+
+```ts
+// workspace.ts
+diffIdentity(spec: DiffSpec): { repo: string; base: string; head: string; fixed: boolean }
+
+// services.ts
+export function guideKey(project: Project, req: { files: string[]; diff?: DiffSpec }): string
+export function findGuide(store: Store, project: Project, req: { files: string[]; diff?: DiffSpec }): { key: string; guide: Guide | null }
+
+// routes
+POST /projects/:pid/guides/find  { files, diff? } -> { key, guide | null }
+POST /projects/:pid/guides       { files, diff? } -> 202 Job (kind "guide", resultId = the guide's id)
+GET /projects/:pid/guides, GET and DELETE /projects/:pid/guides/:id
+```
+
+- Key contents, hashed:
+  - two commits: the repo, both commit ids, the sorted file list;
+  - staged or uncommitted: the repo, the base commit id, the head word, the sorted file list, and each picked file's patch;
+  - files: the sorted file list and each file's content hash.
+- Tests:
+  - the same selection twice → the same key; the files in another order → the same key; one more file → another key.
+  - uncommitted: an edit to a picked file changes the key; an edit to a file that is not picked does not.
+  - two commits: the key holds after a new commit on top when the refs are commit ids; a branch name gives a new key after the branch moves.
+  - files: an edit changes the key.
+  - routes: find misses, make runs a job, find hits with the same guide, make again replaces it (one guide listed), delete removes it, a bad body is a 400.
+
+### BUILD notes
+- Landed in commit 39f1cae: `src/core/services.ts::guideKey`, `src/core/services.ts::findGuide`, `src/core/workspace.ts::diffIdentity`, the routes under `// ---- guides` in `src/server/app.ts`.
+- Changed from the code plan: `Learn.guide(project, req)` computes the key itself when it reads the code; the route no longer passes it in.
+- Bug review (5 fixed, each with a test; 1 left):
+  - A diff on a folder that is not a git repo gave a 500: now a 400.
+  - Two runs for one selection at the same time left two guides: the service now archives every other guide with the key after its own save.
+  - The key was taken before the job started, so an edit during the model call saved the guide under the wrong code's key: the key is now taken when the code is read.
+  - A JSON body of `null` gave a 500: now a 400.
+  - A diff with no base quietly became a guide of whole files: now a 400.
+  - Left: a picked file that does not exist gives a key in files scope; making the guide then fails on the read.

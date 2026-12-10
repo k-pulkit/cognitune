@@ -7,7 +7,7 @@
 ## Phase 2 — Guide
 
 - [x] Step 1 [build+hole]: the guide task and schema, the `Guide` types, the `guides` store collection and the `guide()` service that checks and places the model's notes — why: new logic; a wrong check puts notes on wrong lines. design: [guide § Components](design/guide.md#components) Outcome 2026-12-09: commits 01f41c5 and 22b8990, 136 tests pass, bug review 6 fixed
-- [ ] Step 2 [build]: the selection key and the routes: find a guide by key, start the job, read, delete, shelf — why: wiring in the walk routes' pattern, plus the key. design: [guide § The cache key](design/guide.md#the-cache-key)
+- [x] Step 2 [build]: the selection key and the routes: find a guide by key, start the job, read, delete, shelf — why: wiring in the walk routes' pattern, plus the key. design: [guide § The cache key](design/guide.md#the-cache-key) Outcome 2026-12-09: commit 39f1cae, 143 tests pass, bug review 5 fixed
 - [ ] Step 3 [build]: Changes: the Guide tile and Make button in the action panel, notes drawn in the diff in all three modes, the Notes switch, note counts in the tree — why: new screen parts on known components. design: [guide § Components](design/guide.md#components)
 - [ ] Step 4 [build]: links between notes that jump across files, and the summary and map in the action panel — why: wiring on top of step 3. design: [guide § Overview](design/guide.md#overview)
 - [ ] Step 5 [build]: Library: the Guides tab, a row per guide with its scope and shelf, the "code changed since" mark, opening a row back into its selection — why: the Library's existing tab pattern. design: [guide § The cache key](design/guide.md#the-cache-key)
