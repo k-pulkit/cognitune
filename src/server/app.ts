@@ -516,10 +516,14 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   /** The selection, and how to write the guide (find ignores the second part). */
   const guideReq = async (c: Context): Promise<GuideMake> => {
     const raw = await body<unknown>(c);
-    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown; steer?: unknown; depth?: unknown };
+    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown; steer?: unknown; depth?: unknown; update?: unknown };
     const files = Array.isArray(b.files) ? b.files.filter((f): f is string => typeof f === "string") : [];
     if (!files.length) throw new HttpError(400, "pick at least one file");
-    const how = { steer: typeof b.steer === "string" ? b.steer : undefined, depth: depthOf(b.depth) };
+    const how = {
+      steer: typeof b.steer === "string" ? b.steer : undefined,
+      depth: depthOf(b.depth),
+      update: typeof b.update === "string" && b.update ? b.update : undefined,
+    };
     if (b.diff === undefined || b.diff === null) return { files, diff: undefined, ...how };
     // A diff that is half there must not quietly turn into a guide of whole files.
     const d = b.diff as { repo?: unknown; base?: unknown; head?: unknown };

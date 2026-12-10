@@ -10,11 +10,11 @@ import { THREAD_MESSAGE_CAP, ReplyCache } from "./storage.js";
 import { newId, type Store } from "./store.js";
 import type {
   Answer, Attempt, DeepDive, DiffSpec, FileProgress, LensEdit, Grade, Hole, HoleReview, Hunt, LearningPath, Lens, PlantedBug, Practice, PracticeFile,
-  Guide, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
+  Guide, GuideNote, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
 import { depthOf, normalizeGuide, placeNotes, placeOrder } from "./guide.js";
-import { archiveGuide, GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, type GuideMake } from "./guide-source.js";
+import { GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, replaceGuide, type GuideMake } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -922,35 +922,95 @@ export class Learn {
   async guide(project: Project, req: GuideMake): Promise<Guide> {
     const ws = new Workspace(project);
     const key = guideKey(project, req);
-    const { code, files, lineText, shownLines } = guideSource(ws, req, (f) => this.bundle(ws, f));
-    if (code.length > this.settings()["context.maxBytes"] || Workspace.bundleCut(code)) {
-      throw new Error("this selection is too big for one guide. Tick fewer files.");
-    }
+    const src = guideSource(ws, req, (f) => this.bundle(ws, f));
+    const { files, lineText, shownLines } = src;
     // One note per line and at least GUIDE_MIN_NOTES notes: fewer lines than that can never work.
     if (shownLines < GUIDE_MIN_NOTES) throw new Error(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
-    const byRel = new Map(files.map((f) => [ws.rel(f), f]));
-    // Not cached: a reply whose notes miss the code would come back on every "try again".
     const steer = (req.steer ?? "").trim().slice(0, 2000) || undefined;
     const depth = depthOf(req.depth);
-    const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files", depth), P.guidePrompt(code, steer));
+    const fileHashes = Object.fromEntries(files.map((f) => [f, src.fileHash(f)]));
+    const byRel = new Map(files.map((f) => [ws.rel(f), f]));
     const resolve = (rel: string) => byRel.get(rel.replace(/^\.\//, ""));
-    const { notes, route } = placeNotes(arr(raw.notes), raw.route, { resolve, lineText, order: files, max: P.GUIDE_DEPTH[depth].max });
-    if (notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
+    const max = P.GUIDE_DEPTH[depth].max;
+    // The guide Update was asked for: replaced even when it has to be made again whole.
+    const updating = req.update && this.store.get(project.id, "guides", req.update) ? req.update : undefined;
+    const base = updating ? this.guideBase(project, updating, files, fileHashes, max) : undefined;
+
+    let made: { notes: GuideNote[]; route: string[]; title: string; summary: string; order: unknown };
+    if (base && !base.changed.length) {
+      // Only the key changed (a branch moved, an unticked file changed): the notes stand as they are.
+      made = { notes: base.kept, route: base.route, title: base.title, summary: base.summary, order: base.order };
+    } else {
+      const asked = base?.changed ?? files;
+      const code = src.codeFor(asked);
+      if (code.length > this.settings()["context.maxBytes"] || Workspace.bundleCut(code)) {
+        throw new Error("this selection is too big for one guide. Tick fewer files.");
+      }
+      const kept = base && {
+        notes: base.kept.map((n) => ({ id: n.id, file: ws.rel(n.file), line: n.line, weight: n.weight, title: n.title })),
+        room: max - base.kept.length,
+      };
+      // Not cached: a reply whose notes miss the code would come back on every "try again".
+      const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files", depth), P.guidePrompt(code, steer, kept));
+      const inAsked = new Set(asked);
+      const placed = placeNotes(arr(raw.notes), raw.route, {
+        // A new note may only sit in a file the model was shown.
+        resolve: (rel) => { const f = resolve(rel); return f && inAsked.has(f) ? f : undefined; },
+        lineText, order: files, max, kept: base?.kept,
+      });
+      if (base && placed.notes.length === base.kept.length) throw new Error("the model's notes did not match the changed code; try again");
+      // An update keeps the guide's title and brief: the model saw only part of the selection.
+      made = base
+        ? { ...placed, title: base.title, summary: base.summary, order: base.order }
+        : { ...placed, title: str(raw.title, 120), summary: str(raw.summary, 1500), order: raw.order };
+    }
+    if (made.notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
     const saved = this.store.put(project.id, "guides", {
       id: newId(), projectId: project.id, createdAt: now(),
-      title: str(raw.title, 120) || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
-      summary: str(raw.summary, 1500),
+      title: made.title || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
+      summary: made.summary,
       steer, depth,
-      scope: req.diff ? { kind: "diff", diff: req.diff, files, key } : { kind: "files", files, key },
-      notes, route,
-      order: placeOrder(raw.order, notes, route, { resolve, files }),
+      scope: req.diff ? { kind: "diff", diff: req.diff, files, key, fileHashes } : { kind: "files", files, key, fileHashes },
+      notes: made.notes, route: made.route,
+      order: placeOrder(made.order, made.notes, made.route, { resolve, files }),
     });
-    // "Make again" replaces. Listed after the save, so two runs for one selection that finish close
-    // together still leave a single guide.
+    // "Make again" and Update replace older guides, and the lens moves to the new one. Listed after the
+    // save, and only guides made before this one, so two runs that finish close together leave the newer
+    // guide and never move a lens onto a guide that is then removed.
     for (const g of this.store.list(project.id, "guides")) {
-      if (g.scope.key === key && g.id !== saved.id) archiveGuide(this.store, project.id, g.id);
+      if (g.id === saved.id || g.createdAt > saved.createdAt) continue;
+      if (g.scope.key === key || g.id === updating) replaceGuide(this.store, project.id, g.id, saved.id);
     }
     return saved;
+  }
+
+  /**
+   * What an update of an older guide keeps: the notes in files whose code the model would see unchanged
+   * (same fingerprint), and which files must go back to the model. Undefined means "make it whole": the
+   * old guide is gone, has no fingerprints (made before they existed), covers other files, or every file changed.
+   */
+  private guideBase(project: Project, oldId: string, files: string[], hashes: Record<string, string>, max: number) {
+    const saved = this.store.get(project.id, "guides", oldId);
+    const old = saved && normalizeGuide(saved);
+    const was = old?.scope.fileHashes;
+    if (!old || !was || [...old.scope.files].sort().join("\n") !== [...files].sort().join("\n")) return undefined;
+    const changed = files.filter((f) => was[f] !== hashes[f]);
+    if (changed.length === files.length) return undefined;
+    const gone = new Set(changed);
+    // A file with the same fingerprint shows the same numbered code, so its notes' lines still hold.
+    const kept = old.notes.filter((n) => !gone.has(n.file)).map((n) => ({ ...n, links: n.links.filter((l) => !gone.has(old.notes.find((x) => x.id === l.to)?.file ?? "")) }));
+    // Too little room left for new notes under the depth's cap: better made again whole.
+    if (max - kept.length < GUIDE_MIN_NOTES) return undefined;
+    const ids = new Set(kept.map((n) => n.id));
+    // In the old reading order, so notes the model's route leaves out keep their places (see placeNotes).
+    const rank = new Map(old.route.map((id, i) => [id, i]));
+    kept.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+    const ws = new Workspace(project);
+    return {
+      changed, kept, title: old.title, summary: old.summary,
+      route: old.route.filter((id) => ids.has(id)),
+      order: old.order.map((o) => ({ file: ws.rel(o.file), why: o.why })),
+    };
   }
 
   /**

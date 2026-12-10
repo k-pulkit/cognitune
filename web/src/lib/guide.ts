@@ -18,8 +18,11 @@ export interface GuideCtl {
   elapsed: number;
   error: string | null;
   clearError: () => void;
-  /** Make a guide for the selection, replacing the one for this code if any. */
-  make: (how: GuideHow) => void;
+  /**
+   * Make a guide for the selection, replacing the one for this code if any. With `update` (an older
+   * guide's id) only the files that changed since go back to the model; the other notes are kept.
+   */
+  make: (how: GuideHow, update?: string) => void;
   /** The files a new guide would cover. */
   files: string[];
 }
@@ -71,7 +74,7 @@ export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unk
   const { run } = job;
   // A finished job refreshes every query (see useJob), this lookup included.
   const make = useCallback(
-    (how: GuideHow) => void run(`${base}/guides`, { files, diff, steer: how.steer.trim() || undefined, depth: how.depth }),
+    (how: GuideHow, update?: string) => void run(`${base}/guides`, { files, diff, steer: how.steer.trim() || undefined, depth: how.depth, update }),
     [run, base, files, diff],
   );
   return {

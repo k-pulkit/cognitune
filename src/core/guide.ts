@@ -133,6 +133,24 @@ function flagsOf(v: unknown): GuideFlag[] {
 }
 
 /**
+ * Where a note's line is now: its old line if the text there is still its anchor, else the shown line
+ * in the same file and side with that text nearest the old number (the earlier one on a tie) that no
+ * other note holds. Undefined when the text is nowhere to be seen.
+ */
+export function relocate(note: GuideNote, lines: number[], lineText: LineText, taken: Set<string>): number | undefined {
+  const at = (line: number) => lineText(note.file, note.side, line)?.trim().slice(0, ANCHOR_MAX) === note.anchor;
+  const free = (line: number) => !taken.has(`${note.file}\n${note.side}\n${line}`);
+  if (at(note.line) && free(note.line)) return note.line;
+  let best: number | undefined;
+  for (const line of lines) {
+    if (!at(line) || !free(line)) continue;
+    const d = Math.abs(line - note.line);
+    if (best === undefined || d < Math.abs(best - note.line) || (d === Math.abs(best - note.line) && line < best)) best = line;
+  }
+  return best;
+}
+
+/**
  * The files in the order to review them. The model's order comes first (first mention wins, files
  * outside the selection are dropped). Files it missed follow: those with notes in reading order,
  * then those with no notes, each with an empty reason.
@@ -195,11 +213,26 @@ export function normalizeGuide(g: Guide): Guide {
 export function placeNotes(
   raw: unknown[],
   rawRoute: unknown,
-  o: { resolve: (rel: string) => string | undefined; lineText: LineText; order: string[]; max: number },
+  o: {
+    resolve: (rel: string) => string | undefined; lineText: LineText; order: string[]; max: number;
+    /** Notes kept from an earlier guide (an update): their ids and lines are taken, new notes may link to them. */
+    kept?: GuideNote[];
+  },
 ): { notes: GuideNote[]; route: string[] } {
-  const notes: GuideNote[] = [];
-  const taken = new Set<string>();
-  const ids = new Set<string>();
+  const notes: GuideNote[] = [...(o.kept ?? [])];
+  const taken = new Set(notes.map((n) => `${n.file}\n${n.side}\n${n.line}`));
+  const ids = new Set(notes.map((n) => n.id));
+  // A new note named like a kept one gets a fresh id, and the model's links and route that name it follow:
+  // an id the model's own notes define means its own note, any other id a kept one.
+  const rename = new Map<string, string>();
+  if (o.kept?.length) {
+    const own = raw.map((r) => (r && typeof r === "object" ? text((r as Record<string, unknown>).id, 40) : ""));
+    const used = new Set([...ids, ...own]);
+    let next = 1;
+    const fresh = () => { while (used.has(`u${next}`)) next++; used.add(`u${next}`); return `u${next}`; };
+    for (const id of own) if (id && ids.has(id) && !rename.has(id)) rename.set(id, fresh());
+  }
+  const named = (id: string) => rename.get(id) ?? id;
   const pending: { note: GuideNote; links: unknown }[] = [];
   raw.forEach((r, i) => {
     if (!r || typeof r !== "object" || notes.length >= o.max) return;
@@ -213,7 +246,7 @@ export function placeNotes(
     if (!side) return;
     const spot = `${file}\n${side}\n${line}`;
     if (taken.has(spot)) return;
-    let id = text(x.id, 40) || `n${i + 1}`;
+    let id = named(text(x.id, 40)) || `n${i + 1}`;
     if (ids.has(id)) id = `${id}-${i + 1}`;
     if (ids.has(id)) return;
     taken.add(spot);
@@ -235,7 +268,7 @@ export function placeNotes(
     const seen = new Set<string>();
     for (const l of Array.isArray(links) ? links : []) {
       if (!l || typeof l !== "object") continue;
-      const to = text((l as Record<string, unknown>).to, 40);
+      const to = named(text((l as Record<string, unknown>).to, 40));
       if (!ids.has(to) || to === note.id || seen.has(to) || note.links.length >= MAX_LINKS) continue;
       seen.add(to);
       note.links.push({ to, label: text((l as Record<string, unknown>).label, 120) || "Related" });
@@ -244,14 +277,17 @@ export function placeNotes(
 
   const route: string[] = [];
   for (const id of Array.isArray(rawRoute) ? rawRoute : []) {
-    if (typeof id === "string" && ids.has(id) && !route.includes(id)) route.push(id);
+    if (typeof id === "string" && ids.has(named(id)) && !route.includes(named(id))) route.push(named(id));
   }
   const rank = (f: string) => {
     const i = o.order.indexOf(f);
     return i < 0 ? o.order.length : i;
   };
+  // Kept notes the model left out keep their own order (o.kept is in the old reading order), first.
+  const keptRest = (o.kept ?? []).filter((n) => !route.includes(n.id));
   const rest = notes
+    .slice(o.kept?.length ?? 0)
     .filter((n) => !route.includes(n.id))
     .sort((a, b) => rank(a.file) - rank(b.file) || a.line - b.line);
-  return { notes, route: [...route, ...rest.map((n) => n.id)] };
+  return { notes, route: [...route, ...keptRest.map((n) => n.id), ...rest.map((n) => n.id)] };
 }

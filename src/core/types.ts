@@ -546,9 +546,12 @@ export interface Guide extends Shelved {
   /** Missing on guides made before depth existed: those were "standard". */
   depth?: GuideDepth;
   /** What the guide is about. `key` tells whether the code on screen is still the code it was made for. */
-  scope:
-    | { kind: "diff"; diff: DiffSpec; files: string[]; key: string }
-    | { kind: "files"; files: string[]; key: string };
+  scope: ({ kind: "diff"; diff: DiffSpec } | { kind: "files" }) & {
+    files: string[];
+    key: string;
+    /** Per file, a hash of the code the model saw for it; an update sends back only files whose hash differs. */
+    fileHashes?: Record<string, string>;
+  };
   notes: GuideNote[];
   /** Note ids in reading order. */
   route: string[];

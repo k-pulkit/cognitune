@@ -1,6 +1,6 @@
-import { ANCHOR_MAX, normalizeGuide, numberedPatch, patchLineText, patchRows, type LineText, type PatchRow } from "./guide.js";
+import { ANCHOR_MAX, normalizeGuide, numberedPatch, patchLineText, patchRows, relocate, type LineText, type PatchRow, type Side } from "./guide.js";
 import type { Store } from "./store.js";
-import type { DiffSpec, Guide, GuideDepth, Lens, Project } from "./types.js";
+import type { DiffSpec, Guide, GuideDepth, GuideNote, Lens, Project } from "./types.js";
 import { hashText, Workspace } from "./workspace.js";
 
 /**
@@ -18,6 +18,8 @@ export interface GuideReq {
 export interface GuideMake extends GuideReq {
   steer?: string;
   depth?: GuideDepth;
+  /** Update this older guide of the selection: keep its notes in unchanged files, ask only about the rest. */
+  update?: string;
 }
 
 /** A guide is one model call: above these sizes the notes get vague and the reply slow. */
@@ -66,7 +68,7 @@ export function findGuide(store: Store, project: Project, req: GuideReq): GuideF
   const ws = new Workspace(project);
   // A guide's scope holds only the files it could put notes on (not binary or unchanged ones), so the
   // selection is compared the same way. Only the line reader is used; the model's code text is not.
-  let source: { files: string[]; lineText: LineText } | undefined;
+  let source: GuideSource | undefined;
   try {
     source = guideSource(ws, req, () => "");
   } catch {
@@ -74,7 +76,7 @@ export function findGuide(store: Store, project: Project, req: GuideReq): GuideF
   }
   const files = source?.files ?? pickedFiles(ws, req);
   const old = newest(all.filter((g) => sameSelection(g, files, req.diff)));
-  return { key, guide: null, older: old ? olderGuide(normalizeGuide(old), source?.lineText) : undefined };
+  return { key, guide: null, older: old ? olderGuide(normalizeGuide(old), source) : undefined };
 }
 
 /** What the find route answers: the guide for exactly this code, else the newest one for older code. */
@@ -94,15 +96,36 @@ function sameSelection(g: Guide, files: string[], diff: DiffSpec | undefined): b
 }
 
 /**
- * An older guide as it can be shown over today's code: a note stays only when its line still has the
- * text the note was written for. Line numbers are not moved here (step 8 finds moved lines). With no
- * line reader (the code can no longer be read as a guide's selection) every note is hidden.
+ * An older guide as it can be shown over today's code: each note goes to the line that still has the
+ * text it was written for (its own line, or the nearest one with that text, see `relocate`); a note whose
+ * text is gone is hidden. With no source (the code can no longer be read as a guide's selection) every
+ * note is hidden.
  */
-function olderGuide(g: Guide, lineText: LineText | undefined): { guide: Guide; hidden: number } {
-  const kept = lineText ? g.notes.filter((n) => lineText(n.file, n.side, n.line)?.trim().slice(0, ANCHOR_MAX) === n.anchor) : [];
+export function olderGuide(g: Guide, source: Pick<GuideSource, "lineText" | "linesIn"> | undefined): { guide: Guide; hidden: number } {
+  if (!source) return { guide: { ...g, notes: [], route: [] }, hidden: g.notes.length };
+  const kept: GuideNote[] = [];
+  const taken = new Set<string>();
+  // Notes still on their own line first, so a moved note cannot take a line that never moved.
+  const stays = (n: GuideNote) => source.lineText(n.file, n.side, n.line)?.trim().slice(0, ANCHOR_MAX) === n.anchor;
+  const order = [...g.notes].sort((a, b) => Number(!stays(a)) - Number(!stays(b)));
+  for (const n of order) {
+    const line = relocate(n, source.linesIn(n.file, n.side), source.lineText, taken);
+    if (line === undefined) continue;
+    taken.add(`${n.file}\n${n.side}\n${line}`);
+    kept.push(line === n.line ? n : { ...n, line });
+  }
+  // Back in the guide's own order.
+  const at = new Map(g.notes.map((n, i) => [n.id, i]));
+  kept.sort((a, b) => at.get(a.id)! - at.get(b.id)!);
   const ids = new Set(kept.map((n) => n.id));
   const notes = kept.map((n) => ({ ...n, links: n.links.filter((l) => ids.has(l.to)) }));
   return { guide: { ...g, notes, route: g.route.filter((id) => ids.has(id)) }, hidden: g.notes.length - kept.length };
+}
+
+/** "Make again" or Update made `newId` for the same selection: the lens moves over, the old guide goes. */
+export function replaceGuide(store: Store, projectId: string, oldId: string, newId: string): void {
+  for (const l of store.list(projectId, "lenses")) if (l.guideId === oldId) store.put(projectId, "lenses", { ...l, guideId: newId });
+  store.archive(projectId, "guides", oldId);
 }
 
 /**
@@ -122,7 +145,7 @@ export function linkedLens(store: Store, projectId: string, guideId: string): Le
 
 /**
  * Remove a guide and every lens made from it (two "Make a lens" jobs started together can leave two).
- * Every path that removes a guide goes through here: the delete route and "Make again".
+ * Deleting a guide goes through here; "Make again" and Update use replaceGuide, which keeps the lens.
  */
 export function archiveGuide(store: Store, projectId: string, guideId: string): boolean {
   for (const l of store.list(projectId, "lenses")) if (l.guideId === guideId) store.archive(projectId, "lenses", l.id);
@@ -138,6 +161,12 @@ export interface GuideSource {
   lineText: LineText;
   /** How many lines can hold a note. */
   shownLines: number;
+  /** The line numbers of a file's side that can hold a note, in order. */
+  linesIn: (file: string, side: Side) => number[];
+  /** A hash of one file's part of the prompt: equal hashes mean the model would see the same code. */
+  fileHash: (file: string) => string;
+  /** The prompt's code part for some of the files (an update sends only the changed ones). */
+  codeFor: (files: string[]) => string;
 }
 
 /** The changed rows of the picked files of a diff. */
@@ -152,11 +181,18 @@ function diffSource(ws: Workspace, diff: DiffSpec, picked: string[]): GuideSourc
     throw new Error(`this selection has ${lines} changed lines; a guide takes at most ${GUIDE_MAX_CHANGED_LINES}. Tick fewer files.`);
   }
   const lookups = new Map(shown.map((f) => [f.path, patchLineText(f.rows)]));
+  const rowsOf = new Map(shown.map((f) => [f.path, f.rows]));
+  const blocks = new Map(shown.map((f) => [f.path, `=== FILE ${ws.rel(f.path)} (${f.status}) ===\n${numberedPatch(f.patch)}\n`]));
+  const codeFor = (files: string[]) => files.map((f) => blocks.get(f) ?? "").filter(Boolean).join("\n");
+  const files = shown.map((f) => f.path);
   return {
-    code: shown.map((f) => `=== FILE ${ws.rel(f.path)} (${f.status}) ===\n${numberedPatch(f.patch)}\n`).join("\n"),
-    files: shown.map((f) => f.path),
+    code: codeFor(files),
+    files,
     lineText: (file, side, line) => lookups.get(file)?.(side, line),
     shownLines: shown.reduce((n, f) => n + f.rows.length, 0),
+    linesIn: (file, side) => (rowsOf.get(file) ?? []).map((r) => r[side]).filter((n): n is number => n !== undefined),
+    fileHash: (file) => hashText(blocks.get(file) ?? ""),
+    codeFor,
   };
 }
 
@@ -182,6 +218,9 @@ function filesSource(ws: Workspace, picked: string[], bundle: (files: string[]) 
     files,
     lineText: (file, side, line) => (side === "new" ? texts.get(file)?.[line - 1] : undefined),
     shownLines: lines,
+    linesIn: (file, side) => (side === "new" ? Array.from({ length: texts.get(file)?.length ?? 0 }, (_, i) => i + 1) : []),
+    fileHash: (file) => hashText((texts.get(file) ?? []).join("\n")),
+    codeFor: (subset) => bundle(subset),
   };
 }
 

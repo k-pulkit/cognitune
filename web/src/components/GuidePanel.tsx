@@ -43,7 +43,7 @@ export function GuidePanel({ view, diff }: { view: GuideView; diff?: DiffSpec })
           screen was written, and another guide or selection resets the form, while a refetch of the same
           guide keeps what the reader typed. */}
       <MakeForm key={g.guide?.id ?? `none:${g.files.join("\n")}`} g={g} />
-      {/* Make again replaces only a guide for this same code; an older one is kept (the Library lists it). */}
+      {/* Make again replaces only a guide for this same code; an older one is replaced by Update. */}
       {g.guide && !g.busy && !g.stale && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
       {g.guide && !g.busy && <LensButton guide={g.guide} />}
       {g.error && <ErrorNote error={g.error} onClose={g.clearError} />}
@@ -129,11 +129,12 @@ function StaleNotice({ guide, hidden, ctl }: { guide: GuideRead; hidden: number;
       </div>
       <p className="mt-1 text-muted">
         {hidden === 0 ? "Every note's line is still there." : `${hidden} ${hidden === 1 ? "note is" : "notes are"} hidden because ${hidden === 1 ? "its line" : "their lines"} changed.`}
-        {" "}Update makes a guide for the code as it is now; this one is kept.
+        {" "}Update keeps the notes in files that did not change and asks the agent only about the rest.
       </p>
       <Button
         size="sm" variant="secondary" className="mt-2" icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={ctl.busy}
-        onClick={() => ctl.make({ steer: guide.steer ?? "", depth: guide.depth ?? "standard" })}
+        title="Keeps the notes in files that did not change; only the changed files go back to the agent."
+        onClick={() => ctl.make({ steer: guide.steer ?? "", depth: guide.depth ?? "standard" }, guide.id)}
       >
         Update
       </Button>

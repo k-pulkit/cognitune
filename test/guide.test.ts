@@ -143,6 +143,18 @@ describe("placing notes", () => {
     expect(long).toBe(`${"t".repeat(87)}…`);
   });
 
+  it("a new note named like a kept one gets a fresh id; its links and route follow it", () => {
+    const kept = placeNotes([note({ id: "u1", file: "b.ts", line: 1 })], undefined, o).notes;
+    const { notes, route } = placeNotes([
+      note({ id: "u1", side: "new", line: 2, links: [{ to: "u2", label: "next" }] }),
+      note({ id: "u2", side: "new", line: 11, links: [{ to: "u1", label: "back" }] }),
+    ], ["u2", "u1"], { ...o, kept });
+    expect(notes.map((n) => [n.id, n.file, n.links.map((l) => l.to)])).toEqual([
+      ["u1", "/p/b.ts", []], ["u3", "/p/a.ts", ["u2"]], ["u2", "/p/a.ts", ["u3"]],
+    ]);
+    expect(route).toEqual(["u2", "u3", "u1"]);
+  });
+
   it("the depth's cap limits how many notes are kept", () => {
     // Every line of a.ts is shown: 40 notes on 40 lines, so only the cap stops them.
     const all = { ...o, lineText: (file: string) => (file === "/p/a.ts" ? "x" : undefined) };
@@ -260,7 +272,7 @@ describe("guide service", () => {
     const file = join(root, "src", "add.ts");
     const diff = { base: "HEAD", head: "" };
     const guide = await new Learn(store, new FakeAgent()).guide(project, { files: [file], diff });
-    expect(guide.scope).toEqual({ kind: "diff", diff, files: [file], key: guideKey(project, { files: [file], diff }) });
+    expect(guide.scope).toEqual({ kind: "diff", diff, files: [file], key: guideKey(project, { files: [file], diff }), fileHashes: { [file]: expect.any(String) } });
     expect(guide.notes.length).toBe(3);
     // Rows in order: line 1 (context), old line 2 (deleted), new line 2 (added).
     expect(guide.notes.map((n) => [n.side, n.line, n.anchor])).toEqual([
@@ -282,7 +294,7 @@ describe("guide service", () => {
   it("makes a guide for plain files: every note on the new side", async () => {
     const file = join(root, "src", "add.ts");
     const guide = await new Learn(store, new FakeAgent()).guide(project, { files: [file] });
-    expect(guide.scope).toEqual({ kind: "files", files: [file], key: guideKey(project, { files: [file] }) });
+    expect(guide.scope).toEqual({ kind: "files", files: [file], key: guideKey(project, { files: [file] }), fileHashes: { [file]: expect.any(String) } });
     expect(guide.notes.map((n) => [n.side, n.line, n.anchor])).toEqual([
       ["new", 1, "export function add(a: number) {"],
       ["new", 2, "const total = a + 2;"],
@@ -497,6 +509,58 @@ describe("guide key and routes", () => {
     expect(findGuide(store, project, { files: [f("a.ts"), f("b.ts")], diff: { base: "main", head: "" } }).older).toBeUndefined();
   });
 
+  it("a note whose line moved follows its text; Update asks the model only about changed files", async () => {
+    const prompts: string[] = [];
+    const fake = new FakeAgent();
+    const recording: Agent = { name: "recording", complete: async (r) => { prompts.push(r.prompt); return fake.complete(r); } };
+    const learn = new Learn(store, recording);
+    const sel = { files: [f("a.ts"), f("b.ts")] };
+    const made = await learn.guide(project, sel);
+    const onA = made.notes.filter((n) => n.file === f("a.ts"));
+    expect(onA.map((n) => n.line)).toEqual([1, 2, 3]);
+
+    // A line added at the top of a.ts: its notes move down with their text.
+    edit("a.ts", "top\na1\na2\na3\na4\n");
+    const moved = findGuide(store, project, sel).older!;
+    expect([moved.hidden, moved.guide.notes.filter((n) => n.file === f("a.ts")).map((n) => n.line)]).toEqual([0, [2, 3, 4]]);
+    edit("a.ts", "a1\na2\na3\na4\n");
+
+    // Only b.ts changes: Update sends only b.ts and keeps a.ts's notes as they were.
+    edit("b.ts", "b1\nB2\nb3\nb4\n");
+    prompts.length = 0;
+    const updated = await learn.guide(project, { ...sel, update: made.id });
+    const code = prompts[0].split("CODE:")[1];
+    expect([code.includes("B2"), code.includes("a2")]).toEqual([true, false]);
+    expect(prompts[0]).toContain("NOTES ALREADY ON THE OTHER FILES");
+    expect(updated.notes.filter((n) => n.file === f("a.ts")).map((n) => [n.id, n.line])).toEqual(onA.map((n) => [n.id, n.line]));
+    expect(updated.notes.some((n) => n.file === f("b.ts"))).toBe(true);
+    expect(new Set(updated.notes.map((n) => n.id)).size).toBe(updated.notes.length);
+    expect(store.get(project.id, "guides", made.id)).toBeUndefined();
+
+    // Update with nothing changed: no model call, the notes stand.
+    prompts.length = 0;
+    const same = await learn.guide(project, { ...sel, update: updated.id });
+    expect([prompts.length, same.notes.length]).toEqual([0, updated.notes.length]);
+
+    // A guide saved before fingerprints existed is made again whole.
+    const bare = { ...same, scope: { ...same.scope, fileHashes: undefined } };
+    store.put(project.id, "guides", bare);
+    edit("b.ts", "b1\nB2\nB3\nb4\n");
+    prompts.length = 0;
+    store.put(project.id, "lenses", { ...(await learn.guideLens(project, same.id)) });
+    prompts.length = 0;
+    const whole = await learn.guide(project, { ...sel, update: same.id });
+    expect(prompts[0].split("CODE:")[1]).toContain("a2");
+    // Made again whole, it still replaces the guide it updates, and the lens moves over.
+    expect(store.get(project.id, "guides", same.id)).toBeUndefined();
+    expect(store.list(project.id, "lenses").filter((l) => l.guideId).map((l) => l.guideId)).toEqual([whole.id]);
+
+    // A model reply that places nothing in the changed file is an error, not a guide of kept notes only.
+    edit("b.ts", "b1\nB2\nB3\nB4\n");
+    const empty: Agent = { name: "empty", complete: async () => JSON.stringify({ title: "t", summary: "s", notes: [] }) };
+    await expect(new Learn(store, empty).guide(project, { ...sel, update: whole.id })).rejects.toThrow();
+  });
+
   it("files: an edit changes the key", () => {
     const k = guideKey(project, { files: [f("a.ts")] });
     expect(guideKey(project, { files: [f("a.ts")] })).toBe(k);
@@ -545,14 +609,14 @@ describe("guide key and routes", () => {
     expect([kept.id, kept.lensId]).toEqual([guide, undefined]);
     const again = (await run(`/guides/${guide}/lens`)).resultId as string;
 
-    // "Make again" replaces the guide, and the lens made from the old one goes with it.
+    // "Make again" replaces the guide, and the lens moves over to the new one.
     const remade = (await run("/guides", sel)).resultId as string;
-    expect(store.get(project.id, "lenses", again)).toBeUndefined();
-    expect((await find()).lensId).toBeUndefined();
+    expect(store.get(project.id, "lenses", again)?.guideId).toBe(remade);
+    expect((await find()).lensId).toBe(again);
 
     // Deleting the guide deletes every lens made from it (two jobs started together can leave two).
-    const one = (await run(`/guides/${remade}/lens`)).resultId as string;
-    const two = store.put(project.id, "lenses", { ...store.get(project.id, "lenses", one)!, id: "second-lens" });
+    const one = again;
+    const two = store.put(project.id, "lenses", { ...store.get(project.id, "lenses", one)!, id: "secondlens" });
     await call("DELETE", `/guides/${remade}`);
     expect([store.get(project.id, "lenses", one), store.get(project.id, "lenses", two.id)]).toEqual([undefined, undefined]);
     expect((await call("POST", `/guides/${remade}/lens`, {})).status).toBe(404);

@@ -514,8 +514,20 @@ ${READABLE}
 ${STYLE}`;
 }
 
-export function guidePrompt(code: string, steer?: string): string {
-  return `${steer ? `THE READER'S STEER:\n${steer}\n\n` : ""}CODE:\n${code}`;
+export function guidePrompt(
+  code: string,
+  steer?: string,
+  kept?: { notes: { id: string; file: string; line: number; weight: string; title: string }[]; room: number },
+): string {
+  const keptPart = kept?.notes.length
+    ? `NOTES ALREADY ON THE OTHER FILES (they stay; the code below is what changed since). Write notes only for the code
+below, at most ${kept.room} of them (this replaces the note count asked above). Give new notes ids that are not in this
+list. Link to a note below by its id. The route lists every note, these and yours:
+${kept.notes.map((n) => `- ${n.id} [${n.weight}] ${n.file}:${n.line} ${n.title}`).join("\n")}
+
+`
+    : "";
+  return `${steer ? `THE READER'S STEER:\n${steer}\n\n` : ""}${keptPart}CODE:\n${code}`;
 }
 
 // ---- walkthrough --------------------------------------------------------------
