@@ -18,6 +18,7 @@ import { ShelfControl } from "@/components/Shelves";
 import { CodePane } from "@/components/CodePane";
 import { CodeView } from "@/components/CodeView";
 import { type CodeLinks, Inline, Markdown } from "@/components/Markdown";
+import { resolveCited } from "@/lib/lines";
 import { embedded, toEditor } from "@/lib/embed";
 import { Split } from "@/components/Split";
 import { Tracer } from "@/components/Tracer";
@@ -30,21 +31,6 @@ function range(d: DeepDive): [number, number] | null {
   if (d.startLine && d.endLine) return [d.startLine, d.endLine];
   if (d.line) return [Math.max(1, d.line - 3), d.line + 6];
   return null;
-}
-
-/**
- * The file a lens cites: an exact path (absolute, or relative to the project), else the one known file
- * with that base name or path tail. Ambiguous or unknown names stay plain text: a wrong link is worse.
- */
-function resolveCited(path: string, known: string[], root: string): string | undefined {
-  const p = path.replace(/^\.\//, "");
-  if (known.includes(p)) return p;
-  const abs = `${root}/${p}`;
-  if (known.includes(abs)) return abs;
-  const hits = known.filter((f) => f.endsWith(`/${p}`));
-  if (hits.length === 1) return hits[0];
-  // A relative path to a file the lens never listed (a caller the model opened): trust a full path.
-  return !hits.length && p.includes("/") && !p.startsWith("/") ? abs : undefined;
 }
 
 /** A lens block as the reader would name it. */

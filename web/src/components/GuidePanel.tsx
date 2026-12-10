@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
 import { useJob } from "@/lib/api";
+import { embedded, toEditor } from "@/lib/embed";
+import { resolveCited } from "@/lib/lines";
 import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
 import { WEIGHT_TONE } from "./GuideNote";
+import { type CodeLinks, Markdown } from "./Markdown";
 import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
 
 /** The Guide tab: start one, or the brief, legend, file order and map of the one that is showing. */
@@ -23,8 +26,8 @@ export function GuidePanel({ view, diff }: { view: GuideView; diff?: DiffSpec })
           <section data-guide-summary>
             <div className="label">What this {diff ? "change" : "code"} does</div>
             <div className="text-[15px] font-semibold leading-snug">{g.guide.title}</div>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{g.guide.summary}</p>
-            {g.guide.steer && <p className="mt-1.5 text-[13px] text-muted"><span className="font-medium">Steer:</span> {g.guide.steer}</p>}
+            <Brief view={view} guide={g.guide} />
+            {g.guide.steer && <Steer text={g.guide.steer} />}
           </section>
           <Legend view={view} />
           <FileOrder view={view} guide={g.guide} />
@@ -256,5 +259,43 @@ function GuideMap({ view, guide }: { view: GuideView; guide: GuideRead }) {
         })}
       </ol>
     </section>
+  );
+}
+
+/**
+ * The brief, as markdown: `code`, bold and links render, and a cited file or line (`app.ts:42`) is a
+ * link. A click goes to the note nearest that line, or opens the file when it has no note;
+ * Ctrl/Cmd-click in VS Code opens it in the editor.
+ */
+function Brief({ view, guide }: { view: GuideView; guide: GuideRead }) {
+  const { project } = useProject();
+  const code = useMemo<CodeLinks>(() => ({
+    resolve: (p) => resolveCited(p, guide.scope.files, project.root),
+    current: guide.scope.files.length === 1 ? guide.scope.files[0] : undefined,
+    open: (ref, e) => {
+      if (embedded && (e.ctrlKey || e.metaKey)) return toEditor({ type: "reveal", path: ref.file, line: ref.from });
+      const near = guide.notes.filter((x) => x.file === ref.file).sort((a, b) => Math.abs(a.line - ref.from) - Math.abs(b.line - ref.from))[0];
+      if (near) view.jump(near.id);
+      else view.open(ref.file);
+    },
+  }), [guide, project.root, view]);
+  return <Markdown className="guide-brief mt-1.5 text-[14px] leading-relaxed text-muted" code={code}>{guide.summary}</Markdown>;
+}
+
+/** The steer the guide was made with: two lines, with "Show more" when it is longer. */
+function Steer({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 140 || text.includes("\n");
+  return (
+    <div className="mt-1.5 text-[13px] text-muted" data-guide-steer-shown>
+      <p className={clsx("whitespace-pre-wrap break-words", long && !open && "line-clamp-2")}>
+        <span className="font-medium">Steer:</span> {text}
+      </p>
+      {long && (
+        <button type="button" className="mt-0.5 text-[12.5px] font-medium text-accent hover:underline" onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
   );
 }

@@ -27,8 +27,14 @@ function keep(key: string, v: string) {
  */
 export function Split({
   id, left, right, initial = 280, min = 180, max = 640, side = "left", className, collapsible = false,
-  startCollapsed = false, openSignal,
+  startCollapsed = false, openSignal, restMin = 0,
 }: {
+  /**
+   * The width the other pane needs. In a narrow window the fixed pane shrinks toward `min` to leave
+   * it; when even `min` does not leave it, a collapsible pane folds to its rail until there is room.
+   * 0 (the default) keeps the old behaviour: the pane never gives way.
+   */
+  restMin?: number;
   /** Folded on first visit (before the user has chosen). */
   startCollapsed?: boolean;
   /** Change this value to unfold the pane (e.g. when the page wants to show something in it). */
@@ -52,9 +58,35 @@ export function Split({
       firstSignal.current = false;
       return;
     }
-    if (openSignal !== undefined && openSignal !== null) setCollapsed(false);
+    if (openSignal === undefined || openSignal === null) return;
+    setCollapsed(false);
+    // No room to pin it open: show it over the page instead.
+    if (tightRef.current) setPeek(true);
   }, [openSignal]);
   const [peek, setPeek] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setAvail(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Drawn width and folded state: the user's choice, fitted to the room there is now (not saved).
+  const fits = avail !== null && restMin > 0;
+  const tight = collapsible && fits && avail - min < restMin;
+  const folded = collapsed || tight;
+  const width = fits ? Math.min(size, Math.max(min, avail - restMin)) : size;
+  const peekWidth = !fits ? size : Math.min(size, Math.max(0, avail - 24));
+  const tightRef = useRef(tight);
+  tightRef.current = tight;
+  const capRef = useRef(max);
+  capRef.current = !fits ? max : Math.min(max, Math.max(min, avail - restMin));
+  // A pane that is inline again drops its peek, so it does not come back open on the next squeeze.
+  useEffect(() => {
+    if (!folded) setPeek(false);
+  }, [folded]);
   const drag = useRef<{ x: number; size: number } | null>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -65,7 +97,7 @@ export function Split({
     const move = (e: PointerEvent) => {
       if (!drag.current) return;
       const dx = e.clientX - drag.current.x;
-      setSize(Math.min(max, Math.max(min, drag.current.size + (side === "left" ? dx : -dx))));
+      setSize(Math.min(capRef.current, Math.max(min, drag.current.size + (side === "left" ? dx : -dx))));
     };
     const up = () => {
       drag.current = null;
@@ -100,6 +132,11 @@ export function Split({
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.key !== key || e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, select, [contenteditable=true], .cm-editor")) return;
+      // Folded for lack of room: the key shows or hides it over the page and saves nothing.
+      if (tightRef.current) {
+        setPeek((v) => !v);
+        return;
+      }
       setCollapsed((c) => !c);
       setPeek(false);
     };
@@ -114,7 +151,7 @@ export function Split({
       className="group relative w-px shrink-0 cursor-col-resize bg-line"
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button")) return;
-        drag.current = { x: e.clientX, size };
+        drag.current = { x: e.clientX, size: width };
         document.body.style.cursor = "col-resize";
         document.body.style.userSelect = "none";
       }}
@@ -149,7 +186,7 @@ export function Split({
         setCollapsed(false);
         setPeek(false);
       }}
-      title={`Hover to peek, click to pin open (key ${fixedLeft ? "[" : "]"})`}
+      title={tight ? "Hover to peek; the window is too narrow to pin this pane open" : `Hover to peek, click to pin open (key ${fixedLeft ? "[" : "]"})`}
     >
       <Unfold className="h-3 w-3 text-muted group-hover:text-accent" />
     </div>
@@ -158,13 +195,13 @@ export function Split({
   // One element for the fixed pane in every state, so its React state survives folding.
   const fixedPane = (
     <div
-      style={{ width: size }}
-      onMouseEnter={collapsed ? openPeek : undefined}
-      onMouseLeave={collapsed ? closePeek : undefined}
+      style={{ width: folded ? peekWidth : width }}
+      onMouseEnter={folded ? openPeek : undefined}
+      onMouseLeave={folded ? closePeek : undefined}
       className={clsx(
         "min-h-0 shrink-0 overflow-hidden",
-        collapsed && !peek && "hidden",
-        collapsed && peek && clsx("absolute inset-y-0 z-30 shadow-2xl ring-1 ring-line", fixedLeft ? "left-3" : "right-3"),
+        folded && !peek && "hidden",
+        folded && peek && clsx("absolute inset-y-0 z-30 shadow-2xl ring-1 ring-line", fixedLeft ? "left-3" : "right-3"),
       )}
     >
       {fixedLeft ? left : right}
@@ -173,20 +210,20 @@ export function Split({
   const flexPane = <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{fixedLeft ? right : left}</div>;
 
   return (
-    <div className={clsx("relative flex h-full min-h-0 min-w-0", className)}>
+    <div ref={box} className={clsx("relative flex h-full min-h-0 min-w-0", className)}>
       {fixedLeft ? (
         <>
-          {collapsed && rail}
+          {folded && rail}
           {fixedPane}
-          {!collapsed && handle}
+          {!folded && handle}
           {flexPane}
         </>
       ) : (
         <>
           {flexPane}
-          {!collapsed && handle}
+          {!folded && handle}
           {fixedPane}
-          {collapsed && rail}
+          {folded && rail}
         </>
       )}
     </div>

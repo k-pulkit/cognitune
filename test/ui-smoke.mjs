@@ -256,6 +256,17 @@ await shot("9-changes");
   const notes = page.locator("[data-guide-note]");
   await notes.first().waitFor({ timeout: 30000 });
   ok((await notes.count()) === 3, "explore: the guide's notes sit in the file");
+  // The brief's cited line is a link: it goes to the note on that line.
+  await page.locator("[data-guide-summary] .guide-brief button.codeline").first().click();
+  await page.locator("[data-guide-note].ring-2").waitFor();
+  ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "explore: a line cited in the brief links to its note");
+  // A narrow window: the tree folds away so the code keeps room, and a note's title is not squeezed.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.waitForTimeout(300);
+  const titleWidth = await notes.first().locator("button span.font-medium").evaluate((e) => e.getBoundingClientRect().width);
+  ok(titleWidth >= 120 && (await page.getByPlaceholder("Filter files").isHidden()) && (await page.locator("[data-guide-legend]").isVisible()), "explore: at 800px the tree folds, the guide pane stays, notes keep their width");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
   // The pieces keep the file's own numbers: lines 1, 2, 3 each end a piece, line 4 starts the last one.
   const firsts = await page.locator(".code-view").evaluateAll((els) => els.map((e) => e.style.getPropertyValue("--line-start") || "0"));
   ok(firsts.slice(0, 4).join(",") === "0,1,2,3", "explore: the code around the notes keeps its line numbers");

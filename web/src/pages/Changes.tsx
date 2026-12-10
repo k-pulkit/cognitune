@@ -291,11 +291,13 @@ export function ChangesPage() {
   return (
     <Split
       id="changes-list"
+      // The rest holds the code and the action panel side by side.
+      restMin={580}
       collapsible
       initial={300}
       className="h-full"
       left={left}
-      right={<Split id="changes-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel
+      right={<Split id="changes-panel" collapsible side="right" restMin={240} initial={360} min={300} max={560} left={center} right={<ActionPanel
             files={[...picked, ...extra]}
             diff={spec}
             guide={guide}

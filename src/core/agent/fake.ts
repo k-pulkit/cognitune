@@ -238,7 +238,7 @@ export class FakeAgent implements Agent {
         }).filter((a): a is { side: string; line: number } => !!a).slice(0, 3);
         return {
           title: `Guide to ${file}`,
-          summary: `A fake guide to ${file}. It shows the shape of a real one.`,
+          summary: `A fake guide to ${file}. It shows the shape of a real one. Start at \`${file}:2\`.`,
           order: [{ file, why: "start here" }],
           notes: at.map((a, i) => ({
             id: `n${i + 1}`, file, ...a, title: `Fake title ${i + 1}`, weight: ["core", "attention", "minor"][i % 3],

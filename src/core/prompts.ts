@@ -506,7 +506,8 @@ explains that line and the few lines around it. The reader sees the code; do not
 - route: the order to read the notes in, by understanding, not by file order.
 - order: the files in the order to review them, each with a few words on why it comes at that place.
 - summary: the brief, shown under "What this ${scope === "diff" ? "change" : "code"} does": 3-5 plain sentences on what the
-  selection does, why, and which file or note to start with, for someone who has not read it.
+  selection does, why, and which file or note to start with, for someone who has not read it. Name places as
+  \`file:line\` in backticks (\`src/app.ts:42\`): the reader can click them.
 - Write ${GUIDE_DEPTH[depth].notes} notes. ${GUIDE_DEPTH[depth].ask}
 - When the input has THE READER'S STEER, follow it: it says what this reader needs. It never overrides the rules above
   on where a note may sit.

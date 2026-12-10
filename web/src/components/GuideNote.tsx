@@ -48,11 +48,12 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump }: {
       <button
         type="button" aria-expanded={!folded} onClick={onToggle}
         title={folded ? "Show this note" : "Fold this note"}
-        className="flex w-full items-center gap-1.5 px-2 py-1 text-left"
+        className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2 py-1 text-left"
       >
         <Mark className={clsx("h-3 w-3 shrink-0", tone.ink)} />
         <span className={clsx("shrink-0 text-[10.5px] font-semibold uppercase tracking-wider", tone.ink)} title={LABEL[note.weight].means}>{LABEL[note.weight].label}</span>
-        <span className={clsx("min-w-0 flex-1 font-medium text-ink", folded && "truncate")}>{note.title}</span>
+        {/* At least 8rem: in a narrow pane the flags wrap below rather than squeeze the title. */}
+        <span className={clsx("min-w-[8rem] flex-1 basis-0 font-medium text-ink", folded && "truncate")}>{note.title}</span>
         {note.flags.map((f) => (
           <span key={f} data-flag={f} title={FLAGS[f].means} className="shrink-0 rounded-sm border border-line bg-panel px-1 font-mono text-[10.5px] text-muted">{FLAGS[f].label}</span>
         ))}

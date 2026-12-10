@@ -114,3 +114,18 @@ export function linkifyCode(md: string, resolve: (path: string) => string | unde
     })
     .join("");
 }
+
+/**
+ * The file a lens or guide cites: an exact path (absolute, or relative to the project), else the one known file
+ * with that base name or path tail. Ambiguous or unknown names stay plain text: a wrong link is worse.
+ */
+export function resolveCited(path: string, known: string[], root: string): string | undefined {
+  const p = path.replace(/^\.\//, "");
+  if (known.includes(p)) return p;
+  const abs = `${root}/${p}`;
+  if (known.includes(abs)) return abs;
+  const hits = known.filter((f) => f.endsWith(`/${p}`));
+  if (hits.length === 1) return hits[0];
+  // A relative path to a file the lens or guide never listed (a caller the model opened): trust a full path.
+  return !hits.length && p.includes("/") && !p.startsWith("/") ? abs : undefined;
+}

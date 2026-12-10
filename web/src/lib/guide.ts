@@ -196,6 +196,8 @@ export interface GuideView {
   flash?: { id: string; n: number };
   /** Go to a note: open its file, turn the notes on, unfold it. The note scrolls itself into view. */
   jump: (id: string) => void;
+  /** Open a file in the code pane (no note needed). */
+  open: (file: string) => void;
   /** Per file: how many notes, and the highest weight among them. */
   counts: Map<string, { count: number; top: GuideWeight }>;
   /** The legend's filter: show only notes of this weight, or all when null. */
@@ -265,7 +267,7 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     setFlash({ id, n: Date.now() });
   };
   return {
-    ctl, folds, shown, setShown, flash, jump, counts, only, setOnly, weightCounts,
+    ctl, folds, shown, setShown, flash, jump, open, counts, only, setOnly, weightCounts,
     notesIn: (file) => (shown && file ? byFile.get(file) : undefined),
     visible,
     anyOpen: visible.some((n) => !folds.isFolded(n)),
