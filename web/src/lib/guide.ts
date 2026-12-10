@@ -6,8 +6,13 @@ import { useProject } from "@/lib/project";
 
 /** A guide for the current selection: what the page draws, and how the action panel starts one. */
 export interface GuideCtl {
-  /** The saved guide for exactly this code, or null (none yet, or the code changed since). */
+  /**
+   * The guide to show: the one for exactly this code, else the newest one for the same selection made
+   * before the code changed (then `stale` is set), else null.
+   */
   guide: GuideRead | null;
+  /** Set when `guide` was made for older code: how many of its notes are hidden because their line changed. */
+  stale: { hidden: number } | null;
   loading: boolean;
   busy: boolean;
   elapsed: number;
@@ -56,7 +61,7 @@ export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unk
   const job = useJob();
   const find = useQuery({
     queryKey: ["guide-find", project.id, files, diff ?? null, stamp],
-    queryFn: () => post<{ key: string; guide: GuideRead | null }>(`${base}/guides/find`, { files, diff }),
+    queryFn: () => post<{ key: string; guide: GuideRead | null; older?: { guide: GuideRead; hidden: number } }>(`${base}/guides/find`, { files, diff }),
     enabled: files.length > 0,
     // The last answer stays up while the same selection is looked up again (a refresh, "Make again"),
     // so notes do not blink. Another selection starts empty: its lines are not the ones the old
@@ -70,7 +75,8 @@ export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unk
     [run, base, files, diff],
   );
   return {
-    guide: files.length ? find.data?.guide ?? null : null,
+    guide: files.length ? find.data?.guide ?? find.data?.older?.guide ?? null : null,
+    stale: files.length && !find.data?.guide && find.data?.older ? { hidden: find.data.older.hidden } : null,
     loading: find.isLoading,
     busy: job.busy,
     elapsed: job.elapsed,
@@ -109,7 +115,8 @@ export interface Folds {
   toggle: (n: GuideNote) => void;
   /** Unfold one note (a jump landed on it). */
   open: (n: GuideNote) => void;
-  setAll: (folded: boolean) => void;
+  /** Fold or unfold these notes (all of them when not given). */
+  setAll: (folded: boolean, notes?: GuideNote[]) => void;
 }
 
 const FOLD_KEY = "cognitune.guide-folds";
@@ -167,7 +174,7 @@ export function useFolds(guide: Guide | null): Folds {
       open: (n) => {
         if (isFolded(n)) set({ ...map, [n.id]: false });
       },
-      setAll: (folded) => set(Object.fromEntries((guide?.notes ?? []).map((n) => [n.id, folded]))),
+      setAll: (folded, notes = guide?.notes ?? []) => set({ ...map, ...Object.fromEntries(notes.map((n) => [n.id, folded])) }),
     };
   }, [map, set, guide]);
 }
@@ -188,8 +195,15 @@ export interface GuideView {
   jump: (id: string) => void;
   /** Per file: how many notes, and the highest weight among them. */
   counts: Map<string, { count: number; top: GuideWeight }>;
+  /** The legend's filter: show only notes of this weight, or all when null. */
+  only: GuideWeight | null;
+  setOnly: (w: GuideWeight | null) => void;
+  /** How many notes of each weight the guide has. */
+  weightCounts: Record<GuideWeight, number>;
   /** The notes to draw in a file, or undefined when there are none to draw. */
   notesIn: (file: string | undefined) => GuideNote[] | undefined;
+  /** The notes the filter lets through; fold all and unfold all act on these. */
+  visible: GuideNote[];
   anyOpen: boolean;
   anyFolded: boolean;
 }
@@ -203,6 +217,13 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
   const guide = ctl.guide;
   const folds = useFolds(guide);
   const [shown, setShown] = useState(true);
+  const [only, setOnly] = useState<GuideWeight | null>(null);
+  // A filter is about one guide: another guide (or Make again) shows every note again.
+  const [filterOf, setFilterOf] = useState(guide?.id);
+  if (filterOf !== guide?.id) {
+    setFilterOf(guide?.id);
+    setOnly(null);
+  }
   const [flash, setFlash] = useState<{ id: string; n: number }>();
   useEffect(() => {
     if (!flash) return;
@@ -219,23 +240,32 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     }
     return m;
   }, [guide]);
+  const weightCounts = useMemo(() => {
+    const c: Record<GuideWeight, number> = { minor: 0, core: 0, attention: 0 };
+    for (const n of guide?.notes ?? []) c[n.weight]++;
+    return c;
+  }, [guide]);
+  const visible = useMemo(() => (guide?.notes ?? []).filter((n) => !only || n.weight === only), [guide, only]);
   const byFile = useMemo(() => {
     const m = new Map<string, GuideNote[]>();
-    for (const n of guide?.notes ?? []) m.set(n.file, [...(m.get(n.file) ?? []), n]);
+    for (const n of visible) m.set(n.file, [...(m.get(n.file) ?? []), n]);
     return m;
-  }, [guide]);
+  }, [visible]);
   const jump = (id: string) => {
     const n = guide?.notes.find((x) => x.id === id);
     if (!n) return;
     setShown(true);
+    // A jump must land on a drawn note.
+    if (only && n.weight !== only) setOnly(null);
     folds.open(n);
     open(n.file);
     setFlash({ id, n: Date.now() });
   };
   return {
-    ctl, folds, shown, setShown, flash, jump, counts,
+    ctl, folds, shown, setShown, flash, jump, counts, only, setOnly, weightCounts,
     notesIn: (file) => (shown && file ? byFile.get(file) : undefined),
-    anyOpen: !!guide?.notes.some((n) => !folds.isFolded(n)),
-    anyFolded: !!guide?.notes.some((n) => folds.isFolded(n)),
+    visible,
+    anyOpen: visible.some((n) => !folds.isFolded(n)),
+    anyFolded: visible.some((n) => folds.isFolded(n)),
   };
 }

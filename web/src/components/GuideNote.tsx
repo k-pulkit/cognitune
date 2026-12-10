@@ -78,12 +78,18 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump }: {
 /** The guide's buttons for a file header: fold all, unfold all, and the Notes switch. Nothing without a guide. */
 export function GuideControls({ view }: { view: GuideView }) {
   if (!view.ctl.guide) return null;
+  const stale = view.ctl.stale;
   return (
     <>
+      {stale && (
+        <span className="text-[12px] text-warn" data-guide-stale-line title="This guide was made for older code. Update it from the Guide tab.">
+          Code changed since this guide{stale.hidden > 0 && ` · ${stale.hidden} hidden`}
+        </span>
+      )}
       {view.shown && (
         <>
-          <Button size="sm" variant="ghost" disabled={!view.anyOpen} icon={<ChevronsDownUp className="h-3.5 w-3.5" />} title="Fold all notes" onClick={() => view.folds.setAll(true)} />
-          <Button size="sm" variant="ghost" disabled={!view.anyFolded} icon={<ChevronsUpDown className="h-3.5 w-3.5" />} title="Unfold all notes" onClick={() => view.folds.setAll(false)} />
+          <Button size="sm" variant="ghost" disabled={!view.anyOpen} icon={<ChevronsDownUp className="h-3.5 w-3.5" />} title="Fold all notes" onClick={() => view.folds.setAll(true, view.visible)} />
+          <Button size="sm" variant="ghost" disabled={!view.anyFolded} icon={<ChevronsUpDown className="h-3.5 w-3.5" />} title="Unfold all notes" onClick={() => view.folds.setAll(false, view.visible)} />
         </>
       )}
       <Segmented value={view.shown ? "on" : "off"} onChange={(v) => view.setShown(v === "on")} options={[

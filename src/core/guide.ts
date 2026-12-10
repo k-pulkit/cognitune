@@ -22,6 +22,8 @@ export type LineText = (file: string, side: Side, line: number) => string | unde
 
 export const depthOf = (v: unknown): GuideDepth => (GUIDE_DEPTHS.includes(v as GuideDepth) ? (v as GuideDepth) : "standard");
 const MAX_LINKS = 3;
+/** A note's anchor is its line's text, trimmed and cut to this length. */
+export const ANCHOR_MAX = 400;
 
 /** The code rows of one file's unified patch, each with its line number on both sides. */
 export function patchRows(patch: string): PatchRow[] {
@@ -218,7 +220,7 @@ export function placeNotes(
     ids.add(id);
     const note: GuideNote = {
       id, file, line, side,
-      anchor: (o.lineText(file, side, line) ?? "").trim().slice(0, 400),
+      anchor: (o.lineText(file, side, line) ?? "").trim().slice(0, ANCHOR_MAX),
       title: clip(text(x.title, 300), 90) || titleFrom(body),
       weight: weightOf(x.weight),
       flags: flagsOf(x.flags),

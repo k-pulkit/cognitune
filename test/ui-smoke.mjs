@@ -187,6 +187,17 @@ await shot("9-changes");
     ok(await page.getByText("Fake note 1 on line").isVisible() && !(await page.getByText("Fake note 3 on line").count()), "an open note shows its text, a folded one only its title");
     ok((await page.locator("[data-guide-note] [data-flag]").allTextContents()).join(" ") === "behavior error todo", "notes show their flags");
     ok((await page.locator("[data-note-count]").first().textContent()) === "3", "the tree shows the file's note count");
+    // The Guide tab: the legend filters by weight, the files come in review order, the map lists the route.
+    await page.locator('[data-guide-legend] [data-weight="attention"]').click();
+    ok((await notes.count()) === 1 && (await notes.first().getAttribute("data-weight")) === "attention", "the legend shows only the weight clicked");
+    await page.locator('[data-guide-legend] [data-weight="attention"]').click();
+    ok((await notes.count()) === 3, "a second click on the legend shows every note again");
+    ok((await page.locator("[data-guide-files] li").count()) >= 1 && (await page.locator("[data-guide-files] li").first().getByText("start here").count()) === 1, "the files are listed in review order with why");
+    ok((await page.locator("[data-map-note]").count()) === 3, "the map lists the notes in reading order");
+    await page.locator('[data-guide-legend] [data-weight="core"]').click();
+    await page.locator('[data-map-note="n2"]').click();
+    await page.locator("[data-guide-note].ring-2").waitFor();
+    ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2" && (await notes.count()) === 3, "a map entry goes to its note, clearing a filter that hid it");
     await shot("13-guide-notes");
     await notes.first().getByRole("button").first().click();
     ok((await folded()) === "core:1 attention:0 minor:1", "a click on a note's header folds it");

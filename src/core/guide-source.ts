@@ -1,4 +1,4 @@
-import { normalizeGuide, numberedPatch, patchLineText, patchRows, type LineText, type PatchRow } from "./guide.js";
+import { ANCHOR_MAX, normalizeGuide, numberedPatch, patchLineText, patchRows, type LineText, type PatchRow } from "./guide.js";
 import type { Store } from "./store.js";
 import type { DiffSpec, Guide, GuideDepth, Lens, Project } from "./types.js";
 import { hashText, Workspace } from "./workspace.js";
@@ -57,10 +57,52 @@ export function guideKey(project: Project, req: GuideReq): string {
 }
 
 /** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
-export function findGuide(store: Store, project: Project, req: GuideReq): { key: string; guide: Guide | null } {
+export function findGuide(store: Store, project: Project, req: GuideReq): GuideFound {
   const key = guideKey(project, req);
-  const hits = store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  return { key, guide: hits[0] ? normalizeGuide(hits[0]) : null };
+  const newest = (gs: Guide[]) => gs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+  const all = store.list(project.id, "guides");
+  const hit = newest(all.filter((g) => g.scope.key === key));
+  if (hit) return { key, guide: normalizeGuide(hit) };
+  const ws = new Workspace(project);
+  // A guide's scope holds only the files it could put notes on (not binary or unchanged ones), so the
+  // selection is compared the same way. Only the line reader is used; the model's code text is not.
+  let source: { files: string[]; lineText: LineText } | undefined;
+  try {
+    source = guideSource(ws, req, () => "");
+  } catch {
+    source = undefined; // too big now, or no text: an older guide still shows, with every note hidden
+  }
+  const files = source?.files ?? pickedFiles(ws, req);
+  const old = newest(all.filter((g) => sameSelection(g, files, req.diff)));
+  return { key, guide: null, older: old ? olderGuide(normalizeGuide(old), source?.lineText) : undefined };
+}
+
+/** What the find route answers: the guide for exactly this code, else the newest one for older code. */
+export interface GuideFound {
+  key: string;
+  guide: Guide | null;
+  /** A guide for the same selection made before the code changed: only the notes whose line is still there. */
+  older?: { guide: Guide; hidden: number };
+}
+
+/** The same files, and for a diff the same repo, From and To as the reader typed them; the code may differ. */
+function sameSelection(g: Guide, files: string[], diff: DiffSpec | undefined): boolean {
+  if (JSON.stringify([...g.scope.files].sort()) !== JSON.stringify([...files].sort())) return false;
+  if (g.scope.kind === "files" || !diff) return g.scope.kind === "files" && !diff;
+  const a = g.scope.diff;
+  return a.base === diff.base && a.head === diff.head && (a.repo ?? "") === (diff.repo ?? "");
+}
+
+/**
+ * An older guide as it can be shown over today's code: a note stays only when its line still has the
+ * text the note was written for. Line numbers are not moved here (step 8 finds moved lines). With no
+ * line reader (the code can no longer be read as a guide's selection) every note is hidden.
+ */
+function olderGuide(g: Guide, lineText: LineText | undefined): { guide: Guide; hidden: number } {
+  const kept = lineText ? g.notes.filter((n) => lineText(n.file, n.side, n.line)?.trim().slice(0, ANCHOR_MAX) === n.anchor) : [];
+  const ids = new Set(kept.map((n) => n.id));
+  const notes = kept.map((n) => ({ ...n, links: n.links.filter((l) => ids.has(l.to)) }));
+  return { guide: { ...g, notes, route: g.route.filter((id) => ids.has(id)) }, hidden: g.notes.length - kept.length };
 }
 
 /**

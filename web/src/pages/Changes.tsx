@@ -298,8 +298,7 @@ export function ChangesPage() {
       right={<Split id="changes-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel
             files={[...picked, ...extra]}
             diff={spec}
-            guide={guide.ctl}
-            onJump={guide.jump}
+            guide={guide}
             onRemove={(f) => {
               setPicked(new Set([...picked].filter((x) => x !== f)));
               setExtra(extra.filter((x) => x !== f));

@@ -530,7 +530,8 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.post("/projects/:pid/guides/find", async (c) => {
     const p = project(c);
     const found = findGuide(store, p, await guideReq(c));
-    return c.json({ ...found, guide: found.guide && guideView(found.guide, linkedLens(store, p.id, found.guide.id)) });
+    const view = (g: Guide) => guideView(g, linkedLens(store, p.id, g.id));
+    return c.json({ ...found, guide: found.guide && view(found.guide), older: found.older && { ...found.older, guide: view(found.older.guide) } });
   });
   api.post("/projects/:pid/guides", async (c) => {
     const p = project(c);

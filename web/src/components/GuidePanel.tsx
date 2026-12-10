@@ -1,41 +1,35 @@
 import { useState } from "react";
-import { BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
+import clsx from "clsx";
+import { AlertTriangle, BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import type { DiffSpec, GuideRead } from "@core/types";
+import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
 import { useJob } from "@/lib/api";
-import { DEPTHS, type GuideCtl, type GuideHow } from "@/lib/guide";
+import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
+import { WEIGHT_TONE } from "./GuideNote";
 import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
 
-/** The Guide tab: start one, or the summary of the one that is showing. */
-export function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?: DiffSpec; onJump?: (id: string) => void }) {
-  const { rel } = useProject();
+/** The Guide tab: start one, or the brief, legend, file order and map of the one that is showing. */
+export function GuidePanel({ view, diff }: { view: GuideView; diff?: DiffSpec }) {
+  const g = view.ctl;
   const n = g.files.length;
   const where = diff ? "the diff" : "the files";
-  const perFile = new Map<string, number>();
-  for (const note of g.guide?.notes ?? []) perFile.set(note.file, (perFile.get(note.file) ?? 0) + 1);
   return (
     <>
       {g.guide ? (
-        <section data-guide-summary>
-          <div className="label">What this {diff ? "change" : "code"} does</div>
-          <div className="text-[15px] font-semibold leading-snug">{g.guide.title}</div>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{g.guide.summary}</p>
-          {g.guide.steer && <p className="mt-1.5 text-[13px] text-muted"><span className="font-medium">Steer:</span> {g.guide.steer}</p>}
-          <div className="label mt-4">{g.guide.notes.length} notes in {where}</div>
-          <div className="space-y-1">
-            {[...perFile].map(([file, count]) => {
-              const first = g.guide!.route.map((id) => g.guide!.notes.find((x) => x.id === id)).find((x) => x?.file === file);
-              return (
-                <button key={file} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-raised" onClick={() => first && onJump?.(first.id)} title={rel(file)}>
-                  <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{shortPath(rel(file))}</span>
-                  <span className="shrink-0 text-[12px] text-accent">{count} {count === 1 ? "note" : "notes"}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <>
+          {g.stale && <StaleNotice guide={g.guide} hidden={g.stale.hidden} ctl={g} />}
+          <section data-guide-summary>
+            <div className="label">What this {diff ? "change" : "code"} does</div>
+            <div className="text-[15px] font-semibold leading-snug">{g.guide.title}</div>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{g.guide.summary}</p>
+            {g.guide.steer && <p className="mt-1.5 text-[13px] text-muted"><span className="font-medium">Steer:</span> {g.guide.steer}</p>}
+          </section>
+          <Legend view={view} />
+          <FileOrder view={view} guide={g.guide} />
+          <GuideMap view={view} guide={g.guide} />
+        </>
       ) : (
         <section>
           <p className="rounded-lg border border-dashed border-line p-3 text-[14px] text-muted">
@@ -49,7 +43,8 @@ export function GuidePanel({ guide: g, diff, onJump }: { guide: GuideCtl; diff?:
           screen was written, and another guide or selection resets the form, while a refetch of the same
           guide keeps what the reader typed. */}
       <MakeForm key={g.guide?.id ?? `none:${g.files.join("\n")}`} g={g} />
-      {g.guide && !g.busy && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
+      {/* Make again replaces only a guide for this same code; an older one is kept (the Library lists it). */}
+      {g.guide && !g.busy && !g.stale && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
       {g.guide && !g.busy && <LensButton guide={g.guide} />}
       {g.error && <ErrorNote error={g.error} onClose={g.clearError} />}
     </>
@@ -122,5 +117,143 @@ function MakeForm({ g }: { g: GuideCtl }) {
         {g.guide ? "Make again" : `Make guide for ${n === 1 ? "this file" : `these ${n} files`}`}
       </Button>
     </>
+  );
+}
+
+/** The guide was made for older code: say so, count the hidden notes, offer to make it again. */
+function StaleNotice({ guide, hidden, ctl }: { guide: GuideRead; hidden: number; ctl: GuideCtl }) {
+  return (
+    <section className="rounded-lg border border-warn/50 bg-warn/10 p-3 text-[13px]" data-guide-stale>
+      <div className="flex items-center gap-1.5 font-medium text-warn">
+        <AlertTriangle className="h-3.5 w-3.5" /> The code changed since this guide was made
+      </div>
+      <p className="mt-1 text-muted">
+        {hidden === 0 ? "Every note's line is still there." : `${hidden} ${hidden === 1 ? "note is" : "notes are"} hidden because ${hidden === 1 ? "its line" : "their lines"} changed.`}
+        {" "}Update makes a guide for the code as it is now; this one is kept.
+      </p>
+      <Button
+        size="sm" variant="secondary" className="mt-2" icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={ctl.busy}
+        onClick={() => ctl.make({ steer: guide.steer ?? "", depth: guide.depth ?? "standard" })}
+      >
+        Update
+      </Button>
+    </section>
+  );
+}
+
+/** The three weights with their meaning and count. A click shows only that weight; a second click shows all. */
+function Legend({ view }: { view: GuideView }) {
+  return (
+    <section data-guide-legend>
+      <div className="label">Notes by weight</div>
+      <div className="space-y-0.5">
+        {WEIGHTS.map((w) => {
+          const on = view.only === w.id;
+          const count = view.weightCounts[w.id];
+          return (
+            <button
+              key={w.id} data-weight={w.id} aria-pressed={on} disabled={count === 0 && !on}
+              className={clsx("flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-raised disabled:opacity-50",
+                on && "bg-raised ring-1 ring-line", view.only && !on && "opacity-50")}
+              title={on ? "Show every note again" : `Show only ${w.label} notes`}
+              onClick={() => view.setOnly(on ? null : w.id)}
+            >
+              <span className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", WEIGHT_TONE[w.id].dot)} />
+              <span className="min-w-0 flex-1">
+                <span className={clsx("text-[13px] font-medium", WEIGHT_TONE[w.id].ink)}>{w.label}</span>
+                <span className="ml-1.5 text-[12px] text-muted">{w.means}</span>
+              </span>
+              <span className="shrink-0 text-[12px] tabular-nums text-muted">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** The guide's notes in reading order, each once. */
+function inRoute(guide: GuideRead): GuideNote[] {
+  const byId = new Map(guide.notes.map((x) => [x.id, x]));
+  return guide.route.map((id) => byId.get(id)).filter((x): x is GuideNote => !!x);
+}
+
+/**
+ * The files numbered in the order to review them, each with why it comes there and a dot per note.
+ * Ticked files with no notes come last, greyed. A click opens the file at its first note.
+ */
+function FileOrder({ view, guide }: { view: GuideView; guide: GuideRead }) {
+  const { rel } = useProject();
+  const route = inRoute(guide);
+  const listed = new Set(guide.order.map((o) => o.file));
+  const rest = [...new Set(view.ctl.files)].filter((f) => !listed.has(f));
+  return (
+    <section data-guide-files>
+      <div className="label">Files in review order</div>
+      <ol className="space-y-0.5">
+        {guide.order.map((o, i) => {
+          const notes = route.filter((x) => x.file === o.file);
+          return (
+            <li key={o.file}>
+              <button
+                className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-raised disabled:cursor-default disabled:opacity-50"
+                disabled={!notes.length} title={rel(o.file)} onClick={() => notes[0] && view.jump(notes[0].id)}
+              >
+                <span className="w-4 shrink-0 text-right text-[12px] tabular-nums text-muted">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-mono text-[12.5px]">{shortPath(rel(o.file))}</span>
+                  {o.why && <span className="block text-[12px] text-muted">{o.why}</span>}
+                </span>
+                <span className="mt-1 flex shrink-0 flex-wrap justify-end gap-0.5">
+                  {notes.map((x) => (
+                    <span key={x.id} className={clsx("h-1.5 w-1.5 rounded-full", WEIGHT_TONE[x.weight].dot, view.only && x.weight !== view.only && "opacity-30")} />
+                  ))}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {rest.map((f) => (
+          <li key={f} className="flex items-center gap-2 px-2 py-1 opacity-50" title={`${rel(f)}: no notes`}>
+            <span className="w-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{shortPath(rel(f))}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/**
+ * The map: the notes in reading order. Where a note links to the next one, the link's label says why
+ * to go on there. A click goes to the note.
+ */
+function GuideMap({ view, guide }: { view: GuideView; guide: GuideRead }) {
+  const { rel } = useProject();
+  const route = inRoute(guide);
+  if (route.length < 2) return null;
+  return (
+    <section data-guide-map>
+      <div className="label">Reading order</div>
+      <ol>
+        {route.map((x, i) => {
+          const prev = route[i - 1];
+          const why = prev?.links.find((l) => l.to === x.id)?.label;
+          return (
+            <li key={x.id}>
+              {why && <div className="ml-[22px] border-l border-line py-0.5 pl-3 text-[11.5px] italic text-muted">{why}</div>}
+              <button
+                className={clsx("flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-raised", view.only && x.weight !== view.only && "opacity-40")}
+                title={`${rel(x.file)}:${x.line}`} onClick={() => view.jump(x.id)} data-map-note={x.id}
+              >
+                <span className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", WEIGHT_TONE[x.weight].dot)} />
+                <span className="min-w-0 flex-1 text-[13px] leading-snug">{x.title}</span>
+                <span className="shrink-0 font-mono text-[11px] text-muted">{shortPath(rel(x.file)).split("/").pop()}:{x.line}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

@@ -189,7 +189,7 @@ export function ExplorePage() {
         className="h-full"
         initial={290}
         left={left}
-        right={<Split id="explore-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel files={context} practiceFile={openFile} onSetFiles={setSelected} guide={guide.ctl} onJump={guide.jump} />} />}
+        right={<Split id="explore-panel" collapsible side="right" initial={360} min={300} max={560} left={center} right={<ActionPanel files={context} practiceFile={openFile} onSetFiles={setSelected} guide={guide} />} />}
       />
       {carding && openFile && <CardDialog initial={{ kind: "own", file: openFile, line: focusLine ?? undefined }} onClose={() => setCarding(false)} />}
       {addingCtx && (

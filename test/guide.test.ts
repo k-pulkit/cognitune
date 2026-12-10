@@ -466,6 +466,37 @@ describe("guide key and routes", () => {
     expect(findGuide(store, project, req).guide).toBeNull();
   });
 
+  it("after an edit, find offers the older guide with only the notes whose line is unchanged", async () => {
+    const learn = new Learn(store, new FakeAgent());
+    const sel = { files: [f("a.ts")] };
+    const made = await learn.guide(project, sel);
+    expect(made.notes.map((n) => n.line)).toEqual([1, 2, 3]);
+    expect(findGuide(store, project, sel).older).toBeUndefined();
+
+    edit("a.ts", "a1\nchanged\na3\na4\n");
+    const found = findGuide(store, project, sel);
+    expect(found.guide).toBeNull();
+    expect(found.older?.guide.id).toBe(made.id);
+    expect(found.older?.guide.notes.map((n) => n.line)).toEqual([1, 3]);
+    expect(found.older?.hidden).toBe(1);
+    // The link from note 1 to the hidden note 2 is gone, and so is note 2 in the reading order.
+    expect(found.older?.guide.notes[0].links).toEqual([]);
+    expect(found.older?.guide.route).toEqual(made.route.filter((id) => id !== made.notes[1].id));
+
+    // A diff with a ticked file that has no change: the guide covers only a.ts, and is still found.
+    edit("a.ts", "a1\nA2\na3\na4\n");
+    const dsel = { files: [f("a.ts"), f("b.ts")], diff: { base: "HEAD", head: "" } };
+    const dmade = await learn.guide(project, dsel);
+    expect(dmade.scope.files).toEqual([f("a.ts")]);
+    edit("a.ts", "a1\nA2\na3\nA4\n");
+    expect(findGuide(store, project, dsel).older?.guide.id).toBe(dmade.id);
+    edit("a.ts", "a1\nchanged\na3\na4\n");
+
+    // Another selection, or the same files with another From, is not "older code" of this one.
+    expect(findGuide(store, project, { files: [f("b.ts")] }).older).toBeUndefined();
+    expect(findGuide(store, project, { files: [f("a.ts"), f("b.ts")], diff: { base: "main", head: "" } }).older).toBeUndefined();
+  });
+
   it("files: an edit changes the key", () => {
     const k = guideKey(project, { files: [f("a.ts")] });
     expect(guideKey(project, { files: [f("a.ts")] })).toBe(k);

@@ -8,7 +8,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { DiffSpec, LensKind, Misconception, Note } from "@core/types";
 import { del, get, post, useJob } from "@/lib/api";
-import type { GuideCtl } from "@/lib/guide";
+import type { GuideView } from "@/lib/guide";
 import { useProject } from "@/lib/project";
 import { GuidePanel } from "./GuidePanel";
 import { shortPath } from "@/lib/path";
@@ -58,12 +58,10 @@ const HUNT_LEVELS = [
  * teach-back and tutor about a change; `practiceFile` is the open file for the one-file activities.
  */
 export function ActionPanel({
-  files, diff, practiceFile, onRemove, onSetFiles, guide, onJump,
+  files, diff, practiceFile, onRemove, onSetFiles, guide,
 }: {
   /** The guide for the page's selection. Without it the page has no place to draw notes, so the tile is left out. */
-  guide?: GuideCtl;
-  /** Go to a guide note (open its file, scroll to it). */
-  onJump?: (id: string) => void;
+  guide?: GuideView;
   files: string[];
   diff?: DiffSpec;
   practiceFile?: string | null;
@@ -410,7 +408,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "guide" && guide && <GuidePanel guide={guide} diff={diff} onJump={onJump} />}
+        {tab === "guide" && guide && <GuidePanel view={guide} diff={diff} />}
 
         {tab === "notes" && practiceFile && <NotesPanel file={practiceFile} line={focusLine} />}
 
