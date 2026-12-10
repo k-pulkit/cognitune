@@ -95,7 +95,10 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   // ---- app -------------------------------------------------------------
 
-  api.get("/health", (c) => c.json({ ok: true, version: VERSION, home: store.home, agent: agent().info }));
+  // `started` names this server process: a client that lost contact can tell "the same server
+  // answers again" from "a new server took its place" (only the second needs a page reload).
+  const started = `${Date.now().toString(36)}-${process.pid}`;
+  api.get("/health", (c) => c.json({ ok: true, version: VERSION, started, home: store.home, agent: agent().info }));
   // The web app reports its uncaught errors here, so they land in the server log (Output > cognitune in
   // VS Code) instead of a page console that is gone once the page reloads.
   api.post("/client-error", async (c) => {

@@ -4,6 +4,10 @@
 
 Fixes:
 
+- **The VS Code panel no longer reloads while its server is still there**: the extension reloaded the panel
+  whenever two health checks failed, also when the server was only busy or a connection was dropped (common
+  on WSL). It now tries a failed check again, leaves the panel alone while its own server process runs, and
+  reloads only when a different server answers afterwards.
 - **The full file name on hover**: in Changes and Explore, a file name that is cut short in the header shows
   in full when you hover over it.
 

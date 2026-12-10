@@ -379,6 +379,10 @@ describe("learning features", () => {
     expect(rj).toMatchObject({ target: w, targetKind: "walks" });
     expect((await get(`/walks/${w}`)).shelfPinned).toBe(true);
     expect((await (await api.request("/health")).json()).version).toBe("dev");
+    // The same server gives the same id each time; the extension reloads its panel only when it changes.
+    const ids = [await (await api.request("/health")).json(), await (await api.request("/health")).json()].map((h) => h.started);
+    expect(ids[0]).toMatch(/^[a-z0-9]+-\d+$/);
+    expect(ids[1]).toBe(ids[0]);
   });
 
   it("client errors from the web app go to the server log, trimmed", async () => {

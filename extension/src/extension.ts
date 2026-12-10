@@ -74,12 +74,26 @@ async function fetchJson<T>(path: string, init?: RequestInit & { timeoutMs?: num
   return data;
 }
 
-async function alive(timeoutMs = 3000): Promise<boolean> {
-  try {
-    return (await fetchJson<{ ok?: boolean }>("/api/health", { timeoutMs })).ok === true;
-  } catch {
-    return false;
+/**
+ * The server's health reply, or undefined when it does not answer within `timeoutMs`. A refused or
+ * reset connection fails at once, and on WSL the Windows side drops connections in short bursts,
+ * so a fast failure is tried again until the time is up: one dropped connection is not a dead server.
+ */
+async function health(timeoutMs = 3000): Promise<{ started?: string } | undefined> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const h = await fetchJson<{ ok?: boolean; started?: string }>("/api/health", { timeoutMs: Math.max(500, until - Date.now()) });
+      return h.ok === true ? h : undefined;
+    } catch {
+      if (Date.now() + 400 >= until) return undefined;
+      await new Promise((r) => setTimeout(r, 400));
+    }
   }
+}
+
+async function alive(timeoutMs = 3000): Promise<boolean> {
+  return (await health(timeoutMs)) !== undefined;
 }
 
 /** "0.5.1" > "0.5.0"; a missing version (servers before 0.5.1 did not report one) counts as oldest. */
@@ -257,6 +271,10 @@ let lastPath = "/";
 let appReady = false;
 /** The status check saw the server gone while the panel was open. */
 let panelLostServer = false;
+/** The `started` id of the server last heard from; a different id later means it was replaced. */
+let serverId: string | undefined;
+/** When our own running server stopped answering health checks (0 = it answers). */
+let quietSince = 0;
 let loadedAt = 0;
 
 /** (Re)load the app in the panel. A new html string (new nonce) reloads the iframe. The reason goes to the
@@ -385,27 +403,42 @@ async function refreshStatus() {
   if (state.server === "starting") return render();
   // A busy server (indexing a big folder) can miss the quick check: ask again, patiently, before
   // treating it as gone, because "gone" restarts it and reloads the panel.
-  if (!(await alive()) && !(await alive(10_000))) {
+  let h = (await health()) ?? (await health(10_000));
+  let lostContact = false;
+  if (!h) {
+    // Our own server process is still running, so it is busy or the connection is being dropped,
+    // not gone. Reloading the panel now would only flash a page that still works.
+    if (child && child.exitCode === null) {
+      if (!quietSince) out.appendLine(`${new Date().toISOString()} the server is running but did not answer two health checks; waiting, the panel is left alone`);
+      quietSince ||= Date.now();
+      return render();
+    }
+    lostContact = true;
     Object.assign(state, { server: "off", jobs: [] });
     render();
     // The window that started the shared server closed or reloaded (a VS Code update reloads every
     // window), so the open panel shows a dead page. Start a server again and reload the panel.
     if (!panel) return;
-    panelLostServer = true;
-    appReady = false;
     try {
       await ensureServer(extCtx);
     } catch (e) {
       // Another window may have won the race for the port; the next round finds its server.
       out.appendLine(`restart after the server went away: ${(e as Error).message}`);
-      if (!(await alive())) return;
     }
+    h = await health();
+    if (!h) return;
   }
+  if (quietSince) out.appendLine(`${new Date().toISOString()} the server answers again after ${Math.round((Date.now() - quietSince) / 1000)} s`);
+  quietSince = 0;
+  // Contact was lost and a different server answers now (an older server reports no id, so it
+  // counts as different): the page in the panel belongs to a server that is gone.
+  if (lostContact && (h.started === undefined || h.started !== serverId)) panelLostServer = true;
+  serverId = h.started;
   state.server = "on";
   // Also: the panel loaded while a server was being swapped (another window chose "Restart"), so the
   // app never came up. Every server since the extension's first version sends "ready" within a second.
   if (panel && (panelLostServer || (!appReady && Date.now() - loadedAt > 10_000)))
-    loadPanel(lastPath, panelLostServer ? "the server missed two health checks (3 s, then 10 s)" : "the app in the panel never said ready within 10 s");
+    loadPanel(lastPath, panelLostServer ? "a different server answers after contact was lost" : "the app in the panel never said ready within 10 s");
   // Follow this folder's project if it already is one; never add it just for the status bar.
   if (!state.pid) {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
