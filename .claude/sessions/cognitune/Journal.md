@@ -8,3 +8,8 @@
 - [2026-12-09 16:43] bugfix: CI smoke test failing since 0.7.0 fixed: NameBox is CodeMirror, so the test finds it by its .cm-placeholder text instead of getByPlaceholder; 49/49 checks pass.
 - [2026-12-09 21:24] bugfix: a broken page shows an error with Reload, uncaught page errors go to the server log, the extension logs each panel reload with its reason; found while chasing blank panels caused by WSL VirtioProxy connection resets.
 - [2026-12-09 21:24] bugfix: the web app retries a request whose connection dropped (4 tries); in Changes a renamed and edited file shows only its changed lines (git got only the new path before); 120 tests pass.
+- [2026-12-09 21:57] plan: Phase 2 (Guide) approved: 9 steps (2 build+hole, 5 build, 2 quick); feature design in design/guide.md.
+- [2026-12-09 21:57] decision: (user) Guide: keep the name, keep Walk, list map, no answering a note in v1, Changes first, refuse selections above about 2,000 changed lines, Make again replaces; two releases.
+- [2026-12-09 21:58] note: Mode pair -> loop.
+- [2026-12-09 22:06] code: Phase 2/Step 1 [build] done: guide types, store collection, task, note placing and the guide service for a diff or files; 136 tests pass; mode loop; bug review 6 fixed; commits 01f41c5 and 22b8990.
+- [2026-12-09 22:06] bugfix: Changes and Explore show the full file name on hover when the header cuts it short; commit ebb4328.
