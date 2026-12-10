@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.0 (2026-12-09)
+
+New:
+
+- **Guide: notes from the agent inside the diff.** In Changes, the new Guide tile (after Lens) reads the
+  ticked files once and puts short notes under the lines that matter, like comments on a code review. Notes
+  that depend on each other link to each other; a link opens the other note, in another file if needed.
+- **Notes show how much they matter**: each note has a weight with its own colour (Attention: check this;
+  Core: the main logic; Minor: safe to skim), a one-line title and up to two flags such as `api` or `error`.
+  Minor notes start folded. A click folds or unfolds a note, "Fold all" and "Unfold all" sit in the diff
+  header, and the folds are remembered for each guide.
+- **One guide per selection, kept**: a guide is saved for exactly the code it was made for, so it comes back
+  when you open the same commits or the same uncommitted changes again. "Make again" replaces it. The file
+  tree shows how many notes each file has, coloured by its most important note.
+- **Notes has its own button**: your own notes on a file moved from the tile grid to a wide button below it.
+
+Fixes:
+
+- A blank line in a diff no longer shifts the line numbers after it when git is set to strip the space in
+  front of blank lines (`diff.suppressBlankEmpty`).
+
 ## 0.7.3 (2026-12-09)
 
 Fixes:
