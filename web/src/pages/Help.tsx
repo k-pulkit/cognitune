@@ -211,6 +211,20 @@ const GROUPS: Group[] = [
         examples: ["Use it for a file you must understand fully before changing it, such as a parser or a state machine."],
       },
       {
+        id: "guide",
+        title: "Guide: notes inside the code",
+        what: "The model reads the ticked files (in Explore) or the diff (in Changes) once and writes short notes under the lines that matter, like comments on a code review.",
+        steps: [
+          "Tick files, open Guide, choose a depth (Light, Standard, Thorough) and optionally steer it. Click Make guide.",
+          "Read the brief on the right, then follow the reading order. Each note has a weight: Attention (check this), Core (the main logic), Minor (safe to skim).",
+          "Links in a note lead to related notes. A cited line such as app.ts:42 is a link too.",
+          "Select lines of code and click Ask about these lines: the answer becomes a new note under them. Ask about this, under a note, adds a question to its thread; a long thread folds to its first answer.",
+          "Update makes the guide match changed code. Make again writes it anew. Both keep the questions you asked.",
+        ],
+        examples: ["Select the three lines of a retry loop and ask \"Why does this wait twice as long each time?\""],
+        notes: ["A note takes at most 10 questions. Ask about at most 80 lines at once."],
+      },
+      {
         id: "practice",
         title: "Practice: write the key lines back",
         what: "The code with some lines removed. You type them from memory and get feedback.",

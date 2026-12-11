@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.0 (2026-12-10)
+
+New:
+
+- **Guide in Explore**: guide notes now also sit between the lines of an open file, not only in a diff.
+- **Ask about the code**: select lines while reading a guide and click "Ask about these lines". The answer
+  becomes a note under those lines, marked "you asked", and can link to code in other files. "Ask about
+  this" under any note adds a question to that note's thread; a thread with two or more answers folds to
+  its first one. Update and Make again keep your questions.
+- **Shape the guide**: choose Light, Standard or Thorough, steer it in your own words, and read a 3-5
+  sentence brief first. The Guide tab also lists the files in review order and the notes in reading order,
+  filters by weight, and says when the code changed since the guide was made.
+- **Guides follow the code**: notes move with lines that moved, and Update asks the model only about the
+  files that changed.
+- **Make a lens from a guide**: a longer lesson on the same code, linked both ways.
+- **Guides in the Library**: a Guides tab with shelves. A guide's lens is shelved and deleted with it.
+- **Cited lines are links**: a file and line in a guide's brief, notes or answers (`app.ts:42`) opens that
+  place: the nearest note, the file, or the editor for a file the guide does not cover.
+- **Activity opens guides**: a guide or a question in the Activity list now opens the guide.
+- Help has a section on Guide.
+
+Fixes:
+
+- The Guide pane fits narrow windows, and its brief uses the pane's text size.
+- The "Asking your question" progress box matches the theme and no longer covers the status bar.
+
 ## 0.8.0 (2026-12-09)
 
 New:
