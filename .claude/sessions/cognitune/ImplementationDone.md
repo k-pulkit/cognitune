@@ -783,3 +783,16 @@ Status: CLOSED (loop mode, quick; SPEC from design/cleanup.md § Routes and agen
 ### BUILD notes
 
 Commit 6fcb476: `src/server/routes/ctx.ts::makeCtx` and `src/server/routes/{files,lenses,shelves,quizzes,cards,activities,guides,orientation}.ts`; `app.ts` about 130 lines; `src/core/related.ts::relatedTo` (new test); `systemWithFolder`, `oneText`, `modelFor` in `src/core/agent/cli.ts`. Proof: 179 tests (one new) and the smoke run pass; a review diffed every route and prompt string (identical) and checked route order. Fixed from review: a loop variable shadowing ctx. Left for later: `jobRoute` helper and body validation (the route bodies moved unchanged).
+
+## Phase 4 / Step 5 — web shared parts
+
+Status: CLOSED (loop mode; SPEC from design/cleanup.md § Web app)
+
+### BUILD notes
+
+Commit ee700a7: `web/src/lib/useSelectionPopover.ts`, `web/src/components/SelectionPopover.tsx`, `web/src/lib/useDismiss.ts`, `useElapsed` in `web/src/lib/api.ts`, `JobStatus` in `web/src/components/ui.tsx`; callers in Revise, AskOnSelect, Combobox, CodeIntelChip, Scope, Related, Shell, GuidePanel and 6 pages.
+
+- Smoke: new checks for lens Revise (it had no UI test) and for a cleared draft; the Revise check scrolls its block into view.
+- Bug review 1 (medium): a draft survived closing the box by an outside click or Escape. Fixed (onClose on every close); smoke check.
+- Bug review 2: window scroll not followed when a container scrolls. Fixed: both are followed.
+- Bug review 3 (Revise button now greys out while busy): kept, it matches Ask.
