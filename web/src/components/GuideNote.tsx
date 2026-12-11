@@ -48,6 +48,8 @@ export function useGuideCodeLinks(view: GuideView): CodeLinks | undefined {
 
 /** The guide's code links for the notes drawn inside the code (set by the page, read by each note). */
 export const GuideLinks = createContext<CodeLinks | undefined>(undefined);
+/** The note last gone to (a jump, ← →, a link): it keeps a glow so it is clear which note you are on. */
+export const GuideFocus = createContext<{ id?: string; set?: (id: string) => void }>({});
 
 const LABEL = Object.fromEntries(WEIGHTS.map((w) => [w.id, w])) as Record<GuideWeight, (typeof WEIGHTS)[number]>;
 
@@ -67,6 +69,8 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
   const tone = WEIGHT_TONE[note.weight];
   // A bare line in a note means the note's own file.
   const links = useContext(GuideLinks);
+  const focus = useContext(GuideFocus);
+  const focused = focus.id === note.id;
   const code = useMemo(() => links && { ...links, current: note.file }, [links, note.file]);
   const Mark = folded ? ChevronRight : ChevronDown;
   const box = useRef<HTMLDivElement>(null);
@@ -82,7 +86,9 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
       data-guide-note={note.id}
       data-weight={note.weight}
       data-folded={folded ? "1" : "0"}
-      className={clsx("guide-note my-0.5 ml-10 mr-4 rounded-r-md border-l-[3px] font-sans text-[12px] leading-snug", tone.box, flash && "ring-2 ring-accent/60")}
+      className={clsx("guide-note my-0.5 ml-10 mr-4 rounded-r-md border-l-[3px] font-sans text-[12px] leading-snug", tone.box, focused && "note-focus", flash && "ring-2 ring-accent note-flash")}
+      data-focused={focused ? "1" : undefined}
+      onClickCapture={() => focus.set?.(note.id)}
     >
       <button
         type="button" aria-expanded={!folded} onClick={onToggle}

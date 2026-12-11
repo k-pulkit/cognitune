@@ -313,6 +313,9 @@ await shot("9-changes");
   ok((await page.locator("[data-map-at]").textContent()) === "3 of 3", "explore: → in the reading order goes to the next note");
   await page.getByRole("button", { name: "Previous note" }).click();
   ok((await page.locator("[data-map-at]").textContent()) === "2 of 3", "explore: ← goes back a note");
+  await page.waitForTimeout(1500);
+  ok((await page.locator("[data-guide-note][data-focused]").count()) === 1 && (await page.locator("[data-guide-note][data-focused]").getAttribute("data-guide-note")) === "n2", "explore: the note you are on keeps its glow");
+  await page.screenshot({ path: shots ? `${shots}/26-note-focus.png` : "/dev/null" }).catch(() => {});
   // Related on the open file lists the guide.
   await page.getByRole("button", { name: /^Related/ }).click();
   ok((await page.getByText("notes here").count()) >= 1, "explore: Related lists the guide on this file");

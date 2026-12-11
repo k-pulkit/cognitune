@@ -207,6 +207,8 @@ export interface GuideView {
   jump: (id: string) => void;
   /** The note last gone to (kept after its mark fades), for ← → in the reading order. */
   current?: string;
+  /** A click on a note makes it the current one (no scroll, no flash). */
+  setCurrent: (id: string) => void;
   /** Open a file in the code pane (no note needed), at a line when given. */
   open: (file: string, line?: number) => void;
   /** Per file: how many notes, and the highest weight among them. */
@@ -333,7 +335,7 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     !shown || !file ? [] : visible.filter((n) => n.file === file && n.asked?.lines && !folds.isFolded(n)).map((n) => ({ side: n.side, from: n.asked!.lines![0], to: n.asked!.lines![1] }));
   return {
     ask, bars,
-    ctl, folds, shown, setShown, flash, jump, current, open, counts, only, setOnly, weightCounts,
+    ctl, folds, shown, setShown, flash, jump, current, setCurrent, open, counts, only, setOnly, weightCounts,
     notesIn: (file) => (shown && file ? byFile.get(file) : undefined),
     visible,
     anyOpen: visible.some((n) => !folds.isFolded(n)),

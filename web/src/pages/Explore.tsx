@@ -12,7 +12,7 @@ import { ActionPanel } from "@/components/ActionPanel";
 import { CardDialog } from "@/components/CardDialog";
 import { NotedCode } from "@/components/NotedCode";
 import { GuideAskLayer } from "@/components/AskOnSelect";
-import { GuideControls, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
+import { GuideControls, GuideFocus, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
 import { useReportFile, useRestoreFile } from "@/lib/history";
 import { FileTree } from "@/components/FileTree";
@@ -188,13 +188,13 @@ export function ExplorePage() {
             {file.isLoading && <div className="p-6"><Spinner /></div>}
             {file.error && <div className="p-4"><ErrorNote error={(file.error as Error).message} /></div>}
             {file.data && (
-              <GuideLinks.Provider value={guideLinks}>
+              <GuideLinks.Provider value={guideLinks}><GuideFocus.Provider value={{ id: guide.current, set: guide.setCurrent }}>
               <NotedCode
                 text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={marks} onLineClick={(n) => setOpenFile(openFile, n)}
                 notes={guide.notesIn(openFile)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
                 onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy}
               />
-              </GuideLinks.Provider>
+              </GuideFocus.Provider></GuideLinks.Provider>
             )}
             {file.data?.truncated && <div className="p-3 text-xs text-warn">File cut at 400 KB.</div>}
           </div>
