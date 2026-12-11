@@ -767,3 +767,11 @@ Landed in commit e71b564: `src/core/errors.ts` (UserError, notFound), about 60 t
 
 - Tests: "takes the status from the error, with one wording for a missing item"; hunt marks after grading now 409.
 - Bug review: no high or medium. Low 1 (model picked no files is now 500): kept, it is a model failure. Low 2 (missing project folder gave 500 via git's spawn ENOENT): fixed with a folder check. "nothing to undo" made 400 in the service to match the route.
+
+## Phase 4 / Step 3 — split services.ts
+
+Status: CLOSED (loop mode, quick; SPEC from design/cleanup.md § Server core)
+
+### BUILD notes
+
+Commits 2fb2a8b (helpers to `src/core/{clean,lens-blocks,practice,hunt}.ts`) and 6f8a593 (`src/core/learn/{base,lens,shelves,quiz,practice,tutor,guide,walk}.ts`, `Learn` in services.ts now 120 lines). Proof: the same 178 tests and the smoke run pass; a review compared every method with the old file by script (bodies identical apart from private -> protected). Intended changes: `makeQuiz` (shelf quiz saves once), `lens()` returns what it saved. Smoke: the Activity check raced Explore clearing its address; it now waits for the guide. Left for later: shared `need()`, `clip`, `cleanConcepts`, `chunked` helpers and typed shelf access (design § Server core).
