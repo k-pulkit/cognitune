@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookA, Bug, Compass, MessagesSquare, Target, Download, Footprints, GraduationCap, Hammer, Layers, ListChecks, MessageCircleQuestion, PauseCircle, PlayCircle, Search,
@@ -18,6 +18,44 @@ type Tab = "lenses" | "guides" | "quizzes" | "practice" | "teachbacks" | "walks"
 const TABS: Tab[] = ["lenses", "guides", "quizzes", "practice", "teachbacks", "walks", "hunts", "threads", "cards", "weak", "glossary", "notes"];
 const FROM: Record<string, string> = { quiz: "quiz miss", teachback: "teach-back", walk: "walk check", hunt: "bug hunt" };
 
+/** One collection of the project, as the server lists it. */
+function useList<T>(pid: string, name: string) {
+  return useQuery({ queryKey: [name, pid], queryFn: () => get<T[]>(`/projects/${pid}/${name}`) });
+}
+
+/** What an empty tab says: how to make the first one. With a file filter, the title says so instead. */
+const EMPTY: Record<Tab, { icon: ReactNode; title: string; text: string }> = {
+  lenses: { icon: <Compass className="h-6 w-6" />, title: "No lenses yet", text: "Open Explore, pick files, choose a lens." },
+  guides: { icon: <MessagesSquare className="h-6 w-6" />, title: "No guides yet", text: "Tick files in Changes or Explore and pick Guide." },
+  quizzes: { icon: <ListChecks className="h-6 w-6" />, title: "No quizzes yet", text: "Quiz yourself from Explore, Changes, or the end of a lens." },
+  teachbacks: { icon: <GraduationCap className="h-6 w-6" />, title: "No teach-backs yet", text: "In Explore, pick Teach and explain the code in your own words." },
+  walks: { icon: <Footprints className="h-6 w-6" />, title: "No walkthroughs yet", text: "Open a file in Explore and pick Walk." },
+  practice: { icon: <Hammer className="h-6 w-6" />, title: "No practice yet", text: "Open a file in Explore and pick Practice." },
+  hunts: { icon: <Bug className="h-6 w-6" />, title: "No bug hunts yet", text: "Open a file in Explore and pick Bug hunt." },
+  threads: { icon: <MessageCircleQuestion className="h-6 w-6" />, title: "No tutor chats yet", text: "Ask the tutor from Explore or from a missed quiz question." },
+  cards: { icon: <Layers className="h-6 w-6" />, title: "No cards yet", text: "Quiz misses become cards on their own. You can also make one from a lens concept or a code line." },
+  weak: { icon: <Target className="h-6 w-6" />, title: "No weak spots", text: "Wrong answers in quizzes, teach-backs and walks show up here as the belief behind them." },
+  glossary: { icon: <BookA className="h-6 w-6" />, title: "No terms yet", text: "Every lens adds the concepts it explains here." },
+  notes: { icon: <StickyNote className="h-6 w-6" />, title: "No notes yet", text: "In Explore, click a line and add a note from the Notes tab." },
+};
+
+/** A tile that opens one item: a row of badges and the date, then a title, a text and the files. */
+function Tile({ to, onClick, badges, at, title, text, children }: {
+  to: string; onClick?: () => void; badges: ReactNode; at: string; title?: ReactNode; text?: string; children?: ReactNode;
+}) {
+  return (
+    <Link to={to} onClick={onClick} className="card block p-4 transition hover:-translate-y-0.5 hover:border-accent/40">
+      <div className="flex items-center gap-2">
+        {badges}
+        <span className="ml-auto text-[12px] text-muted">{relTime(at)}</span>
+      </div>
+      {title && <div className="mt-2 font-medium leading-snug">{title}</div>}
+      {text && <p className="mt-1 line-clamp-2 text-[14px] text-muted">{text}</p>}
+      {children}
+    </Link>
+  );
+}
+
 /** Everything made for this project, newest first, plus the glossary and your notes. */
 export function LibraryPage() {
   const { project, rel, setOpenFile } = useProject();
@@ -31,18 +69,17 @@ export function LibraryPage() {
   const [card, setCard] = useState<Partial<Card> | null>(null);
   const base = `/projects/${project.id}`;
   const p = `/p/${project.id}`;
-  const list = <T,>(name: string) => useQuery({ queryKey: [name, project.id], queryFn: () => get<T[]>(`${base}/${name}`) }); // eslint-disable-line react-hooks/rules-of-hooks
-  const lenses = list<Lens>("lenses");
-  const guides = list<GuideRead>("guides");
-  const quizzes = list<Quiz>("quizzes");
-  const practice = list<Practice>("practice");
-  const teach = list<Teachback>("teachbacks");
-  const walks = list<Walk>("walks");
-  const hunts = list<Hunt>("hunts");
-  const threads = list<Thread>("threads");
-  const cards = list<Card>("cards");
-  const notes = list<Note>("notes");
-  const weak = list<Misconception>("misconceptions");
+  const lenses = useList<Lens>(project.id, "lenses");
+  const guides = useList<GuideRead>(project.id, "guides");
+  const quizzes = useList<Quiz>(project.id, "quizzes");
+  const practice = useList<Practice>(project.id, "practice");
+  const teach = useList<Teachback>(project.id, "teachbacks");
+  const walks = useList<Walk>(project.id, "walks");
+  const hunts = useList<Hunt>(project.id, "hunts");
+  const threads = useList<Thread>(project.id, "threads");
+  const cards = useList<Card>(project.id, "cards");
+  const notes = useList<Note>(project.id, "notes");
+  const weak = useList<Misconception>(project.id, "misconceptions");
   const nav = useNavigate();
   const job = useJob();
   const [quizzing, setQuizzing] = useState<string | null>(null);
@@ -97,10 +134,11 @@ export function LibraryPage() {
       {list.length > 3 && ` +${list.length - 3}`}
     </div>
   );
-  const tile = "card block p-4 transition hover:-translate-y-0.5 hover:border-accent/40";
+  const fileName = (f: string) => <div className="mt-2 truncate font-mono text-sm">{rel(f)}</div>;
   const when = (iso: string) => <span className="ml-auto text-[12px] text-muted">{relTime(iso)}</span>;
 
-  const empty = (icon: React.ReactNode, title: string, text: string) => <Empty icon={icon} title={title}>{text}</Empty>;
+  /** The tab's list after the file filter (not the search), to tell an empty tab from a search with no hits. */
+  const shown = (t: Tab) => ({ ...D, teachbacks: D.teach } as Record<string, unknown[] | undefined>)[t];
 
   return (
     <div className="flex h-full flex-col">
@@ -173,17 +211,10 @@ export function LibraryPage() {
             items={D.lenses.filter((l) => match(l.title, l.summary, l.kind, l.question, ...l.files))}
             filesOf={(l) => l.files}
             render={(l) => (
-              <Link key={l.id} to={`${p}/lens/${l.id}`} className={tile}>
-                <div className="flex items-center gap-2">
-                  <Badge tone="accent">{l.kind}</Badge>
-                  {l.diff && <Badge tone="warn">change</Badge>}
-                  {l.sketch && <Badge>your take first</Badge>}
-                  {when(l.createdAt)}
-                </div>
-                <div className="mt-2 font-medium leading-snug">{l.title}</div>
-                <p className="mt-1 line-clamp-2 text-[14px] text-muted">{l.summary}</p>
+              <Tile key={l.id} to={`${p}/lens/${l.id}`} at={l.createdAt} title={l.title} text={l.summary}
+                badges={<><Badge tone="accent">{l.kind}</Badge>{l.diff && <Badge tone="warn">change</Badge>}{l.sketch && <Badge>your take first</Badge>}</>}>
                 {files(l.files)}
-              </Link>
+              </Tile>
             )}
           />
         )}
@@ -200,29 +231,21 @@ export function LibraryPage() {
             render={(x) => {
             const best = x.attempts.length ? Math.max(...x.attempts.map((a) => a.score)) : null;
             return (
-              <Link key={x.id} to={`${p}/quiz/${x.id}`} className={tile}>
-                <div className="flex items-center gap-2">
-                  <Badge>{x.questions.length} questions</Badge>
-                  {best === null ? <Badge tone="warn">not taken</Badge> : <span className="text-xs text-muted">best <Score score={best} size="sm" /> · {x.attempts.length} tries</span>}
-                  {when(x.createdAt)}
-                </div>
-                <div className="mt-2 font-medium leading-snug">{x.title}</div>
+              <Tile key={x.id} to={`${p}/quiz/${x.id}`} at={x.createdAt} title={x.title}
+                badges={<><Badge>{x.questions.length} questions</Badge>{best === null ? <Badge tone="warn">not taken</Badge> : <span className="text-xs text-muted">best <Score score={best} size="sm" /> · {x.attempts.length} tries</span>}</>}>
                 {files(x.files)}
-              </Link>
+              </Tile>
             );
           }} />
         )}
         {tab === "teachbacks" && !!D.teach?.length && (
           <ShelvedList kind="teachbacks" items={D.teach.filter((t) => match(t.text, ...t.files))} filesOf={(t) => t.files}
             render={(t) => (
-            <Link key={t.id} to={`${p}/teach/${t.id}`} className={tile}>
-              <div className="flex items-center gap-2">
-                {t.grade && <Badge tone={t.grade.score >= 4 ? "good" : t.grade.score >= 3 ? "warn" : "bad"}>{t.grade.score}/5</Badge>}
-                {when(t.createdAt)}
-              </div>
+            <Tile key={t.id} to={`${p}/teach/${t.id}`} at={t.createdAt}
+              badges={t.grade && <Badge tone={t.grade.score >= 4 ? "good" : t.grade.score >= 3 ? "warn" : "bad"}>{t.grade.score}/5</Badge>}>
               <p className="mt-2 line-clamp-3 text-[14px]">{t.text}</p>
               {files(t.files)}
-            </Link>
+            </Tile>
           )} />
         )}
         {tab === "walks" && !!D.walks?.length && (
@@ -230,13 +253,9 @@ export function LibraryPage() {
             render={(w) => {
             const done = w.blocks.filter((b) => b.verdict).length;
             return (
-              <Link key={w.id} to={`${p}/walk/${w.id}`} className={tile}>
-                <div className="flex items-center gap-2">
-                  <Badge tone={done === w.blocks.length ? "good" : "warn"}>{done}/{w.blocks.length} checked</Badge>
-                  {when(w.createdAt)}
-                </div>
-                <div className="mt-2 truncate font-mono text-sm">{rel(w.file)}</div>
-              </Link>
+              <Tile key={w.id} to={`${p}/walk/${w.id}`} at={w.createdAt} badges={<Badge tone={done === w.blocks.length ? "good" : "warn"}>{done}/{w.blocks.length} checked</Badge>}>
+                {fileName(w.file)}
+              </Tile>
             );
           }} />
         )}
@@ -245,47 +264,32 @@ export function LibraryPage() {
             render={(x) => {
             const right = x.review?.holes.filter((h) => h.verdict === "right").length;
             return (
-              <Link key={x.id} to={`${p}/practice/${x.id}`} className={tile}>
-                <div className="flex items-center gap-2">
-                  <Badge tone="accent">level {x.level}</Badge>
-                  <Badge>{x.holes.length} holes</Badge>
-                  {x.review ? <Badge tone={right === x.holes.length ? "good" : "warn"}>{right}/{x.holes.length} right</Badge> : <Badge tone="warn">open</Badge>}
-                  {when(x.createdAt)}
-                </div>
-                <div className="mt-2 truncate font-mono text-sm">{rel(x.file)}</div>
-              </Link>
+              <Tile key={x.id} to={`${p}/practice/${x.id}`} at={x.createdAt}
+                badges={<><Badge tone="accent">level {x.level}</Badge><Badge>{x.holes.length} holes</Badge>{x.review ? <Badge tone={right === x.holes.length ? "good" : "warn"}>{right}/{x.holes.length} right</Badge> : <Badge tone="warn">open</Badge>}</>}>
+                {fileName(x.file)}
+              </Tile>
             );
           }} />
         )}
         {tab === "hunts" && !!D.hunts?.length && (
           <ShelvedList kind="hunts" items={D.hunts.filter((h) => match(h.file))} filesOf={(h) => [h.file]}
             render={(h) => (
-            <Link key={h.id} to={`${p}/hunt/${h.id}`} className={tile}>
-              <div className="flex items-center gap-2">
-                <Badge tone="bad">{["", "easy", "medium", "hard"][h.level]}</Badge>
-                {h.grade ? <span className="text-xs text-muted"><Score score={h.grade.score} size="sm" /></span> : <Badge tone="warn">open</Badge>}
-                {when(h.createdAt)}
-              </div>
-              <div className="mt-2 truncate font-mono text-sm">{rel(h.file)}</div>
-            </Link>
+            <Tile key={h.id} to={`${p}/hunt/${h.id}`} at={h.createdAt}
+              badges={<><Badge tone="bad">{["", "easy", "medium", "hard"][h.level]}</Badge>{h.grade ? <span className="text-xs text-muted"><Score score={h.grade.score} size="sm" /></span> : <Badge tone="warn">open</Badge>}</>}>
+              {fileName(h.file)}
+            </Tile>
           )} />
         )}
         {tab === "threads" && !!D.threads?.length && (
           <ShelvedList kind="threads" items={D.threads.filter((t) => match(t.title, ...t.messages.map((m) => m.text)))} filesOf={(t) => t.files}
             render={(t) => (
-            <Link key={t.id} to={`${p}/tutor/${t.id}`} className={tile}>
-              <div className="flex items-center gap-2"><Badge>{t.messages.length} messages</Badge>{when(t.createdAt)}</div>
-              <div className="mt-2 line-clamp-2 font-medium leading-snug">{t.title}</div>
+            <Tile key={t.id} to={`${p}/tutor/${t.id}`} at={t.createdAt} badges={<Badge>{t.messages.length} messages</Badge>}
+              title={<span className="line-clamp-2">{t.title}</span>}>
               {files(t.files)}
-            </Link>
+            </Tile>
           )} />
         )}
         <div className="grid gap-3 md:grid-cols-2">
-          
-          
-          
-          
-          
           {tab === "cards" && D.cards?.filter((c) => match(c.front, c.back, c.file)).map((c) => (
             <div key={c.id} className="card group p-4">
               <div className="flex items-center gap-2">
@@ -328,13 +332,10 @@ export function LibraryPage() {
             </div>
           ))}
           {tab === "notes" && D.notes?.filter((n) => match(n.text, n.file)).map((n) => (
-            <Link key={n.id} to={`${p}/explore`} onClick={() => n.file && setOpenFile(n.file, n.line)} className={tile}>
-              <div className="flex items-center gap-2">
-                {n.file && <span className="truncate font-mono text-[12px] text-accent">{rel(n.file)}{n.line ? `:${n.line}` : ""}</span>}
-                {when(n.createdAt)}
-              </div>
+            <Tile key={n.id} to={`${p}/explore`} onClick={() => n.file && setOpenFile(n.file, n.line)} at={n.createdAt}
+              badges={n.file && <span className="truncate font-mono text-[12px] text-accent">{rel(n.file)}{n.line ? `:${n.line}` : ""}</span>}>
               <p className="mt-2 whitespace-pre-wrap text-[14.5px]">{n.text}</p>
-            </Link>
+            </Tile>
           ))}
         </div>
 
@@ -357,21 +358,13 @@ export function LibraryPage() {
                 ))}
               </div>
             ))}
-            {D.glossary?.length === 0 && empty(<BookA className="h-6 w-6" />, "No terms yet", "Every lens adds the concepts it explains here.")}
+            {D.glossary?.length === 0 && <Empty icon={EMPTY.glossary.icon} title={forFile ? "Nothing made for this file yet" : EMPTY.glossary.title}>{EMPTY.glossary.text}</Empty>}
           </div>
         )}
 
-        {tab === "lenses" && D.lenses?.length === 0 && empty(<Compass className="h-6 w-6" />, "No lenses yet", "Open Explore, pick files, choose a lens.")}
-        {tab === "guides" && D.guides?.length === 0 && empty(<MessagesSquare className="h-6 w-6" />, "No guides yet", "Tick files in Changes or Explore and pick Guide.")}
-        {tab === "quizzes" && D.quizzes?.length === 0 && empty(<ListChecks className="h-6 w-6" />, "No quizzes yet", "Quiz yourself from Explore, Changes, or the end of a lens.")}
-        {tab === "teachbacks" && D.teach?.length === 0 && empty(<GraduationCap className="h-6 w-6" />, "No teach-backs yet", "In Explore, pick Teach and explain the code in your own words.")}
-        {tab === "walks" && D.walks?.length === 0 && empty(<Footprints className="h-6 w-6" />, "No walkthroughs yet", "Open a file in Explore and pick Walk.")}
-        {tab === "practice" && D.practice?.length === 0 && empty(<Hammer className="h-6 w-6" />, "No practice yet", "Open a file in Explore and pick Practice.")}
-        {tab === "hunts" && D.hunts?.length === 0 && empty(<Bug className="h-6 w-6" />, "No bug hunts yet", "Open a file in Explore and pick Bug hunt.")}
-        {tab === "threads" && D.threads?.length === 0 && empty(<MessageCircleQuestion className="h-6 w-6" />, "No tutor chats yet", "Ask the tutor from Explore or from a missed quiz question.")}
-        {tab === "cards" && D.cards?.length === 0 && empty(<Layers className="h-6 w-6" />, "No cards yet", "Quiz misses become cards on their own. You can also make one from a lens concept or a code line.")}
-        {tab === "weak" && D.weak?.length === 0 && empty(<Target className="h-6 w-6" />, "No weak spots", "Wrong answers in quizzes, teach-backs and walks show up here as the belief behind them.")}
-        {tab === "notes" && D.notes?.length === 0 && empty(<StickyNote className="h-6 w-6" />, "No notes yet", "In Explore, click a line and add a note from the Notes tab.")}
+        {shown(tab)?.length === 0 && tab !== "glossary" && (
+          <Empty icon={EMPTY[tab].icon} title={forFile ? "Nothing made for this file yet" : EMPTY[tab].title}>{EMPTY[tab].text}</Empty>
+        )}
         </div>
       </div>
       {card && <CardDialog initial={card} onClose={() => setCard(null)} />}
