@@ -236,8 +236,8 @@ await shot("9-changes");
     ok((await page.locator("[data-map-note]").count()) === 3, "the map lists the notes in reading order");
     await page.locator('[data-guide-legend] [data-weight="core"]').click();
     await page.locator('[data-map-note="n2"]').click();
-    await page.locator("[data-guide-note].ring-2").waitFor();
-    ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2" && (await notes.count()) === 3, "a map entry goes to its note, clearing a filter that hid it");
+    await page.locator("[data-guide-note].note-flash").waitFor();
+    ok((await page.locator("[data-guide-note].note-flash").getAttribute("data-guide-note")) === "n2" && (await notes.count()) === 3, "a map entry goes to its note, clearing a filter that hid it");
     await shot("13-guide-notes");
     await notes.first().getByRole("button").first().click();
     ok((await folded()) === "core:1 attention:0 minor:1", "a click on a note's header folds it");
@@ -248,8 +248,8 @@ await shot("9-changes");
     ok((await folded()) === "core:0 attention:0 minor:0", "Unfold all opens every note");
     // A link in a note goes to the note it names.
     await notes.first().getByRole("button", { name: /Read this next/ }).click();
-    await page.locator("[data-guide-note].ring-2").waitFor();
-    ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "a link in a note marks the note it leads to");
+    await page.locator("[data-guide-note].note-flash").waitFor();
+    ok((await page.locator("[data-guide-note].note-flash").getAttribute("data-guide-note")) === "n2", "a link in a note marks the note it leads to");
     await page.getByTitle("Fold all notes", { exact: true }).click();
     ok((await folded()) === "core:1 attention:1 minor:1" && !(await page.getByText(/Fake note \d on line/).count()), "Fold all leaves only the headers");
     await shot("14-guide-folded");
@@ -306,8 +306,8 @@ await shot("9-changes");
   ok((await notes.count()) === 3, "explore: the guide's notes sit in the file");
   // The brief's cited line is a link: it goes to the note on that line.
   await page.locator("[data-guide-summary] .guide-brief button.codeline").first().click();
-  await page.locator("[data-guide-note].ring-2").waitFor();
-  ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "explore: a line cited in the brief links to its note");
+  await page.locator("[data-guide-note].note-flash").waitFor();
+  ok((await page.locator("[data-guide-note].note-flash").getAttribute("data-guide-note")) === "n2", "explore: a line cited in the brief links to its note");
   // The reading order steps through the notes with its arrows.
   await page.getByRole("button", { name: "Next note" }).click();
   ok((await page.locator("[data-map-at]").textContent()) === "3 of 3", "explore: → in the reading order goes to the next note");
@@ -337,8 +337,8 @@ await shot("9-changes");
   ok((await page.locator("[data-note-count]").first().textContent()) === "3", "explore: the tree shows the file's note count");
   await page.getByPlaceholder("Filter files").fill("");
   await notes.first().getByRole("button", { name: /Read this next/ }).click();
-  await page.locator("[data-guide-note].ring-2").waitFor();
-  ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "explore: a link in a note marks the note it leads to");
+  await page.locator("[data-guide-note].note-flash").waitFor();
+  ok((await page.locator("[data-guide-note].note-flash").getAttribute("data-guide-note")) === "n2", "explore: a link in a note marks the note it leads to");
   // Ask on selected lines: file lines 5-6 sit in the last piece (it starts at line 4).
   // A triple click on line 8 asks about line 8 only.
   await page.locator('.code-view[data-first-line="4"] [data-line="5"]').click({ clickCount: 3 });
@@ -377,7 +377,7 @@ await shot("9-changes");
   ok((await n1.locator("[data-thread-reply]").getByText("Fake answer to: What does this do?").count()) === 1, "explore: a question on a note shows in its thread");
   // A cited line in the answer is a link: guide.ts:2 goes to the note on line 2.
   await n1.locator("[data-thread-reply] .codeline").first().click();
-  await page.locator('[data-guide-note="n2"].ring-2').waitFor({ timeout: 5000 });
+  await page.locator('[data-guide-note="n2"].note-flash').waitFor({ timeout: 5000 });
   ok(true, "explore: a cited line in an answer goes to the note on that line");
   // A second question, then fold the thread: only the first answer stays, and the ask box hides.
   await n1.locator("[data-ask-note]").click();

@@ -15,9 +15,9 @@ export const noteDomId = (id: string) => `guide-note-${id}`;
 
 /** The colour of each weight: the bar and tint of a note, its label, and a dot or badge elsewhere. */
 export const WEIGHT_TONE: Record<GuideWeight, { box: string; ink: string; dot: string; badge: string }> = {
-  attention: { box: "border-warn bg-warn/10", ink: "text-warn", dot: "bg-warn", badge: "bg-warn/15 text-warn" },
-  core: { box: "border-accent bg-accent/8", ink: "text-accent", dot: "bg-accent", badge: "bg-accent/12 text-accent" },
-  minor: { box: "border-muted/50 bg-muted/8", ink: "text-muted", dot: "bg-muted/60", badge: "bg-muted/15 text-muted" },
+  attention: { box: "bg-warn/10", ink: "text-warn", dot: "bg-warn", badge: "bg-warn/15 text-warn" },
+  core: { box: "bg-accent/8", ink: "text-accent", dot: "bg-accent", badge: "bg-accent/12 text-accent" },
+  minor: { box: "bg-muted/8", ink: "text-muted", dot: "bg-muted/60", badge: "bg-muted/15 text-muted" },
 };
 
 /**
@@ -86,7 +86,8 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
       data-guide-note={note.id}
       data-weight={note.weight}
       data-folded={folded ? "1" : "0"}
-      className={clsx("guide-note my-0.5 ml-10 mr-4 rounded-r-md border-l-[3px] font-sans text-[12px] leading-snug", tone.box, focused && "note-focus", flash && "ring-2 ring-accent note-flash")}
+      // A flat tinted card; the weight is the dot and label in the header. The note you are on lifts (.note-focus).
+      className={clsx("guide-note my-1 ml-10 mr-4 rounded-lg border border-transparent font-sans text-[12px] leading-snug transition-[box-shadow,background-color,border-color] duration-200", tone.box, focused && "note-focus", flash && "note-flash")}
       data-focused={focused ? "1" : undefined}
       onClickCapture={() => focus.set?.(note.id)}
     >
@@ -96,6 +97,7 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
         className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2 py-1 text-left"
       >
         <Mark className={clsx("h-3 w-3 shrink-0", tone.ink)} />
+        <span className={clsx("h-[7px] w-[7px] shrink-0 rounded-full", tone.dot)} aria-hidden />
         <span className={clsx("shrink-0 text-[10.5px] font-semibold uppercase tracking-wider", tone.ink)} title={LABEL[note.weight].means}>{LABEL[note.weight].label}</span>
         {/* At least 8rem: in a narrow pane the flags wrap below rather than squeeze the title. */}
         {note.asked && <span data-asked className="shrink-0 rounded-sm bg-accent/12 px-1 text-[10.5px] font-semibold text-accent" title={`You asked: ${note.asked.question}`}>you asked</span>}

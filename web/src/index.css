@@ -101,13 +101,15 @@ body {
 }
 /* The lines an open "you asked" note is about. */
 .code-view .line.asked-bar, .asked-bar { background: rgb(var(--accent) / 0.07); box-shadow: inset 3px 0 0 rgb(var(--accent) / 0.7); }
-/* The note you are on: a blue glow that stays until you go to another note; a pulse when you arrive. */
-.guide-note.note-focus { box-shadow: 0 0 0 2px rgb(var(--accent)), 0 0 20px 4px rgb(var(--accent) / 0.4); }
-.guide-note.note-flash { animation: note-arrive 1.2s ease-out; }
-@keyframes note-arrive {
-  0% { box-shadow: 0 0 0 2px rgb(var(--accent)), 0 0 28px 8px rgb(var(--accent) / 0.55); }
-  100% { box-shadow: 0 0 0 2px rgb(var(--accent)), 0 0 20px 4px rgb(var(--accent) / 0.4); }
+/* The note you are on lifts: a brighter card, a thin blue border and a drop shadow; a stronger ring as you arrive. */
+.guide-note.note-focus {
+  background-color: rgb(var(--panel));
+  border-color: rgb(var(--accent) / 0.7);
+  box-shadow: 0 10px 28px rgb(var(--ink) / 0.18), 0 0 0 3px rgb(var(--accent) / 0.12);
 }
+.dark .guide-note.note-focus { background-color: rgb(var(--raised)); box-shadow: 0 10px 28px rgb(0 0 0 / 0.55), 0 0 0 3px rgb(var(--accent) / 0.16); }
+.guide-note.note-flash { animation: note-arrive 1s ease-out; }
+@keyframes note-arrive { 0% { outline: 3px solid rgb(var(--accent) / 0.45); outline-offset: 2px; } 100% { outline: 3px solid rgb(var(--accent) / 0); outline-offset: 2px; } }
 /* The line a code link went to, marked for a moment. */
 .focus-flash { background: rgb(var(--accent) / 0.2) !important; box-shadow: inset 3px 0 0 rgb(var(--accent)); transition: background 0.4s; }
 .code-view .line.hl { background: rgb(var(--accent) / 0.16); box-shadow: inset 3px 0 0 rgb(var(--accent)); }
