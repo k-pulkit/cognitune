@@ -796,3 +796,11 @@ Commit ee700a7: `web/src/lib/useSelectionPopover.ts`, `web/src/components/Select
 - Bug review 1 (medium): a draft survived closing the box by an outside click or Escape. Fixed (onClose on every close); smoke check.
 - Bug review 2: window scroll not followed when a container scrolls. Fixed: both are followed.
 - Bug review 3 (Revise button now greys out while busy): kept, it matches Ask.
+
+## Phase 4 / Step 6 — web Library and smaller files
+
+Status: CLOSED (loop mode, quick; SPEC from design/cleanup.md § Web app)
+
+### BUILD notes
+
+Commit a0fa809: `web/src/pages/Library.tsx` (Tile, EMPTY, useList), `web/src/components/Activity.tsx`, `web/src/components/GuideRefine.tsx`. Proof: types clean, smoke run passes; a review compared every tile with the old markup. One intended change: the empty state's title under a file filter. Left for later: splitting Lens.tsx, ActionPanel.tsx, Practice.tsx, and one kinds table for nouns, labels and routes.
