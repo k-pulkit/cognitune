@@ -34,14 +34,23 @@ function holdsText(r: Range, el: HTMLElement): boolean {
   if (r.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(r.endContainer, r.endOffset);
   // Only code counts: a triple click that ends past a row's line numbers (the select-none gutter) has not
   // selected that row, though the numbers are text inside the range.
+  let code = false;
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let t = walk.nextNode() as Text | null; t; t = walk.nextNode() as Text | null) {
-    if (!t.data || t.parentElement?.closest(".select-none") || !part.intersectsNode(t)) continue;
+    if (!t.data || t.parentElement?.closest(".select-none")) continue;
+    code = true;
+    if (!part.intersectsNode(t)) continue;
     const from = t === part.startContainer ? part.startOffset : 0;
     const to = t === part.endContainer ? part.endOffset : t.data.length;
     if (to > from) return true;
   }
-  return false;
+  if (code) return false;
+  // A blank line has no code text: it counts when the selection runs past the start of its code cell
+  // (the last child that is not gutter), so a range ending right at that start still does not take it.
+  const cell = [...el.children].filter((c) => !c.classList.contains("select-none")).pop() ?? el;
+  const at = document.createRange();
+  at.setStart(cell, 0);
+  return r.compareBoundaryPoints(Range.START_TO_START, at) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, at) > 0;
 }
 
 /**
