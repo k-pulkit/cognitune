@@ -49,3 +49,4 @@
 - [2026-12-10 23:25] code: Phase 3/Step 2 [build] done: refine the ticked files for a steer, map fallback over the byte limit; 178 tests, smoke ok, real Claude refine and guide checked; mode loop; bug review 7 fixed; Phase 3 moved to PlanDone.md.
 - [2026-12-10 23:33] plan: (user) Phase 4 cleanup from three code reviews: 7 steps (4 build, 3 quick), design/cleanup.md; mode loop.
 - [2026-12-10 23:43] code: Phase 4/Step 1 [build] done: saveOver for model-call writes, corrupt JSON moved aside, JSON-only POST, static path, agent temp folders; 181 tests, smoke ok; mode loop; bug review 4 fixed.
+- [2026-12-10 23:48] code: Phase 4/Step 2 [build] done: UserError and notFound, status from the error, one 404 wording; 182 tests, smoke ok; mode loop; bug review 1 fixed, 1 kept.

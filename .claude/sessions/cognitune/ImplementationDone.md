@@ -756,3 +756,14 @@ Landed in commit 38bda9e: `src/core/services.ts::saveOver` and its 8 callers, `s
 - Bug review 2: moved-aside files never aged out. Fixed in prune; tested.
 - Bug review 3, 4: lens and walk revise built from the item read before the call. Fixed: re-check and build from the fresh copy.
 - Bug review 5 (hint level from the old thread): not fixed, no worse than before.
+
+## Phase 4 / Step 2 — typed user errors
+
+Status: CLOSED (loop mode; SPEC from design/cleanup.md § Errors)
+
+### BUILD notes
+
+Landed in commit e71b564: `src/core/errors.ts` (UserError, notFound), about 60 throws in `src/core/{services,workspace,guide-source,store}.ts`, `api.onError` and the crud nouns in `src/server/app.ts`, the folder check in `workspace.ts::git`.
+
+- Tests: "takes the status from the error, with one wording for a missing item"; hunt marks after grading now 409.
+- Bug review: no high or medium. Low 1 (model picked no files is now 500): kept, it is a model failure. Low 2 (missing project folder gave 500 via git's spawn ENOENT): fixed with a folder check. "nothing to undo" made 400 in the service to match the route.
