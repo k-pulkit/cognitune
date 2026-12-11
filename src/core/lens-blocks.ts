@@ -2,17 +2,16 @@
 import { arr, num, str, strs } from "./clean.js";
 import { UserError } from "./errors.js";
 import type * as P from "./prompts.js";
+import { LENS_LIMITS } from "./limits.js";
 import type { DeepDive, Lens, LensEdit, Trace } from "./types.js";
 import type { Workspace } from "./workspace.js";
 
 // ---- length: the prompts set word budgets; these caps hold the shape when a model overshoots --------
 
-export const CAPS: Record<P.LensDepth, { concepts: number; gotchas: number; noticed: number; checks: boolean }> = {
-  overview: { concepts: 3, gotchas: 2, noticed: 3, checks: false },
-  standard: { concepts: 5, gotchas: 3, noticed: 4, checks: true },
-  deep: { concepts: 6, gotchas: 5, noticed: 5, checks: true },
-};
-
+/** The server's caps on what the model sends back, from the same table as the prompt's ranges (limits.ts). */
+export const CAPS = Object.fromEntries(
+  Object.entries(LENS_LIMITS).map(([d, l]) => [d, { concepts: l.concepts[1], gotchas: l.gotchas[1], noticed: l.noticed, checks: l.checks }]),
+) as Record<P.LensDepth, { concepts: number; gotchas: number; noticed: number; checks: boolean }>;
 const words = (t: string) => new Set(t.toLowerCase().match(/[a-z0-9_]{3,}/g) ?? []);
 
 /** Sentences of `text` that mostly repeat `seen` (word overlap), so the summary does not restate the idea. */

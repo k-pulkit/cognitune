@@ -113,20 +113,21 @@ const STYLE = `Write for a capable engineer who is new to this code. Plain, shor
 files and line numbers from the input (the numbers before "|"). Never invent code that is not in the input.
 ${CITE}`;
 
-export type LensDepth = "overview" | "standard" | "deep";
+export type { LensDepth } from "./limits.js";
+import { LENS_LIMITS as LIM, rangeText as R, totalText, type LensDepth } from "./limits.js";
 
 export const DEPTH: Record<LensDepth, { steps: string; words: number; note: string; concepts: string; gotchas: string }> = {
   overview: {
-    steps: "3", words: 50, concepts: "3", gotchas: "0-2",
-    note: "The reader wants the big picture in 3 minutes: about 500 words in all. Skip details that do not change the mental model. No pitfalls or check questions.",
+    steps: R(LIM.overview.steps), words: LIM.overview.words, concepts: R(LIM.overview.concepts), gotchas: R(LIM.overview.gotchas),
+    note: `The reader wants the big picture in 3 minutes: ${totalText("overview")}. Skip details that do not change the mental model. No pitfalls or check questions.`,
   },
   standard: {
-    steps: "4-6", words: 100, concepts: "3-5", gotchas: "1-3",
-    note: "The reader wants to be able to change this code safely after reading: about 1,200 words in all. Give one concrete example with real values where the logic needs it.",
+    steps: R(LIM.standard.steps), words: LIM.standard.words, concepts: R(LIM.standard.concepts), gotchas: R(LIM.standard.gotchas),
+    note: `The reader wants to be able to change this code safely after reading: ${totalText("standard")}. Give one concrete example with real values where the logic needs it.`,
   },
   deep: {
-    steps: "6-8", words: 180, concepts: "4-6", gotchas: "2-5",
-    note: `The reader will own this code and debug it at 2am: about 2,500 words in all. Deep means MORE COVERAGE, not
+    steps: R(LIM.deep.steps), words: LIM.deep.words, concepts: R(LIM.deep.concepts), gotchas: R(LIM.deep.gotchas),
+    note: `The reader will own this code and debug it at 2am: ${totalText("deep")}. Deep means MORE COVERAGE, not
 longer paragraphs: cover the branches, early returns, fallbacks and error paths that change the answer, each in its
 own step, with a concrete example where the logic needs one. "nextSteps" is required (2-3 real files where callers,
 types or tests live). Prefer more steps over longer steps when an idea has two halves.`,
@@ -171,16 +172,16 @@ export const SCREENS: Record<LensDepth, {
   size: string; steps: string; paras: string; opening: string; concepts: string; gotchas: string; checks: string; maxSteps: number;
 }> = {
   overview: {
-    size: "about 500 words in all", steps: "3", paras: "2-4 sentences, at most 60 words", opening: "about 120 words",
-    concepts: "3", gotchas: "0-2", checks: "none: no pitfalls or check questions in an overview", maxSteps: 4,
+    size: totalText("overview"), steps: R(LIM.overview.steps), paras: "2-4 sentences, at most 60 words", opening: "about 120 words",
+    concepts: R(LIM.overview.concepts), gotchas: R(LIM.overview.gotchas), checks: "none: no pitfalls or check questions in an overview", maxSteps: LIM.overview.maxSteps,
   },
   standard: {
-    size: "about 1,200 words in all", steps: "4-6", paras: "one or two short paragraphs, about 100 words", opening: "about 250 words",
-    concepts: "3-5", gotchas: "1-3", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 7,
+    size: totalText("standard"), steps: R(LIM.standard.steps), paras: "one or two short paragraphs, about 100 words", opening: "about 250 words",
+    concepts: R(LIM.standard.concepts), gotchas: R(LIM.standard.gotchas), checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: LIM.standard.maxSteps,
   },
   deep: {
-    size: "about 2,500 words in all", steps: "6-8", paras: "two or three short paragraphs, about 180 words", opening: "about 450 words",
-    concepts: "4-6", gotchas: "2-5", checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: 9,
+    size: totalText("deep"), steps: R(LIM.deep.steps), paras: "two or three short paragraphs, about 180 words", opening: "about 450 words",
+    concepts: R(LIM.deep.concepts), gotchas: R(LIM.deep.gotchas), checks: "a pitfall or a check question only where it is real, on at most half the steps", maxSteps: LIM.deep.maxSteps,
   },
 };
 
@@ -307,8 +308,9 @@ ${x.steer ? `READER'S STEER (follow it; where it conflicts with the default shap
 ${files}`;
 }
 
+// TECH-DEBT: `depth` does not shape the follow-up's wording yet (the old DEPTH read here was unused).
 export function lensMoreSystem(depth: LensDepth = "standard"): string {
-  const d = DEPTH[depth];
+  void depth;
   return `You add to an existing "lens" (a lesson that teaches code). The learner read it and asked a FOLLOW-UP question.
 Answer that question, building on what the lesson already says; do not repeat it. If the answer needs code walked
 through, add new steps that point at real lines. If the question is about files that are new to the lesson, use them.

@@ -4,10 +4,12 @@ A review of the code added since 0.4.2: revise one block, targeted refresh and r
 rules for generated text, and zoom. Each entry says where the shortcut is, why it is a problem, and what a fix
 looks like. Bugs come first; the rest can wait until the area is touched again.
 
-Reviewed: 2026-12-01, at commit `6fb9b1e`.
+Reviewed: 2026-12-01, at commit `6fb9b1e`. Updated 2026-12-11 after the Phase 4 cleanup (three code reviews; see
+[Status on 2026-12-11](#status-on-2026-12-11)).
 
 ## Contents
 
+- [Status on 2026-12-11](#status-on-2026-12-11)
 - [Bugs](#bugs)
 - [Design debt](#design-debt)
   - [Shelves](#shelves)
@@ -17,6 +19,38 @@ Reviewed: 2026-12-01, at commit `6fb9b1e`.
   - [Server](#server)
   - [Web app](#web-app)
 - [Test gaps](#test-gaps)
+
+## Status on 2026-12-11
+
+### Fixed in the Phase 4 cleanup
+
+- 4 (shelf kinds written four times): one `SHELF_KINDS` in `src/core/types.ts` for the server and routes; the web
+  `NOUN` map in `Shelves.tsx` is still separate.
+- 11 (shelf quiz saves twice): `makeQuiz` saves once. 12 (`lens()` reads back what it saved): fixed.
+- 13 (two depth tables): one `LENS_LIMITS` in `src/core/limits.ts` feeds the prompt wording and `CAPS`; the prompts
+  are byte-for-byte unchanged.
+- 18 (`/related` inline in the route): `src/core/related.ts`, with a test.
+- 21 (Library tile markup repeated): one `Tile` and one empty-state table. 27 (empty states ignore the file filter):
+  fixed.
+- 23 (Revise finds its scroller by class name, unthrottled): `useSelectionPopover` finds it by style and reads once
+  per frame; Revise and Ask share it.
+- 28, in part: the smoke test now covers lens Revise and its Undo.
+- New, also fixed: lost updates after model calls (`saveOver`), corrupt JSON files overwritten (now moved aside),
+  cross-site POSTs to the local server (JSON only), static-file path check, agent temp folders left behind, status
+  codes picked by matching message text (`UserError`), `services.ts` and `app.ts` split by area.
+
+### Still open
+
+- 5, 6, 8, 9, 10, 14-17, 19, 20, 22, 24-26, 29, 30 as written below.
+- Split `web/src/pages/Lens.tsx`, `components/ActionPanel.tsx` and `pages/Practice.tsx` (each over 450 lines, one
+  component doing several jobs).
+- One kinds table on the web for nouns, labels, icons and routes (today in Shell/Activity, Shelves, Related, Paths,
+  Review, Library).
+- Routes: a `jobRoute` helper and a body check for the routes that pass a raw body to the service.
+- Small core helpers the review proposed: `need()`, `clip`/`requireText`, `cleanConcepts`, `chunked`.
+- `lensMoreSystem` takes a depth but does not use it: a follow-up is written the same at every depth.
+- The extension (700 lines, no test): split the server lifecycle and the panel; check by hand.
+- Every client polls jobs; a push channel (SSE) would replace the timers.
 
 ## Bugs
 
