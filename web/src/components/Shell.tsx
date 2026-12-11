@@ -8,11 +8,12 @@ import {
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { sectionFor } from "@/pages/Help";
 import type { AgentInfo, Card, Job, JobKind, Project, ShelfKind } from "@core/types";
-import { get, relTime, watchedJobs } from "@/lib/api";
+import { get, relTime, useElapsed, watchedJobs } from "@/lib/api";
 import { Spinner } from "./ui";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { useZoom } from "@/lib/zoom";
 import { Palette, ShortcutHelp } from "./Palette";
+import { useDismiss } from "@/lib/useDismiss";
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -169,18 +170,11 @@ function JobsStatus({ pid }: { pid: string }) {
     }
   }, [q.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // Close the list on a click outside it or on Escape.
-  useEffect(() => {
-    if (!open) return;
-    const click = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", click);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box]);
 
   const last = ready[ready.length - 1];
   const j = running[0];
-  const secs = j ? Math.max(0, Math.round((Date.now() - Date.parse(j.startedAt)) / 1000)) : 0;
+  const secs = useElapsed(j?.startedAt);
   return (
     <span ref={box} className="relative flex items-center">
       <button

@@ -24,6 +24,18 @@ export const del = <T>(path: string) => api<T>(path, { method: "DELETE" });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Whole seconds since `startedAt` (an ISO time), ticking twice a second; 0 while there is none. */
+export function useElapsed(startedAt: string | null | undefined): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!startedAt) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [startedAt]);
+  return startedAt ? Math.max(0, Math.round((now - Date.parse(startedAt)) / 1000)) : 0;
+}
+
 /** Jobs a mounted page is polling and will handle itself; the status bar announces only the others. */
 export const watchedJobs = new Set<string>();
 
@@ -35,21 +47,13 @@ export function useJob() {
   const qc = useQueryClient();
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [elapsed, setElapsed] = useState(0);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
-
-  useEffect(() => {
-    if (job?.status !== "running") return;
-    const t0 = Date.parse(job.startedAt);
-    const t = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 500);
-    return () => clearInterval(t);
-  }, [job?.status, job?.startedAt]);
+  const elapsed = useElapsed(job?.status === "running" ? job.startedAt : null);
 
   const run = useCallback(
     async (path: string, body: unknown, onDone?: (j: Job) => void) => {
       setError(null);
-      setElapsed(0);
       let id: string | undefined;
       try {
         let j = await post<Job>(path, body);
@@ -101,18 +105,10 @@ export function useJobOn(pid: string, target: string | undefined, onDone: (j: Jo
     refetchInterval: (s) => (s.state.data?.length ? 2000 : false),
   });
   const job = target ? (q.data ?? []).find((j) => j.target === target && !watchedJobs.has(j.id)) : undefined;
-  const [elapsed, setElapsed] = useState(0);
+  const elapsed = useElapsed(job?.startedAt);
   const done = useRef(onDone);
   done.current = onDone;
   const last = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!job) return;
-    const t0 = Date.parse(job.startedAt);
-    const tick = () => setElapsed(Math.max(0, Math.round((Date.now() - t0) / 1000)));
-    tick();
-    const t = setInterval(tick, 500);
-    return () => clearInterval(t);
-  }, [job?.id, job?.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (job) {
       last.current = job.id;

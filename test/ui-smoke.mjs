@@ -84,6 +84,21 @@ await page.getByRole("button", { name: "open file" }).nth(1).click();
 await page.locator(".code-view .line.hl").first().waitFor();
 ok(true, "a step opens the whole file at its line");
 await shot("3-lens");
+// Revise one block: select its text, the button opens a box, the rewrite lands with Undo.
+await page.locator("[data-block]").first().evaluate((el) => {
+  el.scrollIntoView({ block: "center" });
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+});
+await page.getByRole("button", { name: /^Revise / }).click();
+await page.getByPlaceholder(/Show this with real numbers/).fill("Shorter.");
+await page.getByRole("button", { name: "Rewrite", exact: true }).click();
+await page.getByRole("button", { name: "Undo" }).first().waitFor({ timeout: 30000 });
+ok(true, "revise: a selection in a block opens the box, and the rewrite offers Undo");
 
 // Quiz from the lens
 await page.getByRole("button", { name: "Quiz me on this" }).click();
@@ -308,6 +323,12 @@ await shot("9-changes");
   await page.locator('.code-view[data-first-line="4"] [data-line="5"]').click({ clickCount: 3 });
   await page.locator("[data-ask-lines]").click();
   ok((await page.locator("[data-ask-box]").getByText("Ask about line 8", { exact: true }).count()) === 1, "explore: a triple click asks about that one line");
+  await page.locator("[data-ask-box] textarea").fill("a draft");
+  await page.keyboard.press("Escape");
+  // Escape drops the draft: the next box starts empty.
+  await page.locator('.code-view[data-first-line="4"] [data-line="5"]').click({ clickCount: 3 });
+  await page.locator("[data-ask-lines]").click();
+  ok((await page.locator("[data-ask-box] textarea").inputValue()) === "", "explore: closing the ask box drops its draft");
   await page.keyboard.press("Escape");
   await page.locator('.code-view[data-first-line="4"]').evaluate((view) => {
     const l = (n) => view.querySelector(`[data-line="${n}"]`);

@@ -7,7 +7,7 @@ import type { GuideRead, Lens, Shelf, ShelfKind, Shelved } from "@core/types";
 import { api, del, get, patch, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { Combobox } from "@/components/Combobox";
-import { Button, ErrorNote, JobProgress, Modal, Segmented } from "@/components/ui";
+import { Button, ErrorNote, JobProgress, Modal, Segmented, JobStatus } from "@/components/ui";
 
 const UNSHELVED = "";
 
@@ -305,8 +305,7 @@ export function ShelfDialog({ kind, item, onClose, onChanged }: { kind: ShelfKin
         </Button>
         <span className="text-[12.5px] text-muted">It may pick an existing shelf or make a new one. Either way it stays there until you move it.</span>
       </div>
-      {job.busy && job.job && <div className="mt-3"><JobProgress kind="shelve" elapsed={job.elapsed} /></div>}
-      {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+      <JobStatus job={job} kind="shelve" className="mt-3" />
     </Modal>
   );
 }

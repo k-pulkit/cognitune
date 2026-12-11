@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronDown, ChevronRight, GitBranch } from "lucide-react";
 import type { FileLevel, GitRepo } from "@core/types";
 import { touched, under, type Rollup } from "@/lib/rollup";
+import { useDismiss } from "@/lib/useDismiss";
 
 export const CELL: Record<FileLevel, string> = {
   new: "bg-line/70",
@@ -28,12 +29,7 @@ function RepoPicker({ repos, current, onPick }: { repos: Rollup[]; current: stri
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box], { escape: false });
   const shown = repos.filter((r) => r.label.toLowerCase().includes(q.toLowerCase()));
   const name = repos.find((r) => r.path === current)?.label;
   return (

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, BookOpen, ListFilter, MessagesSquare, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
-import { post, useJob } from "@/lib/api";
+import { post, useElapsed, useJob } from "@/lib/api";
 import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
@@ -133,20 +133,14 @@ function MakeForm({ g, diff, carried, onSetFiles }: {
  */
 function Refine({ files, diff, steer, onUse }: { files: string[]; diff?: DiffSpec; steer: string; onUse: (paths: string[]) => void }) {
   const { project, rel } = useProject();
-  const [busy, setBusy] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
+  const [started, setStarted] = useState<string | null>(null);
+  const busy = !!started;
+  const elapsed = useElapsed(started);
   const [error, setError] = useState<string | null>(null);
   const [pick, setPick] = useState<{ files: { file: string; why: string }[]; lines: number; steer: string } | null>(null);
   const [off, setOff] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    if (!busy) return;
-    const t0 = Date.now();
-    const t = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
-    return () => clearInterval(t);
-  }, [busy]);
   const run = async () => {
-    setBusy(true);
-    setElapsed(0);
+    setStarted(new Date().toISOString());
     setError(null);
     try {
       const r = await post<{ files: { file: string; why: string }[]; lines: number }>(`/projects/${project.id}/guides/refine`, { files, diff, steer });
@@ -155,7 +149,7 @@ function Refine({ files, diff, steer, onUse }: { files: string[]; diff?: DiffSpe
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setStarted(null);
     }
   };
   const keep = pick?.files.filter((x) => !off.has(x.file)) ?? [];

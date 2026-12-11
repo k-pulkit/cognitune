@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
+import { useDismiss } from "@/lib/useDismiss";
 
 export interface ComboOption {
   value: string;
@@ -34,12 +35,7 @@ export function Combobox({
     });
   }, [options, q]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box], { escape: false });
 
   useEffect(() => setAt(0), [q, open]);
   useEffect(() => {

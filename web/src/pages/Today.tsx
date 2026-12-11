@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { Today } from "@core/types";
 import { get, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
-import { Badge, Button, ErrorNote, JobProgress, Spinner } from "@/components/ui";
+import { Badge, Button, ErrorNote, Spinner, JobStatus } from "@/components/ui";
 import { START_LABEL } from "./Paths";
 
 /** What to do now: due cards, weak spots, fading files, the next stop on a path. */
@@ -49,8 +49,7 @@ export function TodayPage() {
             <Button variant="primary" icon={<ArrowRight className="h-4 w-4" />} disabled={job.busy} onClick={() => go(t.suggestion!.files, t.suggestion!.activity)}>Start</Button>
           </div>
         )}
-        {job.busy && job.job && <div className="mt-3"><JobProgress kind={job.job.kind} elapsed={job.elapsed} /></div>}
-        {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+        <JobStatus job={job} className="mt-3" />
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <section className="card p-5">

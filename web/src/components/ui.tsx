@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import type { Verdict } from "@core/types";
+import type { Job, JobKind, Verdict } from "@core/types";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -83,7 +83,7 @@ export function ErrorNote({ error, onClose }: { error: string; onClose?: () => v
   );
 }
 
-const STEPS: Record<string, string[]> = {
+const STEPS: Partial<Record<JobKind, string[]>> = {
   lens: ["Reading the files", "Finding the core idea", "Writing the lesson"],
   guide: ["Reading the code", "Choosing the lines that matter", "Writing the notes"],
   quiz: ["Reading the files", "Choosing what matters", "Writing questions"],
@@ -101,7 +101,7 @@ const STEPS: Record<string, string[]> = {
 };
 
 /** Progress card for a running model job. The steps are a guide to the wait, not real stages. */
-export function JobProgress({ kind, elapsed }: { kind: string; elapsed: number }) {
+export function JobProgress({ kind, elapsed }: { kind: JobKind; elapsed: number }) {
   const steps = STEPS[kind] ?? ["Working"];
   const at = Math.min(steps.length - 1, Math.floor(elapsed / 12));
   return (
@@ -225,4 +225,21 @@ export function untilText(iso: string): string {
   if (s < 86400) return `${Math.round(s / 3600)} h`;
   if (s < 86400 * 60) return `${Math.round(s / 86400)} d`;
   return `${Math.round(s / (86400 * 30))} mo`;
+}
+
+/**
+ * The block under a "make" button: the job's progress while it runs, then its error if it failed. `kind` picks
+ * the progress steps; by default the running job's own kind.
+ */
+export function JobStatus({ job, kind, className }: {
+  job: { busy: boolean; job: Job | null; elapsed: number; error: string | null; clearError: () => void };
+  kind?: JobKind;
+  className?: string;
+}) {
+  return (
+    <>
+      {job.busy && job.job && <div className={className}><JobProgress kind={kind ?? job.job.kind} elapsed={job.elapsed} /></div>}
+      {job.error && <div className={className}><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+    </>
+  );
 }

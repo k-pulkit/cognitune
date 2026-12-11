@@ -10,7 +10,7 @@ import { useProject } from "@/lib/project";
 import { BackLink, useArchive } from "@/components/BackLink";
 import { CodePane } from "@/components/CodePane";
 import { Split } from "@/components/Split";
-import { Badge, Button, Empty, ErrorNote, JobProgress, PageHead, Spinner } from "@/components/ui";
+import { Badge, Button, Empty, PageHead, Spinner, JobStatus } from "@/components/ui";
 
 const SCORE_TEXT = ["", "Mostly wrong or empty", "Some right, big gaps", "Right but shallow", "Right, covers what matters", "Right, with the why and the edges"];
 
@@ -95,8 +95,7 @@ export function TeachPage() {
               </Button>
             </>
           )}
-          {job.busy && job.job && <div className="mt-3"><JobProgress kind="teachback" elapsed={job.elapsed} /></div>}
-          {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+          <JobStatus job={job} kind="teachback" className="mt-3" />
         </section>
       </div>
     </div>

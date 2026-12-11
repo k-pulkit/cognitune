@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, Download, Keyboard, RotateCcw, TriangleAlert } from "lucide-react";
@@ -7,6 +7,7 @@ import { useProject } from "@/lib/project";
 import type { CodeIntel } from "@/lib/lsp/useCodeIntel";
 import { Spinner } from "@/components/ui";
 import { YamlSchemasButton } from "@/components/YamlSchemas";
+import { useDismiss } from "@/lib/useDismiss";
 
 const chip = "inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px]";
 
@@ -68,12 +69,7 @@ const SHORTCUTS: [string, string][] = [
 export function ShortcutsHelp() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", down);
-    return () => document.removeEventListener("mousedown", down);
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box], { escape: false });
   return (
     <div ref={box} className="relative shrink-0">
       <button className="rounded p-0.5 text-muted hover:bg-raised hover:text-ink" title="Editor shortcuts" aria-label="Editor shortcuts" onClick={() => setOpen(!open)}>

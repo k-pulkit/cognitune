@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, CornerDownRight, Download, Eye, FileCode2, GitCompareArrows, Layers,
-  Lightbulb, ListChecks, Undo2, Maximize2, MessageSquarePlus, PenLine, RefreshCw, Sparkles, Trash2, TriangleAlert, Wand2,
+  Lightbulb, ListChecks, Undo2, Maximize2, MessageSquarePlus, PenLine, RefreshCw, Trash2, TriangleAlert, Wand2,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Card, DeepDive, FileContent, GuideRead, Lens } from "@core/types";
@@ -22,7 +22,7 @@ import { resolveCited } from "@/lib/lines";
 import { embedded, toEditor } from "@/lib/embed";
 import { Split } from "@/components/Split";
 import { Tracer } from "@/components/Tracer";
-import { Badge, Button, Empty, ErrorNote, JobProgress, Modal, Segmented, Spinner } from "@/components/ui";
+import { Badge, Button, Empty, ErrorNote, JobProgress, Modal, Segmented, Spinner, JobStatus } from "@/components/ui";
 
 type LensView = Lens & { changed: string[] };
 
@@ -460,8 +460,7 @@ export function LensPage() {
             <Button variant="primary" icon={<MessageSquarePlus className="h-4 w-4" />} disabled={more.busy || !ask.trim()} onClick={askMore}>Add to lens</Button>
             {extraTicked.length === 0 && <span className="text-[12.5px] text-muted">Tick files in Explore to add them as extra context.</span>}
           </div>
-          {more.busy && more.job && <div className="mt-3"><JobProgress kind="lens" elapsed={more.elapsed} /></div>}
-          {more.error && <div className="mt-3"><ErrorNote error={more.error} onClose={more.clearError} /></div>}
+          <JobStatus job={more} kind="lens" className="mt-3" />
         </section>
 
         <section className="mt-16 rounded-md border border-line bg-raised/40 p-6">
@@ -487,8 +486,7 @@ export function LensPage() {
               Archive
             </Button>
           </div>
-          {job.busy && job.job && <div className="mt-3"><JobProgress kind="quiz" elapsed={job.elapsed} /></div>}
-          {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+          <JobStatus job={job} kind="quiz" className="mt-3" />
           {card && <CardDialog initial={card} onClose={() => setCard(null)} />}
         </section>
         <ReviseOnSelect root={article} label={(b) => blockLabel(b)} busy={revise.busy} onRevise={runRevise} />

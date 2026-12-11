@@ -11,7 +11,7 @@ import { useProject } from "@/lib/project";
 import { CardDialog } from "@/components/CardDialog";
 import { CodeView } from "@/components/CodeView";
 import { Split } from "@/components/Split";
-import { Badge, Button, Empty, ErrorNote, JobProgress, Score, Segmented, Spinner, VerdictBadge } from "@/components/ui";
+import { Badge, Button, Empty, ErrorNote, JobProgress, Score, Segmented, Spinner, VerdictBadge, JobStatus } from "@/components/ui";
 
 /**
  * Answer first, then see the grade. The code is one click away but closed by default:
@@ -251,8 +251,7 @@ export function QuizPage() {
         </div>
         {job.busy && job.job && <div className="mt-3"><JobProgress kind="grade" elapsed={job.elapsed} /></div>}
         <ResumedJob pid={project.id} target={id} className="mt-3" />
-        {tutor.busy && tutor.job && <div className="mt-3"><JobProgress kind="tutor" elapsed={tutor.elapsed} /></div>}
-        {tutor.error && <div className="mt-3"><ErrorNote error={tutor.error} onClose={tutor.clearError} /></div>}
+        <JobStatus job={tutor} kind="tutor" className="mt-3" />
         {card && <CardDialog initial={card} onClose={() => setCard(null)} />}
         {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
       </div>

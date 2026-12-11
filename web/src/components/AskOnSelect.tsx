@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
-import { MessageCircleQuestion, X } from "lucide-react";
+import { useState, type RefObject } from "react";
+import { MessageCircleQuestion } from "lucide-react";
 import { Button } from "@/components/ui";
 import { ReviseToast } from "@/components/Revise";
+import { SelectionBox, SelectionButton } from "@/components/SelectionPopover";
+import { useSelectionPopover } from "@/lib/useSelectionPopover";
 import type { GuideView } from "@/lib/guide";
 
 /** Lines of one file on one side of a diff (plain files are always "new"). */
@@ -87,57 +88,16 @@ export function AskOnSelect({ root, enabled, busy, onAsk }: {
   busy: boolean;
   onAsk: (lines: LineRange, question: string) => void;
 }) {
-  const [picked, setPicked] = useState<{ lines: LineRange | { error: string }; text: string; x: number; y: number } | null>(null);
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = root.current;
-    if (!el || !enabled) return setPicked(null);
-    const read = () => {
-      if (open) return;
-      const sel = window.getSelection();
-      const lines = sel && linesOf(sel, el);
-      if (!sel || !lines) return setPicked(null);
-      const r = sel.getRangeAt(0).getBoundingClientRect();
-      setPicked({ lines, text: sel.toString(), x: Math.min(window.innerWidth - 380, Math.max(12, r.left)), y: Math.min(window.innerHeight - 60, r.bottom + 8) });
-    };
-    const later = () => setTimeout(read, 0);
-    el.addEventListener("mouseup", later);
-    el.addEventListener("keyup", later);
-    const scroller = el.closest(".overflow-auto") ?? el;
-    scroller.addEventListener("scroll", read, { passive: true });
-    return () => {
-      el.removeEventListener("mouseup", later);
-      el.removeEventListener("keyup", later);
-      scroller.removeEventListener("scroll", read);
-    };
-  }, [root, open, enabled]);
-
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) close();
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
-    document.addEventListener("mousedown", down);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", down);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    setPicked(null);
-    setText("");
-  };
-  if (!picked || !enabled) return null;
-  const lines = "error" in picked.lines ? null : picked.lines;
-  const problem = "error" in picked.lines ? picked.lines.error
-    : picked.lines.to - picked.lines.from + 1 > ASK_MAX_LINES ? `Select at most ${ASK_MAX_LINES} lines` : null;
+  // Every close (the X, sending, a click outside, Escape) clears the draft.
+  const pop = useSelectionPopover(root, pickLines, enabled, () => setText(""));
+  const close = pop.close;
+  const picked = pop.picked;
+  if (!picked) return null;
+  const { lines: got, text: chosen } = picked.value;
+  const lines = "error" in got ? null : got;
+  const problem = "error" in got ? got.error
+    : got.to - got.from + 1 > ASK_MAX_LINES ? `Select at most ${ASK_MAX_LINES} lines` : null;
   const where = lines ? `${lines.from === lines.to ? `line ${lines.from}` : `lines ${lines.from}-${lines.to}`}${lines.side === "old" ? " (before)" : ""}` : "";
   const send = () => {
     if (!lines || problem || !text.trim() || busy) return;
@@ -146,30 +106,19 @@ export function AskOnSelect({ root, enabled, busy, onAsk }: {
     window.getSelection()?.removeAllRanges();
   };
 
-  if (!open) {
-    return createPortal(
-      <button
-        data-ask-lines
-        className="fixed z-40 inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1 text-[13px] shadow-soft enabled:hover:border-accent/50 enabled:hover:text-accent disabled:text-muted"
-        style={{ left: picked.x, top: picked.y }}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen(true)}
-        disabled={busy || !!problem}
-        title={problem ?? (busy ? "Wait for the current question to be answered" : `Ask a question about ${where}`)}
-      >
-        <MessageCircleQuestion className="h-3.5 w-3.5" /> {problem ?? "Ask about these lines"}
-      </button>,
-      document.body,
+  if (!pop.open) {
+    return (
+      <SelectionButton at={picked.at} icon={<MessageCircleQuestion className="h-3.5 w-3.5" />} data={{ "data-ask-lines": "" }}
+        disabled={busy || !!problem} onOpen={() => pop.setOpen(true)}
+        title={problem ?? (busy ? "Wait for the current question to be answered" : `Ask a question about ${where}`)}>
+        {problem ?? "Ask about these lines"}
+      </SelectionButton>
     );
   }
-  return createPortal(
-    <div ref={box} data-ask-box className="fixed z-40 w-[360px] rounded-md border border-line bg-panel p-3 shadow-soft"
-      style={{ left: picked.x, top: Math.min(picked.y, window.innerHeight - 280) }}>
-      <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-        <MessageCircleQuestion className="h-3.5 w-3.5 text-accent" /> Ask about {where}
-        <button className="ml-auto text-muted hover:text-ink" onClick={close} aria-label="Close"><X className="h-4 w-4" /></button>
-      </div>
-      <pre className="mt-2 max-h-24 overflow-hidden whitespace-pre-wrap border-l-2 border-line pl-2 font-mono text-[11.5px] text-muted">{picked.text.trim()}</pre>
+  return (
+    <SelectionBox at={picked.at} box={pop.box} tall={280} onClose={close} data={{ "data-ask-box": "" }}
+      icon={<MessageCircleQuestion className="h-3.5 w-3.5 text-accent" />} title={`Ask about ${where}`}>
+      <pre className="mt-2 max-h-24 overflow-hidden whitespace-pre-wrap border-l-2 border-line pl-2 font-mono text-[11.5px] text-muted">{chosen.trim()}</pre>
       <textarea
         className="input mt-2 min-h-[72px] resize-y text-[13.5px]"
         placeholder="e.g. Why is this check here? Where does this value come from?  Ctrl+Enter to send."
@@ -185,9 +134,14 @@ export function AskOnSelect({ root, enabled, busy, onAsk }: {
         <Button size="sm" variant="primary" icon={<MessageCircleQuestion className="h-3.5 w-3.5" />} disabled={!text.trim() || busy} onClick={send}>Ask</Button>
         <span className="text-[12px] text-muted">The answer becomes a note under these lines.</span>
       </div>
-    </div>,
-    document.body,
+    </SelectionBox>
   );
+}
+
+/** The code lines a selection covers (or why it cannot be asked about), with its text. */
+function pickLines(sel: Selection, root: HTMLElement) {
+  const lines = linesOf(sel, root);
+  return lines ? { lines, text: sel.toString() } : null;
 }
 
 /** The ask parts of a page that shows a guided file: the button on a selection in `root`, and the toast. */

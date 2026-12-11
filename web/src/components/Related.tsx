@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -6,6 +6,7 @@ import { Bug, Compass, Footprints, GraduationCap, Hammer, Layers, Library, ListC
 import type { RelatedItem } from "@core/types";
 import { get, relTime } from "@/lib/api";
 import { useProject } from "@/lib/project";
+import { useDismiss } from "@/lib/useDismiss";
 
 const ICON: Record<RelatedItem["kind"], typeof Compass> = {
   lens: Compass, quiz: ListChecks, walk: Footprints, practice: Hammer, hunt: Bug, teachback: GraduationCap,
@@ -39,17 +40,7 @@ export function RelatedButton({ file }: { file: string }) {
   const box = useRef<HTMLDivElement>(null);
   const items = q.data ?? [];
 
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", down);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", down);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box, btn]);
 
   const r = btn.current?.getBoundingClientRect();
   const href = (it: RelatedItem) => (PAGE[it.kind] ? `/p/${project.id}/${PAGE[it.kind]}/${it.id}` : libraryFor(project.id, file, TAB[it.kind]));

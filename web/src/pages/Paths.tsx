@@ -7,7 +7,7 @@ import type { LearningPath, PathStop } from "@core/types";
 import { del, get, patch, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { BackLink } from "@/components/BackLink";
-import { Badge, Button, Empty, ErrorNote, JobProgress, PageHead, Spinner } from "@/components/ui";
+import { Badge, Button, Empty, PageHead, Spinner, JobStatus } from "@/components/ui";
 
 type PathView = LearningPath & { done: boolean[] };
 
@@ -33,8 +33,7 @@ export function PathsPage() {
             onClick={() => job.run(`/projects/${project.id}/paths`, { goal }, (j) => nav(`/p/${project.id}/paths/${j.resultId}`))}>
             Make a path
           </Button>
-          {job.busy && job.job && <div className="mt-3"><JobProgress kind="path" elapsed={job.elapsed} /></div>}
-          {job.error && <div className="mt-3"><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+          <JobStatus job={job} kind="path" className="mt-3" />
         </div>
         <div className="mt-6 space-y-2">
           {list.data?.map((p) => {
