@@ -42,7 +42,7 @@ export function useSelectionPopover<T>(
       const value = sel && !sel.isCollapsed && sel.rangeCount ? pickNow.current(sel, el) : null;
       if (!sel || value === null) return setPicked(null);
       const r = sel.getRangeAt(0).getBoundingClientRect();
-      setPicked({ value, at: { x: Math.min(window.innerWidth - 380, Math.max(12, r.left)), y: Math.min(window.innerHeight - 60, r.bottom + 8) } });
+      setPicked({ value, at: { x: Math.min(window.innerWidth - 410, Math.max(12, r.left)), y: Math.min(window.innerHeight - 60, r.bottom + 8) } });
     };
     const later = () => setTimeout(read, 0);
     let frame = 0;

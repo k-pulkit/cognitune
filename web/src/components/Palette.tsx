@@ -91,7 +91,7 @@ export function Palette({ pid, root, onClose, openFile }: { pid?: string; root?:
           }}
         />
       </div>
-      <div ref={list} className="mt-3 max-h-[50vh] overflow-auto">
+      <div ref={list} className="mt-3 max-h-[calc(50vh/var(--app-zoom,1))] overflow-auto">
         {shown.map((i, n) => {
           const Icon = ICON[i.group];
           const head = n === 0 || shown[n - 1].group !== i.group;
@@ -121,7 +121,7 @@ export function Palette({ pid, root, onClose, openFile }: { pid?: string; root?:
 export const SHORTCUTS: [string, string][] = [
   ["Ctrl/Cmd + K", "Go to a page, file or project; start an activity"],
   ["Ctrl/Cmd + H", "Help, opened at the part for this page"],
-  ["Ctrl/Cmd + = / - / 0", "Zoom the whole app in, out, back to 100% (also in the status bar)"],
+  ["Ctrl/Cmd + = / - / 0", "Zoom the whole app in, out, back to 100% (also in the status bar; code and notes sizes are in Settings)"],
   ["?", "This list"],
   ["[ and ]", "Fold or show the left and right panes"],
   ["Space", "Review: reveal the answer"],

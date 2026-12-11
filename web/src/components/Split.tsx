@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { screenScale } from "@/lib/zoom";
 
 function stored<T>(key: string, fallback: T, parse: (v: string) => T): T {
   try {
@@ -96,7 +97,7 @@ export function Split({
   useEffect(() => {
     const move = (e: PointerEvent) => {
       if (!drag.current) return;
-      const dx = e.clientX - drag.current.x;
+      const dx = (e.clientX - drag.current.x) / screenScale();
       setSize(Math.min(capRef.current, Math.max(min, drag.current.size + (side === "left" ? dx : -dx))));
     };
     const up = () => {

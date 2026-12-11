@@ -188,7 +188,7 @@ export function Modal({
       onClick={onClose}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
-      <div className={clsx("card flex max-h-[85vh] w-full flex-col overflow-hidden", wide ? "max-w-2xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+      <div className={clsx("card flex max-h-[calc(85vh/var(--app-zoom,1))] w-full flex-col overflow-hidden", wide ? "max-w-2xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center border-b border-line px-4 py-2">
           <h2 className="text-sm font-semibold">{title}</h2>
           <button className="ml-auto text-muted hover:text-ink" onClick={onClose} aria-label="Close">

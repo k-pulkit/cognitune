@@ -4,4 +4,5 @@
 **Repos:** this repo (branch main)
 **Mode:** loop
 
-_No open phase. Run session-plan for the next one._
+## Phase 5 — Text sizes
+- [~] Step 1 [build]: bigger default text so 100% matches VS Code, and separate UI, code and notes/reading sizes in Settings that hold at any zoom (code starts from VS Code's editor.fontSize) — why build: new settings and size variables across the web app and extension.

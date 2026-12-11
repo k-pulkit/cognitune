@@ -330,10 +330,17 @@ function page(origin: string, path: string): string {
 </body></html>`;
 }
 
+/** The editor's font size, which the app uses for code until its own setting says otherwise. */
+function sendEditorSettings() {
+  const fontSize = vscode.workspace.getConfiguration("editor").get<number>("fontSize");
+  void panel?.webview.postMessage({ cognitune: { type: "editor", fontSize } });
+}
+
 /** "Open this file at this line", sent by the app's "open in editor" buttons. */
 async function onAppMessage(m: { type?: string; path?: unknown; line?: unknown } | undefined) {
   if (m?.type === "ready") {
     appReady = true;
+    sendEditorSettings();
     return;
   }
   // The app moved to another page: a reload (a restarted server) comes back there, not to the page
@@ -560,6 +567,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   out = vscode.window.createOutputChannel("cognitune");
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
   ctx.subscriptions.push(out, status);
+  ctx.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("editor.fontSize") && sendEditorSettings()));
 
   const reg = (name: string, fn: (arg?: unknown) => Promise<void>) => ctx.subscriptions.push(vscode.commands.registerCommand(name, fn));
 

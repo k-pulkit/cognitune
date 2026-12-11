@@ -72,6 +72,8 @@ body {
      document.body, outside #root. An unscoped rule here would shrink and bolden that text during measurement,
      so mermaid sizes the node box for text smaller than what it actually draws, and the real label overflows it. */
   #root .label { @apply mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted; }
+  /* A popover portalled to <body>, drawn at the app's zoom. Its left/top are screen pixels divided by screenScale(). */
+  .app-zoom { zoom: var(--app-zoom, 1); }
   .kbd { @apply rounded border border-line bg-raised px-1.5 py-0.5 font-mono text-[11px] text-muted; }
 }
 
@@ -110,17 +112,17 @@ body {
 
 /* ---- markdown ---- */
 /* Long-form text, sized like a good engineering blog: 17px, airy line height, full-strength ink. */
-.prose-g { @apply text-ink; font-family: var(--read-font); font-size: 16px; line-height: 1.65; letter-spacing: -0.003em; }
-:root[data-read="serif"] .prose-g { font-size: 17px; line-height: 1.7; letter-spacing: 0; }
-.read { font-family: var(--read-font); font-size: 16px; line-height: 1.65; letter-spacing: -0.003em; }
+.prose-g { @apply text-ink; font-family: var(--read-font); font-size: calc(16px * var(--read-scale, 1)); line-height: 1.65; letter-spacing: -0.003em; }
+:root[data-read="serif"] .prose-g { font-size: calc(17px * var(--read-scale, 1)); line-height: 1.7; letter-spacing: 0; }
+.read { font-family: var(--read-font); font-size: calc(16px * var(--read-scale, 1)); line-height: 1.65; letter-spacing: -0.003em; }
 /* Text inside cards and callouts: a notch smaller than the article body. */
-.read-sm { font-family: var(--read-font); font-size: 14.5px; line-height: 1.6; }
-:root[data-read="serif"] .read { font-size: 17px; letter-spacing: 0; }
-.read-lead { font-family: var(--read-font); font-size: 18px; line-height: 1.45; font-weight: 500; letter-spacing: -0.012em; }
-:root[data-read="serif"] .read-lead { font-size: 18.5px; font-weight: 400; }
+.read-sm { font-family: var(--read-font); font-size: calc(14.5px * var(--read-scale, 1)); line-height: 1.6; }
+:root[data-read="serif"] .read { font-size: calc(17px * var(--read-scale, 1)); letter-spacing: 0; }
+.read-lead { font-family: var(--read-font); font-size: calc(18px * var(--read-scale, 1)); line-height: 1.45; font-weight: 500; letter-spacing: -0.012em; }
+:root[data-read="serif"] .read-lead { font-size: calc(18.5px * var(--read-scale, 1)); font-weight: 400; }
 /* Older class names, kept so every page shares the same reading style. */
-.reading { font-family: var(--read-font); font-size: 15.5px; line-height: 1.7; }
-.reading-lg { font-family: var(--read-font); font-size: 19px; line-height: 1.45; }
+.reading { font-family: var(--read-font); font-size: calc(15.5px * var(--read-scale, 1)); line-height: 1.7; }
+.reading-lg { font-family: var(--read-font); font-size: calc(19px * var(--read-scale, 1)); line-height: 1.45; }
 /* Inline code in text: a light tint only (no border), so a sentence full of identifiers still reads as a sentence. */
 .prose-g :not(pre) > code, .md-inline code, .read code, .read-sm code {
   font-family: theme(fontFamily.mono);
@@ -136,19 +138,19 @@ body {
 .dark .prose-g :not(pre) > code, .dark .md-inline code, .dark .read code, .dark .read-sm code { background: rgb(var(--ink) / 0.09); }
 :root[data-read="serif"] .read code, :root[data-read="serif"] .prose-g :not(pre) > code { font-size: 0.84em; }
 .md-inline strong, .read strong { font-weight: 600; }
-/* A guide note sits between code rows: the interface font, one step below the code's 13px. */
-:root .guide-note .prose-g.guide-note-text { font-family: theme(fontFamily.sans); font-size: 12px; line-height: 1.5; letter-spacing: 0; }
+/* A guide note sits between code rows: the interface font, at the size chosen in Settings. */
+:root .guide-note .prose-g.guide-note-text { font-family: theme(fontFamily.sans); font-size: var(--notes-size, 13px); line-height: 1.5; letter-spacing: 0; }
 /* The guide's brief sits in the side pane: the pane's own face and size, not the big reading style. */
-:root [data-guide-summary] .prose-g.guide-brief { font-family: theme(fontFamily.sans); font-size: 14px; line-height: 1.55; letter-spacing: 0; }
+:root [data-guide-summary] .prose-g.guide-brief { font-family: theme(fontFamily.sans); font-size: calc(var(--notes-size, 13px) + 1px); line-height: 1.55; letter-spacing: 0; }
 :root [data-guide-summary] .prose-g.guide-brief > * + * { margin-top: 0.5em; }
 :root .guide-note .prose-g.guide-note-text > * + * { margin-top: 0.4em; }
 :root .guide-note .prose-g.guide-note-text :not(pre) > code { font-size: 0.95em; }
 .prose-g > * + * { margin-top: 1.25em; }
 /* Headings stay in the UI face, so the page keeps one voice for structure and one for reading. */
 .prose-g h1, .prose-g h2, .prose-g h3 { @apply font-sans font-semibold tracking-tight; }
-.prose-g h1 { font-size: 22px; margin-top: 1.8em; margin-bottom: 0.6em; }
-.prose-g h2 { font-size: 20px; margin-top: 1.8em; margin-bottom: 0.6em; }
-.prose-g h3 { font-size: 17px; margin-top: 1.8em; margin-bottom: 0.6em; }
+.prose-g h1 { font-size: calc(22px * var(--read-scale, 1)); margin-top: 1.8em; margin-bottom: 0.6em; }
+.prose-g h2 { font-size: calc(20px * var(--read-scale, 1)); margin-top: 1.8em; margin-bottom: 0.6em; }
+.prose-g h3 { font-size: calc(17px * var(--read-scale, 1)); margin-top: 1.8em; margin-bottom: 0.6em; }
 .prose-g a { @apply text-accent underline-offset-2 hover:underline; }
 .prose-g ul { @apply list-disc pl-7 space-y-1.5; }
 .prose-g ol { @apply list-decimal pl-7 space-y-1.5; }
@@ -158,11 +160,11 @@ body {
 /* #root prefixed to outrank the #root .label rule above (an id beats two plain classes). */
 #root .md-figure .label, #root .md-figure-big .label { text-transform: none; letter-spacing: normal; margin: 0; display: inline; font-size: inherit; font-weight: inherit; color: inherit; }
 .md-figure-big svg { display: block; max-width: none !important; max-height: none; height: auto;
-  width: min(calc(var(--fig-w, 800) * 1.6px), 90vw, calc(82vh * var(--fig-ar, 1.5))); }
+  width: min(calc(var(--fig-w, 800) * 1.6px), calc(90vw / var(--app-zoom, 1)), calc(82vh / var(--app-zoom, 1) * var(--fig-ar, 1.5))); }
 .md-figure .node rect, .md-figure .node polygon { rx: 6; ry: 6; }
-.prose-g pre { @apply overflow-auto rounded-lg border border-line bg-raised p-3 font-mono text-[13.5px] leading-relaxed; }
+.prose-g pre { @apply overflow-auto rounded-lg border border-line bg-raised p-3 font-mono leading-relaxed; font-size: var(--code-size); }
 .prose-g blockquote { @apply border-l-2 border-accent/50 pl-3 text-muted; }
-.prose-g table { @apply w-full text-sm; }
+.prose-g table { @apply w-full; font-size: 0.875em; }
 .prose-g th, .prose-g td { @apply border-b border-line px-2 py-1 text-left; }
 
 /* ---- Tutor chat: WhatsApp Web layout (bubbles on a darker "wallpaper", time in the corner) ----
@@ -177,7 +179,7 @@ body {
   border-radius: 8px;
   box-shadow: 0 1px 0.5px rgb(0 0 0 / 0.13);
   font-family: theme(fontFamily.sans);
-  font-size: 14px; line-height: 1.4; letter-spacing: 0;
+  font-size: calc(14px * var(--read-scale, 1)); line-height: 1.4; letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 .chat-me   { background: rgb(var(--accent)); color: rgb(var(--accent-ink)); }
@@ -266,8 +268,8 @@ body {
 @keyframes shimmer { 100% { transform: translateX(100%); } }
 
 /* Text inside cards is a step smaller than the page text. */
-.card .read-sm, .lens-concepts .read-sm, .lens-step .read-sm { font-size: 14px; line-height: 1.55; }
-:root[data-read="serif"] .card .read-sm, :root[data-read="serif"] .lens-concepts .read-sm { font-size: 14.5px; }
+.card .read-sm, .lens-concepts .read-sm, .lens-step .read-sm { font-size: calc(14px * var(--read-scale, 1)); line-height: 1.55; }
+:root[data-read="serif"] .card .read-sm, :root[data-read="serif"] .lens-concepts .read-sm { font-size: calc(14.5px * var(--read-scale, 1)); }
 
 /* One reading width for every page that opens from the Library, the same as the lens column. */
 .page { @apply mx-auto w-full max-w-[54rem] px-8 py-8; }

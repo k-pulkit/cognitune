@@ -580,6 +580,24 @@ await page.getByText("Model ready: fake").waitFor();
 ok(true, "settings shows the model");
 await shot("10-settings");
 
+// Text sizes: the chosen code size is the pixels on screen at 100%, and holds after a reload.
+const codePx = () => page.evaluate(() => {
+  const root = document.getElementById("root");
+  return parseFloat(getComputedStyle(root).getPropertyValue("--code-size")) * Number(root.style.zoom);
+});
+const near = (a, b) => Math.abs(a - b) < 0.06;
+ok(near(await codePx(), 13.5), "code is 13.5px at 100%");
+await page.getByRole("button", { name: "Code larger" }).click();
+await page.getByRole("button", { name: "Code larger" }).click();
+await page.getByRole("button", { name: "Interface larger" }).click();
+ok(near(await codePx(), 15.95), "code size follows its setting and the zoom");
+await page.reload();
+await page.locator('[data-size="Code"]').getByText("14.5px").waitFor();
+ok(near(await codePx(), 15.95), "text sizes survive a reload");
+await page.locator('[data-size="Code"]').getByRole("button", { name: "Reset" }).click();
+await page.locator('[data-size="Interface"]').getByRole("button", { name: "Reset" }).click();
+await shot("24-text-sizes");
+
 await browser.close();
 const real = errors.filter((e) => !/favicon/.test(e));
 ok(real.length === 0, `no console errors${real.length ? ":\n  " + real.join("\n  ") : ""}`);

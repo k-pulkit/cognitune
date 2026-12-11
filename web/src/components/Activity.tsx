@@ -66,7 +66,7 @@ function ActivityPanel({ pid, onClose }: { pid: string; onClose: () => void }) {
   });
   const list = q.data ?? [];
   return (
-    <div className="absolute bottom-full left-0 z-50 mb-1 max-h-[60vh] w-[440px] overflow-auto rounded-md border border-line bg-panel py-1 text-[13px] text-ink shadow-lg">
+    <div className="absolute bottom-full left-0 z-50 mb-1 max-h-[calc(60vh/var(--app-zoom,1))] w-[440px] overflow-auto rounded-md border border-line bg-panel py-1 text-[13px] text-ink shadow-lg">
       <div className="flex items-center px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted">
         Activity <span className="ml-auto font-normal normal-case tracking-normal">model jobs in this project</span>
       </div>

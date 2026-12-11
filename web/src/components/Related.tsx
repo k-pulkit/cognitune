@@ -7,6 +7,7 @@ import type { RelatedItem } from "@core/types";
 import { get, relTime } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { useDismiss } from "@/lib/useDismiss";
+import { screenScale } from "@/lib/zoom";
 
 const ICON: Record<RelatedItem["kind"], typeof Compass> = {
   lens: Compass, quiz: ListChecks, walk: Footprints, practice: Hammer, hunt: Bug, teachback: GraduationCap,
@@ -43,6 +44,7 @@ export function RelatedButton({ file }: { file: string }) {
   useDismiss(open, () => setOpen(false), [box, btn]);
 
   const r = btn.current?.getBoundingClientRect();
+  const s = screenScale(); // the box is drawn at the app's zoom (.app-zoom), r is in screen pixels
   const href = (it: RelatedItem) => (PAGE[it.kind] ? `/p/${project.id}/${PAGE[it.kind]}/${it.id}` : libraryFor(project.id, file, TAB[it.kind]));
   return (
     <>
@@ -60,8 +62,8 @@ export function RelatedButton({ file }: { file: string }) {
         <Library className="h-3.5 w-3.5" />
       </Link>
       {open && r && createPortal(
-        <div ref={box} className="fixed z-50 w-[380px] overflow-hidden rounded-md border border-line bg-panel shadow-soft"
-          style={{ top: r.bottom + 6, left: Math.max(12, Math.min(window.innerWidth - 392, r.right - 380)) }}>
+        <div ref={box} className="app-zoom fixed z-50 w-[380px] overflow-hidden rounded-md border border-line bg-panel shadow-soft"
+          style={{ top: r.bottom / s + 6, left: Math.max(12, Math.min(window.innerWidth / s - 392, r.right / s - 380)) }}>
           <div className="max-h-[360px] overflow-auto py-1">
             {items.slice(0, 10).map((it) => {
               const Icon = ICON[it.kind];

@@ -12,6 +12,7 @@ import { CodePane } from "@/components/CodePane";
 import { ScopeBar } from "@/components/Scope";
 import { Split } from "@/components/Split";
 import { Badge, Button, Empty } from "@/components/ui";
+import { screenScale } from "@/lib/zoom";
 
 const FILL: Record<FileLevel, string> = {
   new: "rgb(var(--muted) / 0.45)",
@@ -209,8 +210,8 @@ export function MapPage() {
           onMouseMove={(e) => {
             const d = drag.current;
             if (!d) return;
-            const dx = (e.clientX - d.x) / K;
-            const dy = (e.clientY - d.y) / K;
+            const dx = (e.clientX - d.x) / K / screenScale();
+            const dy = (e.clientY - d.y) / K / screenScale();
             if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return; // a click, not a drag
             drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
             if (d.node) {

@@ -27,7 +27,7 @@ export function ContextPicker({ current, onApply, onClose }: { current: string[]
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="card flex h-[80vh] w-full max-w-xl flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      <div className="card flex h-[calc(80vh/var(--app-zoom,1))] w-full max-w-xl flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <h2 className="text-sm font-semibold">Add context</h2>
           <span className="text-xs text-muted">{ticked.length} ticked</span>

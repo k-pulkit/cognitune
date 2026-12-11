@@ -3,7 +3,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
-import { EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
+import { EditorView, keymap, placeholder as cmPlaceholder, tooltips } from "@codemirror/view";
 import clsx from "clsx";
 import { nameSource, useNames } from "@/lib/complete";
 
@@ -36,6 +36,8 @@ export function NameBox({ value, onChange, placeholder, className, minHeight = 6
   const extensions = useMemo(
     () => [
       EditorView.lineWrapping,
+      // "fixed" tooltips are placed wrong inside the zoomed #root (see lib/zoom.ts); "absolute" ones follow the caret.
+      tooltips({ position: "absolute" }),
       history(),
       autocompletion({ icons: false, override: [nameSource(names, { prose: true })] }),
       keymap.of([...completionKeymap, ...historyKeymap, ...defaultKeymap]),

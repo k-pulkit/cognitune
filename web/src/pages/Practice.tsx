@@ -7,7 +7,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { languages } from "@codemirror/language-data";
 import { LanguageDescription } from "@codemirror/language";
 import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { Decoration, EditorView, ViewPlugin, tooltips, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { ArrowLeft, Check, Eye, EyeOff, FileCode2, Folder, Lightbulb, Lock, RotateCcw, Send, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { FileContent, Hole, Practice, PracticeFile, TreeNode } from "@core/types";
@@ -197,7 +197,7 @@ export function PracticePage() {
   const holesIn = (file: string) => holes.filter((h) => h.file === file);
   const editable = !!cur && holesIn(cur).length > 0;
   const extensions = useMemo(
-    () => [...lang, intelExt, holeLines, ...(editable ? [] : [EditorState.readOnly.of(true), EditorView.editable.of(false)])],
+    () => [...lang, intelExt, holeLines, tooltips({ position: "absolute" }), ...(editable ? [] : [EditorState.readOnly.of(true), EditorView.editable.of(false)])],
     [lang, intelExt, editable],
   );
 

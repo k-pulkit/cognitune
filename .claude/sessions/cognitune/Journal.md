@@ -56,3 +56,4 @@
 - [2026-12-11 00:25] code: Phase 4/Step 6 [quick] done: Library Tile and empty-state table, Activity and GuideRefine split out; smoke ok; mode loop; big page splits left for later.
 - [2026-12-11 00:28] code: Phase 4/Step 7 [build] done: LENS_LIMITS feeds prompts and caps (byte-identical), TECH-DEBT.md updated; 179 tests; mode loop; Phase 4 moved to PlanDone.md.
 - [2026-12-11 01:10] note: Release 0.10.0 (big guides read by the agent, refine the selection, Phase 4 cleanup fixes) on the user's word; commit cdfb922, tag v0.10.0 pushed.
+- [2026-12-11 10:42] plan: (user) Phase 5 added: one build step for VS Code-like default text sizes and separate UI, code and notes sizes in Settings.

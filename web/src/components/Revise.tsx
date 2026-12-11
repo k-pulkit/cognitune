@@ -99,7 +99,7 @@ export function ReviseToast({ busy, elapsed, what, done, error, onUndo, onClose,
   if (!busy && !done && !error) return null;
   return createPortal(
     // Fixed on the outside: .shimmer sets position: relative, so it goes on the inner box.
-    <div data-revise-toast className="fixed bottom-9 right-4 z-40 max-w-[420px] rounded-md shadow-soft">
+    <div data-revise-toast className="app-zoom fixed bottom-9 right-4 z-40 max-w-[420px] rounded-md shadow-soft">
     <div
       className={clsx(
         "flex items-center gap-3 rounded-md border border-line border-l-[3px] bg-panel py-2.5 pl-3 pr-3.5 text-[13.5px]",

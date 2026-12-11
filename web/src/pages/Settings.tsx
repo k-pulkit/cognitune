@@ -6,6 +6,7 @@ import type { AgentInfo, Job, Settings, StorageItem, StorageUsage } from "@core/
 import { get, post, put, relTime } from "@/lib/api";
 import { Button, ErrorNote, Segmented } from "@/components/ui";
 import { useReadingFont, useTheme } from "@/lib/theme";
+import { setSize, setZoom, stepZoom, useSizes } from "@/lib/zoom";
 import { LANGUAGES } from "@core/lsp/languages";
 
 interface Resp {
@@ -167,6 +168,36 @@ function JobsCard() {
   );
 }
 
+/** A size with minus, the value, plus and a way back to the default. */
+function Stepper({ name, text, step, reset }: { name: string; text: string; step: (dir: 1 | -1) => void; reset?: () => void }) {
+  return (
+    <div className="flex items-center gap-2" data-size={name}>
+      <Button size="sm" aria-label={`${name} smaller`} onClick={() => step(-1)}>−</Button>
+      <span className="w-14 text-center text-sm tabular-nums">{text}</span>
+      <Button size="sm" aria-label={`${name} larger`} onClick={() => step(1)}>+</Button>
+      {reset && <Button size="sm" variant="ghost" onClick={reset}>Reset</Button>}
+    </div>
+  );
+}
+
+/** Applied at once and kept in this browser, like the theme. */
+function TextSizes() {
+  const s = useSizes();
+  return (
+    <>
+      <Field label="Interface size" hint="Everything at once, like Ctrl+= and Ctrl+-.">
+        <Stepper name="Interface" text={`${Math.round(s.zoom * 100)}%`} step={stepZoom} reset={s.zoom !== 1 ? () => setZoom(1) : undefined} />
+      </Field>
+      <Field label="Code size" hint="Files, diffs and editors, in pixels at 100%. In VS Code it starts at your editor's font size.">
+        <Stepper name="Code" text={`${s.code}px`} step={(d) => setSize("code", s.code + d * 0.5)} reset={s.own.code ? () => setSize("code", null) : undefined} />
+      </Field>
+      <Field label="Notes and reading size" hint="Guide note cards, lessons, feedback and tutor replies.">
+        <Stepper name="Notes" text={`${s.notes}px`} step={(d) => setSize("notes", s.notes + d * 0.5)} reset={s.own.notes ? () => setSize("notes", null) : undefined} />
+      </Field>
+    </>
+  );
+}
+
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1.5 py-4 sm:grid-cols-[220px_1fr] sm:gap-6">
@@ -224,6 +255,7 @@ export function SettingsPage() {
           <Field label="Theme">
             <Segmented value={pref} onChange={setPref} options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
           </Field>
+          <TextSizes />
           <Field label="Reading font" hint="For lessons, feedback and tutor replies. Buttons and labels stay in the system UI font.">
             <div className="flex items-center gap-4">
               <Segmented value={font} onChange={setFont} options={[{ value: "sans", label: "Sans" }, { value: "serif", label: "Serif" }]} />
