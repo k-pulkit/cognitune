@@ -288,8 +288,11 @@ function GuideMap({ view, guide }: { view: GuideView; guide: GuideRead }) {
                 title={`${rel(x.file)}:${x.line}`} onClick={() => view.jump(x.id)} data-map-note={x.id}
               >
                 <span className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", WEIGHT_TONE[x.weight].dot)} />
-                <span className="min-w-0 flex-1 text-[13px] leading-snug">{x.title}</span>
-                <span className="shrink-0 font-mono text-[11px] text-muted">{shortPath(rel(x.file)).split("/").pop()}:{x.line}</span>
+                {/* The title gets the full width; a long file name goes on its own line, cut at the end. */}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] leading-snug">{x.title}</span>
+                  <span className="block truncate font-mono text-[11px] text-muted">{shortPath(rel(x.file)).split("/").pop()}:{x.line}</span>
+                </span>
               </button>
             </li>
           );

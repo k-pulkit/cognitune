@@ -593,6 +593,17 @@ await page.getByText(/Removed \d+ item/).waitFor();
 ok(true, "storage cleanup runs from settings");
 await shot("23-storage");
 
+// Help: one section at a time, ← → between sections, search lists matches.
+{
+  await page.goto(`${url}/help?s=guide`);
+  await page.locator('[data-help-section="guide"]').waitFor();
+  await page.locator("[data-help-next]").click();
+  ok((await page.locator("[data-help-section]").getAttribute("data-help-section")) === "practice", "help: Next goes to the next section");
+  await page.locator("[data-help-search]").fill("back and forward");
+  await page.getByRole("button", { name: /Find your way around/ }).first().click();
+  ok((await page.locator("[data-help-section]").getAttribute("data-help-section")) === "navigate", "help: search finds a section and opens it");
+  await shot("25-help");
+}
 // Back and forward: pages and the files opened on them.
 {
   await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(projects[0].root + "/package.json")}`);

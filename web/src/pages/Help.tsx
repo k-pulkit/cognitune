@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -67,13 +67,28 @@ const GROUPS: Group[] = [
         examples: [
           "Ctrl/Cmd + K : go to a page, file or project, or start an activity on the open file",
           "Ctrl/Cmd + H : this help, opened at the section for the page you are on",
-          "?            : shortcut list",
-          "[ and ]      : fold or show the left and right panes",
-          "Space        : Review, show the answer",
-          "1 2 3 4      : Review, rate again / hard / good / easy",
+          "Alt + ← / → : back and forward through pages and the files opened on them",
+          "Ctrl/Cmd + = / - / 0 : zoom in, out, back to 100%",
+          "? : shortcut list",
+          "[ and ] : fold or show the left and right panes",
+          "Space : Review, show the answer",
+          "1 2 3 4 : Review, rate again / hard / good / easy",
           "Ctrl + Enter : Tutor, send the message",
-          "← →          : Trace, step back and forward",
+          "← → : Trace, step back and forward",
         ],
+      },
+      {
+        id: "navigate",
+        title: "Find your way around",
+        what: "Get back to the page and file you were on, and find everything made for a file.",
+        steps: [
+          "Back and forward (the arrows in the status bar, or Alt+← and Alt+→) go through the pages you visited and the files you opened in Explore and Changes.",
+          "Related, above an open file, lists what was made for it: guides, lenses, quizzes, walks, cards and notes. Click one to open it.",
+          "The Library icon next to Related shows all of them in the Library.",
+          "A link in a note or a brief opens the line it names. In Changes it switches to the whole file, so a line outside the changed parts shows too.",
+        ],
+        examples: ["Follow a note's link into another file, read it, then press Alt+← to come back to where you were."],
+        notes: ["The back and forward list lasts while the window is open, up to 100 places."],
       },
       {
         id: "palette",
@@ -112,8 +127,8 @@ const GROUPS: Group[] = [
           "Click a file name to open it and read it.",
           "Tick the box beside a file or a folder to add it to the Context. The model reads only what is in Context.",
           "Use the filter box above the tree to find a file by name.",
-          "Pick an activity (Lens, Quiz, Teach, Tutor, Walk, Practice, Bug hunt, Notes) in the right pane.",
-                  ],
+          "Pick an activity (Lens, Guide, Quiz, Teach, Tutor, Walk, Practice, Bug hunt, Notes) in the right pane.",
+        ],
         examples: [
           "Understand one module: tick only src/queue.ts, Lens > Explain.",
           "Understand how two files connect: tick both, Lens > Data flow.",
@@ -216,13 +231,18 @@ const GROUPS: Group[] = [
         what: "The model reads the ticked files (in Explore) or the diff (in Changes) once and writes short notes under the lines that matter, like comments on a code review.",
         steps: [
           "Tick files, open Guide, choose a depth (Light, Standard, Thorough) and optionally steer it. Click Make guide.",
-          "Read the brief on the right, then follow the reading order. Each note has a weight: Attention (check this), Core (the main logic), Minor (safe to skim).",
-          "Links in a note lead to related notes. A cited line such as app.ts:42 is a link too.",
+          "Many files ticked? Refine first: write what you want to learn and the model picks the files that matter for it. Untick or add files, then make the guide.",
+          "Read the brief on the right, then follow the reading order: ← and → beside it step from note to note. Each note has a weight: Attention (check this), Core (the main logic), Minor (safe to skim).",
+          "Links in a note lead to related notes. A cited line such as app.ts:42 is a link too: it opens that line.",
           "Select lines of code and click Ask about these lines: the answer becomes a new note under them. Ask about this, under a note, adds a question to its thread; a long thread folds to its first answer.",
           "Update makes the guide match changed code. Make again writes it anew. Both keep the questions you asked.",
         ],
         examples: ["Select the three lines of a retry loop and ask \"Why does this wait twice as long each time?\""],
-        notes: ["A note takes at most 10 questions. Ask about at most 80 lines at once."],
+        notes: [
+          "A note takes at most 10 questions. Ask about at most 80 lines at once.",
+          "When the code changes, notes follow the text of their line. A note whose line is gone is hidden and counted in the yellow box; Update brings the guide up to date.",
+          "A guide opened from the Library, Related or Activity shows even if only some of its files are ticked now. A guide on a diff whose change was committed since opens in Explore over its files.",
+        ],
       },
       {
         id: "practice",
@@ -359,6 +379,7 @@ const GROUPS: Group[] = [
         steps: [
           "Planning model (default claude-opus-5-5) plans lenses, quizzes, walks, practice, bug hunts and paths; the model above (default claude-sonnet-5-5) writes them. Plan first can be turned off for one-shot answers.",
           "Model: choose the agent (Auto, Claude Code CLI, Codex CLI, GitHub Copilot CLI, an Anthropic API key, or Demo). Auto uses the first one installed.",
+          "Interface size zooms the whole app. Code size and Notes and reading size set those texts in pixels at 100%. In VS Code, code starts at your editor's font size.",
           "Reading font: sans (default) or serif for lens pages.",
           "Cards, progress and notes: switches for turning wrong answers into cards, how fast files fade, and whether notes go to the model.",
           "Recent model calls: the last calls with how long they took and any error.",
@@ -400,115 +421,169 @@ function sectionFor(path: string): string | null {
 
 export { sectionFor };
 
+/** Every section in reading order, with its group, for the sidebar and the ← → buttons. */
+const ALL = GROUPS.flatMap((g) => g.sections.map((s) => ({ ...s, group: g.title })));
+
+/** "keys : what they do" lines become a two-column table. */
+const KEY_LINE = /^(.+?)\s+:\s+(.+)$/;
+
 export function HelpPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const loc = useLocation();
   const [q, setQ] = useState("");
   const target = params.get("s");
-  const [active, setActive] = useState(target ?? "start");
-
-  const groups = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return GROUPS;
-    return GROUPS.map((g) => ({
-      ...g,
-      sections: g.sections.filter((s) =>
-        [s.title, s.what, ...(s.steps ?? []), ...(s.examples ?? []), ...(s.notes ?? [])].join(" ").toLowerCase().includes(t)),
-    })).filter((g) => g.sections.length);
-  }, [q]);
+  const [active, setActive] = useState(target && ALL.some((s) => s.id === target) ? target : "start");
+  const main = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!target) return;
-    setActive(target);
-    requestAnimationFrame(() => document.getElementById(`help-${target}`)?.scrollIntoView({ block: "start" }));
+    if (target && ALL.some((s) => s.id === target)) setActive(target);
   }, [target, loc.key]);
 
-  const go = (id: string) => {
+  const hits = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return null;
+    return ALL.filter((s) => [s.title, s.what, ...(s.steps ?? []), ...(s.examples ?? []), ...(s.notes ?? [])].join(" ").toLowerCase().includes(t));
+  }, [q]);
+
+  const open = (id: string) => {
     setActive(id);
-    document.getElementById(`help-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setQ("");
+    setParams({ s: id }, { replace: true });
+    main.current?.scrollTo({ top: 0 });
   };
 
-  return (
-    <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-6xl gap-10 px-8 py-10">
-        <nav className="sticky top-0 hidden h-fit w-56 shrink-0 lg:block">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
-            <input className="input h-9 pl-8 text-[14px]" placeholder="Search help" value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-          <div className="mt-4 space-y-4">
-            {groups.map((g) => (
-              <div key={g.title}>
-                <div className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.title}</div>
-                <ul className="mt-1">
-                  {g.sections.map((s) => (
-                    <li key={s.id}>
-                      <button
-                        onClick={() => go(s.id)}
-                        className={clsx("w-full rounded-md px-2 py-1.5 text-left text-[14px] hover:bg-raised", active === s.id ? "bg-accent/10 font-medium text-accent" : "text-ink")}
-                      >
-                        {s.title.split(":")[0]}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </nav>
+  const i = ALL.findIndex((s) => s.id === active);
+  const s = ALL[i] ?? ALL[0];
+  const prev = ALL[i - 1];
+  const next = ALL[i + 1];
+  const keys = s.examples?.every((x) => KEY_LINE.test(x));
 
-        <main className="min-w-0 flex-1">
-          <h1 className="text-3xl font-semibold tracking-tight">Help</h1>
-          <p className="mt-2 max-w-2xl text-[16px] leading-relaxed text-muted">
-            What every part does, how to use it, and something to try. Press <span className="kbd">Ctrl H</span> on any page to open this at the matching part.
-          </p>
-          <div className="mt-4 lg:hidden">
+  return (
+    <div className="flex h-full">
+      <nav className="hidden w-60 shrink-0 flex-col border-r border-line bg-side md:flex">
+        <div className="p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted" />
+            <input className="input h-8 pl-8" placeholder="Search help" value={q} onChange={(e) => setQ(e.target.value)} data-help-search />
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-auto px-2 pb-6">
+          {GROUPS.map((g) => (
+            <div key={g.title}>
+              <div className="label px-2">{g.title}</div>
+              <ul>
+                {g.sections.map((x) => (
+                  <li key={x.id}>
+                    <button
+                      onClick={() => open(x.id)}
+                      className={clsx("w-full rounded px-2 py-1 text-left text-[13px] hover:bg-raised", active === x.id && !hits ? "bg-accent/10 font-medium text-accent" : "text-ink")}
+                      data-help-nav={x.id}
+                    >
+                      {x.title.split(":")[0]}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </nav>
+
+      <div ref={main} className="min-w-0 flex-1 overflow-auto">
+        <div className="mx-auto max-w-3xl px-8 py-8">
+          <div className="mb-6 md:hidden">
             <input className="input" placeholder="Search help" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
 
-          {groups.map((g) => (
-            <div key={g.title}>
-              <h2 className="mt-12 border-b border-line pb-2 text-sm font-semibold uppercase tracking-wide text-muted">{g.title}</h2>
-              {g.sections.map((s) => (
-                <section key={s.id} id={`help-${s.id}`} className="scroll-mt-6 pt-8">
-                  <h3 className="text-2xl font-semibold tracking-tight">{s.title}</h3>
-                  <p className="mt-2 max-w-3xl text-[17px] leading-[1.65]">{s.what}</p>
+          {hits ? (
+            <>
+              <div className="label">{hits.length} {hits.length === 1 ? "section matches" : "sections match"} "{q.trim()}"</div>
+              <ul className="mt-2 divide-y divide-line rounded-md border border-line bg-panel">
+                {hits.map((x) => (
+                  <li key={x.id}>
+                    <button className="block w-full px-4 py-3 text-left hover:bg-raised" onClick={() => open(x.id)}>
+                      <div className="text-[12px] text-muted">{x.group}</div>
+                      <div className="font-medium">{x.title}</div>
+                      <div className="mt-0.5 line-clamp-2 text-[13px] text-muted">{x.what}</div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!hits.length && <p className="mt-4 text-muted">Nothing matches. Try a shorter word.</p>}
+            </>
+          ) : (
+            <article data-help-section={s.id}>
+              <div className="text-[12px] font-medium uppercase tracking-wide text-accent">{s.group}</div>
+              <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight">{s.title}</h1>
+              <p className="read mt-3 text-ink">{s.what}</p>
 
-                  {s.steps && (
-                    <>
-                      <div className="mt-5 text-xs font-semibold uppercase tracking-wide text-accent">How to use it</div>
-                      <ol className="mt-2 max-w-3xl list-decimal space-y-2 pl-6 text-[16px] leading-[1.6] marker:text-muted">
-                        {s.steps.map((x) => <li key={x}>{x}</li>)}
-                      </ol>
-                    </>
-                  )}
+              {s.steps && (
+                <section className="mt-7">
+                  <h2 className="label">How to use it</h2>
+                  <ol className="mt-2 space-y-2.5">
+                    {s.steps.map((x, n) => (
+                      <li key={x} className="flex gap-3 text-[14.5px] leading-relaxed">
+                        <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/12 text-[11.5px] font-semibold text-accent">{n + 1}</span>
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
 
-                  {s.examples && (
-                    <>
-                      <div className="mt-5 text-xs font-semibold uppercase tracking-wide text-accent">Try this</div>
-                      <div className="mt-2 max-w-3xl space-y-2">
-                        {s.examples.map((x) => (
-                          <div key={x} className="rounded-lg border border-line bg-raised px-4 py-2.5 text-[15px] leading-[1.55]">{x}</div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                  {s.notes && (
-                    <>
-                      <div className="mt-5 text-xs font-semibold uppercase tracking-wide text-muted">Good to know</div>
-                      <ul className="mt-2 max-w-3xl list-disc space-y-1.5 pl-6 text-[15px] leading-[1.6] text-muted marker:text-line">
-                        {s.notes.map((x) => <li key={x}>{x}</li>)}
-                      </ul>
-                    </>
+              {s.examples && (
+                <section className="mt-7">
+                  <h2 className="label">{keys ? "Keys" : "Try this"}</h2>
+                  {keys ? (
+                    <table className="mt-2 w-full text-[14px]">
+                      <tbody>
+                        {s.examples.map((x) => {
+                          const [, k, what] = x.match(KEY_LINE)!;
+                          return (
+                            <tr key={x} className="border-b border-line/60 last:border-0">
+                              <td className="w-56 py-1.5 pr-4 align-top"><span className="kbd whitespace-nowrap">{k.trim()}</span></td>
+                              <td className="py-1.5">{what}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {s.examples.map((x) => (
+                        <li key={x} className="border-l-2 border-accent/50 bg-raised/60 px-3 py-2 text-[14px] leading-relaxed">{x}</li>
+                      ))}
+                    </ul>
                   )}
                 </section>
-              ))}
-            </div>
-          ))}
-          {!groups.length && <p className="mt-10 text-muted">Nothing matches "{q}".</p>}
-          <div className="h-24" />
-        </main>
+              )}
+
+              {s.notes && (
+                <section className="mt-7 rounded-md border border-line px-4 py-3">
+                  <h2 className="label">Good to know</h2>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-[13.5px] leading-relaxed text-muted marker:text-line">
+                    {s.notes.map((x) => <li key={x}>{x}</li>)}
+                  </ul>
+                </section>
+              )}
+
+              <div className="mt-10 flex gap-3 border-t border-line pt-4">
+                {prev && (
+                  <button className="flex-1 rounded-md border border-line px-3 py-2 text-left hover:bg-raised" onClick={() => open(prev.id)} data-help-prev>
+                    <div className="text-[12px] text-muted">← Previous</div>
+                    <div className="text-[13.5px] font-medium">{prev.title.split(":")[0]}</div>
+                  </button>
+                )}
+                {next && (
+                  <button className="flex-1 rounded-md border border-line px-3 py-2 text-right hover:bg-raised" onClick={() => open(next.id)} data-help-next>
+                    <div className="text-[12px] text-muted">Next →</div>
+                    <div className="text-[13.5px] font-medium">{next.title.split(":")[0]}</div>
+                  </button>
+                )}
+              </div>
+            </article>
+          )}
+        </div>
       </div>
     </div>
   );

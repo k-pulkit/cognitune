@@ -90,7 +90,6 @@ export function Shell() {
           <NavLink to="/" className="grid h-12 place-items-center" title="cognitune: projects" aria-label="cognitune: projects">
             <Logo className="h-6 w-6" />
           </NavLink>
-          <BackForward />
           {pid ? (
             <>
               <NavItem to={`/p/${pid}/today`} icon={<Sunrise className="h-6 w-6" strokeWidth={1.5} />} label="Today" />
@@ -122,6 +121,7 @@ export function Shell() {
         </NavLink>
         {pid && <JobsStatus pid={pid} />}
         <div className="flex-1" />
+        <BackForward />
         <button
           onClick={() => setPalette(true)}
           title="Go to or do (Ctrl/Cmd+K). Press ? for all shortcuts."
@@ -159,11 +159,11 @@ export function Shell() {
 /** Back and forward through pages and the files opened on them (Alt+← / Alt+→). */
 function BackForward() {
   const nav = useHistoryNav();
-  const btn = "grid h-6 w-5 place-items-center rounded text-muted hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
+  const btn = "grid h-[22px] w-6 place-items-center hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
   return (
-    <div className="-mt-1 mb-1 flex justify-center gap-0.5">
-      <button className={btn} disabled={!nav.back} onClick={() => nav.go(-1)} title="Back to the last page or file (Alt+←)" aria-label="Back"><ArrowLeft className="h-3.5 w-3.5" /></button>
-      <button className={btn} disabled={!nav.forward} onClick={() => nav.go(1)} title="Forward (Alt+→)" aria-label="Forward"><ArrowRight className="h-3.5 w-3.5" /></button>
+    <div className="flex items-center">
+      <button className={btn} disabled={!nav.back} onClick={() => nav.go(-1)} title="Back to the last page or file (Alt+←)" aria-label="Back"><ArrowLeft className="h-3 w-3" /></button>
+      <button className={btn} disabled={!nav.forward} onClick={() => nav.go(1)} title="Forward (Alt+→)" aria-label="Forward"><ArrowRight className="h-3 w-3" /></button>
     </div>
   );
 }

@@ -121,7 +121,7 @@ export function Palette({ pid, root, onClose, openFile }: { pid?: string; root?:
 export const SHORTCUTS: [string, string][] = [
   ["Ctrl/Cmd + K", "Go to a page, file or project; start an activity"],
   ["Ctrl/Cmd + H", "Help, opened at the part for this page"],
-  ["Alt + ← / →", "Back and forward through pages and the files opened on them (also under the logo)"],
+  ["Alt + ← / →", "Back and forward through pages and the files opened on them (also in the status bar)"],
   ["Ctrl/Cmd + = / - / 0", "Zoom the whole app in, out, back to 100% (also in the status bar; code and notes sizes are in Settings)"],
   ["?", "This list"],
   ["[ and ]", "Fold or show the left and right panes"],
