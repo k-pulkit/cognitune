@@ -7,9 +7,9 @@ import * as P from "./prompts.js";
 import { check, parseJson, run, systemPrompt, type Task } from "./model.js";
 import * as T from "./tasks.js";
 import { THREAD_MESSAGE_CAP, ReplyCache } from "./storage.js";
-import { newId, type Store } from "./store.js";
+import { newId, type Collection, type ItemOf, type Store } from "./store.js";
 import type {
-  Answer, Attempt, DeepDive, DiffSpec, FileProgress, LensEdit, Grade, Hole, HoleReview, Hunt, LearningPath, Lens, PlantedBug, Practice, PracticeFile,
+  Answer, Attempt, ChatMessage, DeepDive, DiffSpec, FileProgress, LensEdit, Grade, Hole, HoleReview, Hunt, LearningPath, Lens, PlantedBug, Practice, PracticeFile,
   Guide, GuideNote, Project, Quiz, Shelf, ShelfKind, Shelved, StopActivity, Teachback, Thread, Trace, Verdict, Walk,
 } from "./types.js";
 import { SHELF_KINDS } from "./types.js";
@@ -79,6 +79,16 @@ export class Learn {
 
   private bundle(ws: Workspace, files: string[]): string {
     return ws.bundle(files, this.settings()["context.maxBytes"]);
+  }
+
+  /**
+   * Save what a model reply changed onto the item as it is saved now, not as it was read before the call:
+   * while the model answered, the reader may have moved it to another shelf or another job may have saved it.
+   */
+  private saveOver<C extends Collection>(pid: string, c: C, id: string, change: (fresh: ItemOf<C>) => ItemOf<C>): ItemOf<C> {
+    const fresh = this.store.get(pid, c, id);
+    if (!fresh) throw new Error("it was deleted while the model was answering");
+    return this.store.put(pid, c, change(fresh));
   }
 
   /** The learner's margin notes on these files, when the setting is on. */
@@ -242,21 +252,19 @@ export class Learn {
       return { term: str(o.term, 120), explain: str(o.explain), example: str(o.example, 1000) || undefined, file: ws.absFromRel(str(o.file, 500)), line: num(o.line) };
     }).filter((c) => c.term && !known.has(c.term.toLowerCase())).slice(0, 3);
     const gotchas = strs(raw.gotchas, 400, 3).filter((g) => !l.gotchas?.includes(g));
-    const next: Lens = {
-      ...l,
-      files,
-      fileHashes: { ...this.hashes(ws, extra), ...l.fileHashes },
-      concepts: [...l.concepts, ...concepts],
-      gotchas: [...(l.gotchas ?? []), ...gotchas],
-      followUps: [
-        ...(l.followUps ?? []),
-        {
-          at: now(), question, files: extra, answer: str(raw.answer, 12_000),
-          deepDives: arr(raw.deepDives).map((d) => cleanDive(d as Record<string, unknown>, ws)).filter((d) => d.title || d.body).slice(0, 4),
-        },
-      ],
+    const followUp = {
+      at: now(), question, files: extra, answer: str(raw.answer, 12_000),
+      deepDives: arr(raw.deepDives).map((d) => cleanDive(d as Record<string, unknown>, ws)).filter((d) => d.title || d.body).slice(0, 4),
     };
-    return this.store.put(project.id, "lenses", next);
+    const hashes = this.hashes(ws, extra);
+    return this.saveOver(project.id, "lenses", id, (cur) => ({
+      ...cur,
+      files: [...cur.files, ...extra.filter((f) => !cur.files.includes(f))],
+      fileHashes: { ...hashes, ...cur.fileHashes },
+      concepts: [...cur.concepts, ...concepts.filter((c) => !cur.concepts.some((k) => k.term.toLowerCase() === c.term.toLowerCase()))],
+      gotchas: [...(cur.gotchas ?? []), ...gotchas.filter((g) => !cur.gotchas?.includes(g))],
+      followUps: [...(cur.followUps ?? []), followUp],
+    }));
   }
 
 
@@ -279,9 +287,11 @@ export class Learn {
         selection: req.selection?.trim().slice(0, 2000) || undefined, instruction, code: this.bundle(ws, l.files),
       }),
     );
-    const edit: LensEdit = { at: now(), block, instruction, selection: req.selection?.trim().slice(0, 400) || undefined, before: snapshot(l, block) };
-    const next = applyBlock(l, block, raw.block ?? {}, ws);
-    return this.store.put(project.id, "lenses", { ...next, edits: [...(l.edits ?? []), edit].slice(-MAX_EDITS) });
+    return this.saveOver(project.id, "lenses", id, (cur) => {
+      if (!blockIds(cur).includes(block)) throw new Error("the lens changed while the model was answering; try again");
+      const edit: LensEdit = { at: now(), block, instruction, selection: req.selection?.trim().slice(0, 400) || undefined, before: snapshot(cur, block) };
+      return { ...applyBlock(cur, block, raw.block ?? {}, ws), edits: [...(cur.edits ?? []), edit].slice(-MAX_EDITS) };
+    });
   }
 
   /** Undo the newest revise. */
@@ -782,10 +792,9 @@ export class Learn {
       grades,
       score: scoreOf(grades),
     };
-    quiz.attempts.push(attempt);
-    this.store.put(project.id, "quizzes", quiz);
-    this.afterGrade(project, quiz, grades);
-    return quiz;
+    const saved = this.saveOver(project.id, "quizzes", quizId, (cur) => ({ ...cur, attempts: [...cur.attempts, attempt] }));
+    this.afterGrade(project, saved, grades);
+    return saved;
   }
 
   /** Misses become misconceptions and review cards; a right answer resolves what it targeted. */
@@ -878,8 +887,8 @@ export class Learn {
       const o = got2.get(h.id) ?? {};
       return { id: h.id, verdict: verdict(o.verdict), feedback: str(o.feedback) };
     });
-    p.review = { at: now(), holes, summary: str(raw.summary) };
-    return this.store.put(project.id, "practice", p);
+    const review = { at: now(), holes, summary: str(raw.summary) };
+    return this.saveOver(project.id, "practice", id, (cur) => ({ ...normalizePractice(cur), review }));
   }
 
   // ---- teach-back ------------------------------------------------------
@@ -915,7 +924,7 @@ export class Learn {
     const text = (req.text ?? "").trim();
     if (!text) throw new Error("ask a question first");
     const t: Thread = { id: newId(), projectId: project.id, createdAt: now(), title: text.split("\n")[0].slice(0, 80), files, diff: req.diff, messages: [] };
-    return this.tutorTurn(project, t, text, false);
+    return this.tutorTurn(project, t, text, false, true);
   }
 
   async tutorReply(project: Project, id: string, text: string, tell: boolean): Promise<Thread> {
@@ -924,21 +933,27 @@ export class Learn {
     return this.tutorTurn(project, t, (text ?? "").trim() || (tell ? "Just tell me." : ""), tell);
   }
 
-  private async tutorTurn(project: Project, t: Thread, text: string, tell: boolean): Promise<Thread> {
+  /** `isNew`: the thread is saved for the first time here; a reply goes onto the thread as it is saved now. */
+  private async tutorTurn(project: Project, t: Thread, text: string, tell: boolean, isNew = false): Promise<Thread> {
     if (!text) throw new Error("write something first");
     const ws = new Workspace(project);
-    t.messages.push({ role: "user", text: text.slice(0, 8000), at: now() });
+    const asked: ChatMessage = { role: "user", text: text.slice(0, 8000), at: now() };
+    const messages = [...t.messages, asked];
     // The hint ladder climbs one step per tutor turn, and starts again after a "tell me".
-    const since = t.messages.slice(t.messages.map((m) => m.hintLevel === 4).lastIndexOf(true) + 1);
+    const since = messages.slice(messages.map((m) => m.hintLevel === 4).lastIndexOf(true) + 1);
     const level = Math.min(3, since.filter((m) => m.role === "tutor").length + 1);
     const raw = await this.ask(
       ws, T.tutor(level, tell),
-      P.tutorPrompt(t.messages, this.bundle(ws, t.files), this.notes(ws, t.files), this.diffText(ws, t.diff, t.files)),
+      P.tutorPrompt(messages, this.bundle(ws, t.files), this.notes(ws, t.files), this.diffText(ws, t.diff, t.files)),
     );
-    t.messages.push({ role: "tutor", text: str(raw.reply, 8000), at: now(), hintLevel: tell ? 4 : level });
+    const reply: ChatMessage = { role: "tutor", text: str(raw.reply, 8000), at: now(), hintLevel: tell ? 4 : level };
     // Bounded: keep the opening question and the newest turns.
-    if (t.messages.length > THREAD_MESSAGE_CAP) t.messages = [t.messages[0], ...t.messages.slice(-(THREAD_MESSAGE_CAP - 1))];
-    return this.store.put(project.id, "threads", t);
+    const add = (cur: Thread): Thread => {
+      const all = [...cur.messages, asked, reply];
+      return { ...cur, messages: all.length > THREAD_MESSAGE_CAP ? [all[0], ...all.slice(-(THREAD_MESSAGE_CAP - 1))] : all };
+    };
+    // A thread deleted during the call stays deleted (saveOver throws).
+    return isNew ? this.store.put(project.id, "threads", add(t)) : this.saveOver(project.id, "threads", t.id, add);
   }
 
   // ---- guide ---------------------------------------------------------------
@@ -1298,15 +1313,19 @@ export class Learn {
       }),
     );
     const o = raw.block ?? {};
-    const next = {
-      ...b,
-      title: str(o.title, 120) || b.title, why: str(o.why, 800) || b.why,
-      explain: str(o.explain, 8000) || b.explain, example: str(o.example, 4000) || b.example,
-    };
-    const blocks = [...w.blocks];
-    blocks[req.block] = next;
-    const edits = [...(w.edits ?? []), { at: now(), block: req.block, instruction, before: b }].slice(-MAX_EDITS);
-    return this.store.put(project.id, "walks", { ...w, blocks, edits });
+    return this.saveOver(project.id, "walks", id, (cur) => {
+      const was = cur.blocks[req.block];
+      if (!was) throw new Error("the walkthrough changed while the model was answering; try again");
+      const blocks = [...cur.blocks];
+      // From the block as saved now: an answer graded meanwhile stays, and so does any field the model left empty.
+      blocks[req.block] = {
+        ...was,
+        title: str(o.title, 120) || was.title, why: str(o.why, 800) || was.why,
+        explain: str(o.explain, 8000) || was.explain, example: str(o.example, 4000) || was.example,
+      };
+      const edits = [...(cur.edits ?? []), { at: now(), block: req.block, instruction, before: was }].slice(-MAX_EDITS);
+      return { ...cur, blocks, edits };
+    });
   }
 
   /** Undo the newest walkthrough revise. The answer and grade on the block stay as they are now. */
@@ -1331,14 +1350,14 @@ export class Learn {
     const text = ws.read(w.file).text.split("\n");
     const block = text.slice(b.startLine - 1, b.endLine).map((l, i) => `${String(b.startLine + i).padStart(4)}| ${l}`).join("\n");
     const raw = await this.ask(ws, T.walkcheck(), P.walkcheckPrompt(b.question, answer, block, this.bundle(ws, [w.file])));
-    b.answer = answer.slice(0, 4000);
-    b.verdict = answer.trim() ? verdict(raw.verdict) : "wrong";
-    b.feedback = str(raw.feedback, 1500);
-    this.store.put(project.id, "walks", w);
+    const checked = { answer: answer.slice(0, 4000), verdict: answer.trim() ? verdict(raw.verdict) : "wrong" as const, feedback: str(raw.feedback, 1500) };
+    const saved = this.saveOver(project.id, "walks", id, (cur) => ({
+      ...cur, blocks: cur.blocks.map((x, i) => (i === index ? { ...x, ...checked } : x)),
+    }));
     const mis = str(raw.misconception, 500);
-    if (b.verdict !== "right" && mis && answer.trim()) recordMisconception(this.store, project.id, { text: mis, file: w.file, line: b.startLine, from: "walk", sourceId: `${w.id}:${index}` });
-    if (b.verdict === "right") resolveMisconception(this.store, project.id, (m) => m.sourceId === `${w.id}:${index}`);
-    return w;
+    if (checked.verdict !== "right" && mis && answer.trim()) recordMisconception(this.store, project.id, { text: mis, file: w.file, line: b.startLine, from: "walk", sourceId: `${w.id}:${index}` });
+    if (checked.verdict === "right") resolveMisconception(this.store, project.id, (m) => m.sourceId === `${w.id}:${index}`);
+    return saved;
   }
 
   // ---- bug hunt --------------------------------------------------------------
@@ -1384,14 +1403,14 @@ export class Learn {
       fa = new Map(arr(raw.falseAlarms).map((x) => [num((x as Record<string, unknown>).line) ?? 0, str((x as Record<string, unknown>).feedback, 1000)]));
     }
     const score = Math.max(0, (found.length - 0.5 * falseAlarms.length) / h.planted.length);
-    h.grade = {
+    const grade = {
       at: now(),
       found: found.map((f) => ({ line: f.bug.line, what: f.bug.what, feedback: fb.get(f.bug.line) ?? fb.get(f.mark.line) ?? "" })),
       missed: missed.map((b) => ({ line: b.line, what: b.what })),
       falseAlarms: falseAlarms.map((m) => ({ line: m.line, feedback: fa.get(m.line) ?? "" })),
       score: Math.round(score * 100) / 100,
     };
-    return this.store.put(project.id, "hunts", h);
+    return this.saveOver(project.id, "hunts", id, (cur) => ({ ...cur, grade }));
   }
 
   // ---- learning path -----------------------------------------------------------

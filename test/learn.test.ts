@@ -686,3 +686,75 @@ describe("storage stays bounded", () => {
     expect(u.totalBytes).toBeGreaterThan(0);
   });
 });
+
+describe("changes made while the model answers", () => {
+  it("keep a shelf move made during a revise, a grade and a tutor reply", async () => {
+    const root = repo();
+    const store = new Store(mkdtempSync(join(tmpdir(), "cognitune-home-")));
+    const project = store.openProject(root);
+    const fake = new FakeAgent();
+    // When armed, the next model call signals `started` and waits for `release` before answering.
+    let armed = false;
+    let started = () => {};
+    let release = () => {};
+    const gated = { name: "gated", complete: async (r: Parameters<FakeAgent["complete"]>[0]) => {
+      if (armed) {
+        armed = false;
+        started();
+        await new Promise<void>((ok) => { release = ok; });
+      }
+      return fake.complete(r);
+    } };
+    const learn = new Learn(store, gated);
+    /** Run `call` with its model call held; move the item to shelf "s1" meanwhile. */
+    const during = async <T,>(col: "lenses" | "quizzes" | "threads", id: string, call: () => Promise<T>): Promise<T> => {
+      armed = true;
+      const reached = new Promise<void>((ok) => { started = ok; });
+      const running = call();
+      await reached;
+      store.put(project.id, col, { ...store.get(project.id, col, id)!, shelf: "s1" } as never);
+      release();
+      return running;
+    };
+    const file = join(root, "src", "add.ts");
+    const lens = await learn.lens(project, { kind: "explain", files: [file] });
+    const revised = await during("lenses", lens.id, () => learn.lensRevise(project, lens.id, { block: "summary", instruction: "shorter" }));
+    expect([revised.shelf, revised.edits?.length]).toEqual(["s1", 1]);
+    const quiz = await learn.quiz(project, { files: [file] });
+    const graded = await during("quizzes", quiz.id, () => learn.grade(project, quiz.id, []));
+    expect([graded.shelf, graded.attempts.length]).toEqual(["s1", 1]);
+    const thread = await learn.startThread(project, { files: [file], text: "why?" });
+    const replied = await during("threads", thread.id, () => learn.tutorReply(project, thread.id, "and?", false));
+    expect([replied.shelf, replied.messages.length]).toEqual(["s1", 4]);
+    // A thread deleted while the model answers stays deleted.
+    armed = true;
+    const reached = new Promise<void>((ok) => { started = ok; });
+    const late = learn.tutorReply(project, thread.id, "more?", false);
+    await reached;
+    store.archive(project.id, "threads", thread.id);
+    release();
+    await expect(late).rejects.toThrow(/deleted while the model was answering/);
+    expect(store.get(project.id, "threads", thread.id)).toBeUndefined();
+  });
+});
+
+describe("a corrupt store file", () => {
+  it("is moved aside, not overwritten by the next save", () => {
+    const home = mkdtempSync(join(tmpdir(), "cognitune-home-"));
+    writeFileSync(join(home, "projects.json"), "{ not json");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const store = new Store(home);
+    expect(store.projects()).toEqual([]);
+    const aside = readdirSync(home).filter((f) => f.startsWith("projects.json.corrupt-"));
+    expect(aside).toHaveLength(1);
+    store.openProject(repo());
+    expect(readdirSync(home).filter((f) => f.startsWith("projects.json.corrupt-"))).toEqual(aside);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    // Kept as long as archived items, counted from when it was moved aside.
+    prune(store);
+    expect(readdirSync(home).filter((f) => f.startsWith("projects.json.corrupt-"))).toEqual(aside);
+    prune(store, Date.now() + (store.settings()["storage.archiveDays"] + 1) * 86_400_000);
+    expect(readdirSync(home).filter((f) => f.startsWith("projects.json.corrupt-"))).toEqual([]);
+  });
+});

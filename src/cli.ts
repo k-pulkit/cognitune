@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
@@ -104,10 +104,16 @@ app.route("/api", createApi(store, { pruneEveryMs: 6 * 3_600_000 }));
 const web = webDir();
 app.get("*", (c) => {
   if (!web) return c.text("Web app not built. Run `npm run build`, or `npm run dev` and open http://localhost:5173.", 503);
-  const rel = decodeURIComponent(new URL(c.req.url).pathname).replace(/^\/+/, "");
+  let rel: string;
+  try {
+    rel = decodeURIComponent(new URL(c.req.url).pathname).replace(/^\/+/, "");
+  } catch {
+    return c.text("Bad path", 400); // a stray "%" in the address
+  }
   const file = resolve(web, rel);
-  // Unknown paths are client routes: serve index.html.
-  const target = file.startsWith(web) && existsSync(file) && statSync(file).isFile() ? file : join(web, "index.html");
+  // Unknown paths are client routes: serve index.html. Only files inside the web folder ("web-other" is not).
+  const inside = file.startsWith(web.endsWith(sep) ? web : web + sep);
+  const target = inside && existsSync(file) && statSync(file).isFile() ? file : join(web, "index.html");
   const type = MIME[extname(target)] ?? "application/octet-stream";
   const cache = target.includes(`${join(web, "assets")}`) ? "public, max-age=31536000, immutable" : "no-cache";
   return c.body(readFileSync(target), 200, { "content-type": type, "cache-control": cache });

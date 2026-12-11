@@ -28,6 +28,16 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   const api = new Hono();
   const jobs = new Jobs(store);
 
+  // Any page open in the browser can POST to this local server as a "simple" request (text/plain, a form) with no
+  // CORS preflight, and the body would still be read as JSON. A JSON content type cannot be sent cross-site without
+  // a preflight, which this server never allows; other write methods always need one.
+  api.use("*", async (c, next) => {
+    if (c.req.method === "POST" && !c.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+      return c.json({ error: "send JSON (content-type: application/json)" }, 415);
+    }
+    await next();
+  });
+
   // Keep ~/.cognitune bounded: clean up now and every few hours.
   const sweep = () => {
     try {

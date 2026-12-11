@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -35,7 +35,8 @@ const settings = {
   ...DEFAULT_SETTINGS,
   "agent.claudeCommand": stub(dir, "claude"),
   "agent.codexCommand": stub(dir, "codex", `prev=""; for a in "$@"; do [ "$prev" = "--output-last-message" ] && echo "last message" > "$a"; prev="$a"; done`),
-  "agent.copilotCommand": stub(dir, "copilot"),
+  // Copies the task file while it exists: the agent removes its temp folder once the call ends.
+  "agent.copilotCommand": stub(dir, "copilot", `f=$(printf '%s' "$2" | sed -n 's/^Read the file \\([^ ]*\\) and.*/\\1/p'); cp "$f" "${dir}/copilot.task"`),
   "agent.codexModel": "gpt-x",
 };
 const req = { system: "TASK: lens\nsys", prompt: "the prompt", cwd: dir };
@@ -79,7 +80,8 @@ describe("agent adapters", () => {
     expect(ranIn("copilot")).toBe(agentDir);
     expect(a.some((x) => x.startsWith("--model"))).toBe(false); // empty model = CLI default
     const task = /Read the file (\S+) and/.exec(a[1])![1];
-    expect(readFileSync(task, "utf8")).toBe(`TASK: lens\nsys\n\nThe project folder is ${dir}. File paths in this task are relative to it.\n\n---\n\nthe prompt`);
+    expect(existsSync(task)).toBe(false); // removed after the call
+    expect(readFileSync(join(dir, "copilot.task"), "utf8")).toBe(`TASK: lens\nsys\n\nThe project folder is ${dir}. File paths in this task are relative to it.\n\n---\n\nthe prompt`);
   });
 
   it("a chosen CLI that is missing gives an install hint, no agent", () => {

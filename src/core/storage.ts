@@ -89,6 +89,8 @@ export function prune(store: Store, now = Date.now()): { removed: number; freedB
   const days = s["storage.archiveDays"];
   if (days > 0) {
     const cutoff = now - days * DAY;
+    // Files the store moved aside because they were not valid JSON (Store.read), kept as long as archived items.
+    walk(home, (p, size, mtime) => /\.json\.corrupt-[^/\\]*$/.test(p) && mtime < cutoff && drop(p, size));
     const projects = join(home, "projects");
     if (existsSync(projects)) {
       for (const pid of readdirSync(projects)) {

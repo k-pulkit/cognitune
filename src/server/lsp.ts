@@ -102,8 +102,6 @@ export function lspRoutes(api: Hono, deps: { store: Store; jobs: Jobs; project: 
   });
 
   api.post("/projects/:pid/lsp/:lang/install", (c) => {
-    // JSON only: a cross-site form cannot send it without a CORS preflight, which this server never allows.
-    if (!c.req.header("content-type")?.includes("application/json")) return c.json({ error: "send JSON" }, 415);
     const p = project(c);
     const lang = langOf(c);
     if (!lang) return c.json({ error: "no language server for that language" }, 404);

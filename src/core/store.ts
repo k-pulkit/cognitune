@@ -94,11 +94,32 @@ export class Store {
 
   // ---- low level -------------------------------------------------------
 
+  /**
+   * A file that is not valid JSON is moved aside as `<name>.corrupt-<time>` before the fallback is used: the next
+   * save would otherwise write over it (a corrupt projects.json would lose every project), and the copy can be
+   * looked at or fixed by hand.
+   */
   read<T>(path: string, fallback: T): T {
     if (!existsSync(path)) return fallback;
+    let text: string;
     try {
-      return JSON.parse(readFileSync(path, "utf8")) as T;
+      text = readFileSync(path, "utf8");
     } catch {
+      return fallback; // unreadable (a race with a delete): nothing to keep
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch (e) {
+      const aside = `${path}.corrupt-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+      try {
+        renameSync(path, aside);
+        // A move keeps the old mtime; the sweep ages these out from the time they were moved aside.
+        const t = new Date();
+        utimesSync(aside, t, t);
+        console.warn(`cognitune: ${path} is not valid JSON (${(e as Error).message}); moved it to ${aside}`);
+      } catch {
+        console.warn(`cognitune: ${path} is not valid JSON (${(e as Error).message}); could not move it aside`);
+      }
       return fallback;
     }
   }

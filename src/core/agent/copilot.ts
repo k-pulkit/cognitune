@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Agent, AgentRequest } from "./index.js";
@@ -32,6 +32,11 @@ export class CopilotCliAgent implements Agent {
     const prompt = `Read the file ${file} and do exactly what it says. Reply with the answer only.`;
     const args = ["-p", prompt, "-s", "--no-ask-user", "--allow-tool=read", "--deny-tool=shell", "--deny-tool=write", `--add-dir=${dir}`, `--add-dir=${req.cwd}`];
     if (this.model) args.push(`--model=${this.model}`);
-    return runCli(this.command, args, { cwd: agentHome(), timeoutMs: req.timeoutMs ?? this.timeoutMs });
+    try {
+      return await runCli(this.command, args, { cwd: agentHome(), timeoutMs: req.timeoutMs ?? this.timeoutMs });
+    } finally {
+      // The folder was made for this call only.
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }

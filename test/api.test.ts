@@ -51,6 +51,19 @@ describe("api", () => {
     pid = (await (await post("/projects", { root })).json()).id;
   });
 
+  it("refuses a POST that is not JSON, as a page on another site would send it", async () => {
+    const other = repo();
+    const count = async () => (await (await api.request("/projects")).json()).length;
+    const before = await count();
+    for (const type of ["text/plain", "application/x-www-form-urlencoded", undefined]) {
+      const r = await api.request("/projects", { method: "POST", body: JSON.stringify({ root: other }), headers: type ? { "content-type": type } : {} });
+      expect(r.status).toBe(415);
+    }
+    expect(await count()).toBe(before);
+    expect((await post("/projects", { root: other })).status).toBe(200);
+    expect(await count()).toBe(before + 1);
+  });
+
   it("lists files with .gitignore applied", async () => {
     const tree = await (await api.request(`/projects/${pid}/tree`)).json();
     const names = JSON.stringify(tree);

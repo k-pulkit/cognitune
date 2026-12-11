@@ -31,6 +31,8 @@ export function runCli(
     let err = "";
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
+      // A CLI that ignores SIGTERM would keep running (and spending) after the job has failed.
+      setTimeout(() => { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); }, 5000).unref();
       reject(new Error(`model call timed out after ${Math.round(opts.timeoutMs / 1000)}s`));
     }, opts.timeoutMs);
     child.stdout.on("data", (d) => (out += d));
