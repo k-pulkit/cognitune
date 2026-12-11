@@ -2,6 +2,17 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { AgentRequest } from "./index.js";
+
+/** The task's instructions with the project folder named, as every CLI agent sends them. */
+export const systemWithFolder = (req: AgentRequest) =>
+  `${req.system}\n\nThe project folder is ${req.cwd}. File paths in this task are relative to it.`;
+
+/** Instructions and input as one text, for a CLI that takes a single input. */
+export const oneText = (req: AgentRequest) => `${systemWithFolder(req)}\n\n---\n\n${req.prompt}`;
+
+/** The planner model for a "plan" call when one is set, else the writer model. */
+export const modelFor = (req: AgentRequest, model: string, planModel?: string) => (req.role === "plan" && planModel ? planModel : model);
 
 /**
  * The folder every model CLI runs from (~/.cognitune/agent). A CLI started inside the repo saves

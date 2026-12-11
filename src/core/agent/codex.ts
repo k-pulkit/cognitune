@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Agent, AgentRequest } from "./index.js";
-import { agentHome, runCli } from "./cli.js";
+import { agentHome, oneText, runCli } from "./cli.js";
 
 /**
  * OpenAI Codex CLI: `codex exec -` reads the prompt from stdin, runs in the read-only sandbox,
@@ -32,7 +32,7 @@ export class CodexCliAgent implements Agent {
     if (this.model) args.push("--model", this.model);
     args.push("-");
     try {
-      const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: `${req.system}\n\nThe project folder is ${req.cwd}. File paths in this task are relative to it.\n\n---\n\n${req.prompt}`, timeoutMs: req.timeoutMs ?? this.timeoutMs });
+      const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: oneText(req), timeoutMs: req.timeoutMs ?? this.timeoutMs });
       try {
         return readFileSync(out, "utf8");
       } catch {

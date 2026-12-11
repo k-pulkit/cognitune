@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Agent, AgentRequest } from "./index.js";
-import { agentHome, runCli } from "./cli.js";
+import { agentHome, oneText, runCli } from "./cli.js";
 
 /**
  * GitHub Copilot CLI: `copilot -p` runs one prompt and exits; `-s` drops the stats around the
@@ -28,7 +28,7 @@ export class CopilotCliAgent implements Agent {
   async complete(req: AgentRequest): Promise<string> {
     const dir = mkdtempSync(join(tmpdir(), "cognitune-copilot-"));
     const file = join(dir, "task.md");
-    writeFileSync(file, `${req.system}\n\nThe project folder is ${req.cwd}. File paths in this task are relative to it.\n\n---\n\n${req.prompt}`);
+    writeFileSync(file, oneText(req));
     const prompt = `Read the file ${file} and do exactly what it says. Reply with the answer only.`;
     const args = ["-p", prompt, "-s", "--no-ask-user", "--allow-tool=read", "--deny-tool=shell", "--deny-tool=write", `--add-dir=${dir}`, `--add-dir=${req.cwd}`];
     if (this.model) args.push(`--model=${this.model}`);

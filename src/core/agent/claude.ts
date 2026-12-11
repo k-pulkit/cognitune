@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { NativeOutputError, type Agent, type AgentRequest } from "./index.js";
-import { agentHome, runCli } from "./cli.js";
+import { agentHome, modelFor, runCli, systemWithFolder } from "./cli.js";
 
 /**
  * Claude Code: `claude -p` headless with read-only tools. Uses the user's Claude Code login.
@@ -41,11 +41,11 @@ export class ClaudeCliAgent implements Agent {
    * result; the reply is that object as JSON text, so it is read like any other reply.
    */
   async complete(req: AgentRequest): Promise<string> {
-    const system = `${req.system}\n\nThe project folder is ${req.cwd}. File paths in this task are relative to it.`;
+    const system = systemWithFolder(req);
     const args = ["-p", "--output-format", req.schema ? "json" : "text", "--no-session-persistence", "--tools", "Read", "Grep", "Glob",
       "--add-dir", req.cwd, "--append-system-prompt", system];
     if (req.schema) args.push("--json-schema", JSON.stringify(req.schema));
-    const model = req.role === "plan" && this.planModel ? this.planModel : this.model;
+    const model = modelFor(req, this.model, this.planModel);
     if (model) args.push("--model", model);
     // With a schema the CLI reports failures as a JSON result and exits 1: keep it to tell the kinds apart.
     const out = await runCli(this.command, args, { cwd: agentHome(), stdin: req.prompt, timeoutMs: req.timeoutMs ?? this.timeoutMs, keepFailedOutput: !!req.schema });

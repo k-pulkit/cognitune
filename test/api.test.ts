@@ -74,6 +74,15 @@ describe("api", () => {
     expect([r.status, (await r.json()).error]).toEqual([400, "write a steer first: it says what the files are picked for"]);
   });
 
+  it("lists what was made for a file, newest first", async () => {
+    await post(`/projects/${pid}/notes`, { file: file(), line: 2, text: "older note" });
+    await new Promise((r) => setTimeout(r, 5)); // distinct timestamps, so the order is not a tie
+    await post(`/projects/${pid}/notes`, { file: file(), text: "newer note" });
+    await post(`/projects/${pid}/notes`, { text: "a note on no file" });
+    const r = await (await api.request(`/projects/${pid}/related?file=${encodeURIComponent(file())}`)).json();
+    expect(r.map((x: { kind: string; title: string; note?: string }) => [x.kind, x.title, x.note])).toEqual([["note", "newer note", undefined], ["note", "older note", "line 2"]]);
+  });
+
   it("lists files with .gitignore applied", async () => {
     const tree = await (await api.request(`/projects/${pid}/tree`)).json();
     const names = JSON.stringify(tree);

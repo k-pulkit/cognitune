@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { modelFor } from "./cli.js";
 import type { Agent, AgentRequest } from "./index.js";
 
 /** Calls the Messages API directly. No tools: the prompt already holds the file text. */
@@ -16,7 +17,7 @@ export class SdkAgent implements Agent {
 
   async complete(req: AgentRequest): Promise<string> {
     const msg = await this.client.messages.create({
-      model: req.role === "plan" && this.planModel ? this.planModel : this.model,
+      model: modelFor(req, this.model, this.planModel),
       max_tokens: 16_000,
       system: req.system,
       messages: [{ role: "user", content: req.prompt }],
