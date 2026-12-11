@@ -5,7 +5,12 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
  * zoom on #root, so popovers portalled to <body> keep their screen positions. Code and notes also have their
  * own size: the pixels on screen at 100% zoom, which zoom then scales with everything else.
  */
-export const ZOOM_STEPS = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+/** 50% to 200%: 1% steps between 90% and 110% for fine tuning, 5% steps outside. */
+export const ZOOM_STEPS = [...new Set([
+  ...Array.from({ length: 9 }, (_, i) => 50 + i * 5), // 50..90
+  ...Array.from({ length: 21 }, (_, i) => 90 + i), // 90..110
+  ...Array.from({ length: 19 }, (_, i) => 110 + i * 5), // 110..200
+])].map((p) => p / 100);
 /** What "100%" renders at: the app's small labels read like VS Code's text only slightly enlarged. */
 export const UI_BASE = 1.1;
 export const SIZE_RANGE = { code: [10, 24], notes: [11, 20] } as const;
