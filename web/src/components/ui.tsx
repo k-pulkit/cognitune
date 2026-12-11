@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertTriangle, ChevronsLeft, ChevronsRight, Loader2, X } from "lucide-react";
+import { useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import type { Job, JobKind, Verdict } from "@core/types";
 
@@ -240,6 +241,39 @@ export function JobStatus({ job, kind, className }: {
     <>
       {job.busy && job.job && <div className={className}><JobProgress kind={kind ?? job.job.kind} elapsed={job.elapsed} /></div>}
       {job.error && <div className={className}><ErrorNote error={job.error} onClose={job.clearError} /></div>}
+    </>
+  );
+}
+
+const MORE_KEY = "cognitune.toolbar-more";
+
+/**
+ * The less used tools of a code toolbar, folded away so the file name has room: « shows them, » folds them
+ * again. Open or folded is kept per browser, for every page with one.
+ */
+export function MoreTools({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(MORE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const flip = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(MORE_KEY, open ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+  };
+  return (
+    <>
+      {open && children}
+      <Button size="sm" variant="ghost" data-more-tools={open ? "open" : "closed"} aria-expanded={open}
+        icon={open ? <ChevronsRight className="h-3.5 w-3.5" /> : <ChevronsLeft className="h-3.5 w-3.5" />}
+        title={open ? "Fold the view tools away" : "More tools: notes on or off, fold all notes, whole file, split or unified, open in the editor"}
+        onClick={flip} />
     </>
   );
 }

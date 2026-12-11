@@ -48,6 +48,8 @@ const shot = async (name) => {
 
 // Projects
 await page.goto(url);
+// The code toolbars start folded (« shows the rest); these checks use the tools, so open them once.
+await page.evaluate(() => localStorage.setItem("cognitune.toolbar-more", "1"));
 await page.getByRole("heading", { name: "cognitune" }).waitFor();
 ok(await page.getByText("Open a folder").isVisible(), "projects page shows 'Open a folder'");
 await shot("1-projects");
@@ -316,10 +318,12 @@ await shot("9-changes");
   await page.waitForTimeout(1500);
   ok((await page.locator("[data-guide-note][data-focused]").count()) === 1 && (await page.locator("[data-guide-note][data-focused]").getAttribute("data-guide-note")) === "n2", "explore: the note you are on keeps its glow");
   await page.screenshot({ path: shots ? `${shots}/26-note-focus.png` : "/dev/null" }).catch(() => {});
-  await page.locator("[data-fade-notes]").click();
-  ok((await page.locator("[data-guide-note].note-faded").count()) === 2, "explore: Fade other notes fades all but the note in focus");
-  await page.screenshot({ path: shots ? `${shots}/27-note-fade.png` : "/dev/null" }).catch(() => {});
-  await page.locator("[data-fade-notes]").click();
+
+  // » folds the view tools away, « brings them back.
+  await page.locator('[data-more-tools="open"]').click();
+  ok(!(await page.getByTitle("Fold all notes", { exact: true }).count()) && (await page.locator('[data-more-tools="closed"]').count()) === 1, "explore: » folds the view tools away");
+  await page.locator('[data-more-tools="closed"]').click();
+  ok((await page.getByTitle("Fold all notes", { exact: true }).count()) === 1, "explore: « shows them again");
   // Related on the open file lists the guide.
   await page.getByRole("button", { name: /^Related/ }).click();
   ok((await page.getByText("notes here").count()) >= 1, "explore: Related lists the guide on this file");

@@ -12,13 +12,13 @@ import { ActionPanel } from "@/components/ActionPanel";
 import { CardDialog } from "@/components/CardDialog";
 import { NotedCode } from "@/components/NotedCode";
 import { GuideAskLayer } from "@/components/AskOnSelect";
-import { GuideControls, GuideFocus, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
+import { GuideControls, GuideStaleLine, GuideFocus, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
 import { useReportFile, useRestoreFile } from "@/lib/history";
 import { FileTree } from "@/components/FileTree";
 import { FolderPicker } from "@/components/FolderPicker";
 import { Split } from "@/components/Split";
-import { Badge, Button, Empty, ErrorNote, Spinner } from "@/components/ui";
+import { Badge, Button, Empty, ErrorNote, MoreTools, Spinner } from "@/components/ui";
 import { Compass } from "lucide-react";
 
 /** More files than this from one "Lens these files" would not fit a model's context anyway. */
@@ -170,15 +170,18 @@ export function ExplorePage() {
             {levels.get(openFile) && levels.get(openFile) !== "new" && (
               <Badge tone={levels.get(openFile) === "understood" ? "good" : levels.get(openFile) === "stale" ? "warn" : "muted"}>{levels.get(openFile)}</Badge>
             )}
+            <GuideStaleLine view={guide} />
             <RelatedButton file={openFile} />
-            <GuideControls view={guide} />
-            {embedded && (
-              <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the clicked line"
-                onClick={() => toEditor({ type: "reveal", path: openFile, line: focusLine ?? undefined })} />
-            )}
-            <Button size="sm" variant="ghost" icon={<Layers className="h-3.5 w-3.5" />} title="Make a review card about this file (click a line first to pin it)" onClick={() => setCarding(true)}>
-              Card
-            </Button>
+            <MoreTools>
+              <GuideControls view={guide} />
+              {embedded && (
+                <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the clicked line"
+                  onClick={() => toEditor({ type: "reveal", path: openFile, line: focusLine ?? undefined })} />
+              )}
+              <Button size="sm" variant="ghost" icon={<Layers className="h-3.5 w-3.5" />} title="Make a review card about this file (click a line first to pin it)" onClick={() => setCarding(true)}>
+                Card
+              </Button>
+            </MoreTools>
             <Button size="sm" variant={ticked ? "primary" : "secondary"} icon={ticked ? <CheckSquare className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />} onClick={() => toggle(openFile)}>
               {ticked ? "In context" : "Add to context"}
             </Button>
