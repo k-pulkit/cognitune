@@ -66,8 +66,8 @@ function ActivityPanel({ pid, onClose }: { pid: string; onClose: () => void }) {
   });
   const list = q.data ?? [];
   return (
-    <div className="absolute bottom-full left-0 z-50 mb-1 max-h-[calc(60vh/var(--app-zoom,1))] w-[440px] overflow-auto rounded-md border border-line bg-panel py-1 text-[13px] text-ink shadow-lg">
-      <div className="flex items-center px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+    <div className="absolute bottom-full left-0 z-50 mb-1 max-h-[calc(60vh/var(--app-zoom,1))] w-[400px] overflow-auto rounded-md border border-line bg-panel py-1 text-[12px] text-ink shadow-lg">
+      <div className="flex items-center px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
         Activity <span className="ml-auto font-normal normal-case tracking-normal">model jobs in this project</span>
       </div>
       {!list.length && <div className="px-3 py-3 text-muted">Nothing yet. Lenses, quizzes and the tutor show up here while they run.</div>}
@@ -80,20 +80,20 @@ function ActivityPanel({ pid, onClose }: { pid: string; onClose: () => void }) {
             key={j.id}
             disabled={!to}
             onClick={() => { if (to) { onClose(); nav(to); } }}
-            className={clsx("flex w-full items-start gap-2.5 px-3 py-2 text-left", to ? "hover:bg-raised" : "cursor-default")}
+            className={clsx("flex w-full items-start gap-2 px-3 py-1.5 text-left", to ? "hover:bg-raised" : "cursor-default")}
             title={j.error ?? j.label ?? JOB_NAME[j.kind]}
           >
-            <span className="mt-0.5 shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+            <span className="mt-px shrink-0 [&>svg]:h-3 [&>svg]:w-3">
               {j.status === "running" ? <Spinner className="text-accent" /> : j.status === "done" ? <CheckCircle2 className="text-good" /> : <XCircle className="text-bad" />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate">{j.label ?? JOB_NAME[j.kind].replace(/^./, (c) => c.toUpperCase())}</span>
-              <span className="block truncate text-[12px] text-muted">
+              <span className="block truncate text-[11px] text-muted">
                 {j.status === "running" ? `running · ${dur}` : `${j.status === "done" ? "took" : "failed after"} ${dur} · ${relTime(j.endedAt ?? j.startedAt)}`}
                 {j.status === "failed" && j.error ? ` · ${j.error}` : ""}
               </span>
             </span>
-            {to && <span className="mt-0.5 shrink-0 text-[12px] text-accent">open</span>}
+            {to && <span className="shrink-0 text-[11px] text-accent">open</span>}
           </button>
         );
       })}

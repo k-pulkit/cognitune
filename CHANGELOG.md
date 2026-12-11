@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.11.0 (2026-12-11)
+
+New:
+
+- **Text sizes**: 100% now looks like VS Code (the app draws 1.1x larger than before). Settings has Interface
+  size, Code size and Notes and reading size; code and notes are set in pixels at 100% and still follow zoom. In VS
+  Code, code starts at your editor's font size. Zoom moves in 1% steps from 90% to 110% and 5% steps outside, from
+  50% to 200%.
+- **Back and forward**: arrows in the status bar (and Alt+← / Alt+→) go through the pages you visited and the
+  files you opened in Explore and Changes. The list survives a reload of the panel.
+- **Guides in Related**: Related above a file lists the guides that cover it, with how many notes are there.
+- **Step through notes**: ← and → beside the reading order go from note to note, with "3 of 12".
+- **Help, rewritten**: one section at a time with previous and next, search that lists matching sections, a
+  shortcut table, and text that covers guides, refine, text sizes and finding your way back.
+
+Fixes:
+
+- **A guide opened from the Library shows that guide**: links carry the guide's id, so it shows even when only some
+  of its files can be ticked. A diff guide whose change was committed since (a "HEAD vs Staged" guide, say) opens
+  in Explore over all its files, with notes found by their text. Files deep in a big project that the file tree
+  leaves out are ticked anyway.
+- **Code links open the line they name**: a link in a note or brief goes to that line (or to a note within two
+  lines of it), and on Changes switches to the whole file so lines outside the changed parts show.
+- Dragging a pane edge or the Map now moves with the mouse at any zoom; popovers, editor completion boxes and
+  dialogs keep their place and size when zoomed.
+- Reading-order rows put the file under the title, so a long file name no longer squeezes the title.
+- The Activity list in the status bar uses compact menu-sized text.
+
 ## 0.10.0 (2026-12-11)
 
 New:
