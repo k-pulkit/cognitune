@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
-import { applyHoles, cleanHoles, scoreOf } from "../src/core/services.js";
+import { scoreOf } from "../src/core/clean.js";
+import { applyHoles, cleanHoles } from "../src/core/practice.js";
 import { parseJson } from "../src/core/model.js";
 
 process.env.COGNITUNE_AGENT = "fake";
