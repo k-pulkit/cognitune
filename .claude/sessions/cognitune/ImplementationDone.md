@@ -742,3 +742,17 @@ Landed in commit 99d2bc7: `src/core/services.ts::guideRefine`, `src/core/tasks.t
 - Bug review 5: Changes' extra ticks were dropped on use. Fixed: files the guide does not cover stay.
 - Bug review 6: the line total was not shown. Fixed: in the pick header.
 - Bug review 7: absolute paths from the model dropped; error matching too loose. Fixed both.
+
+## Phase 4 / Step 1 — safety fixes
+
+Status: CLOSED (loop mode; SPEC from design/cleanup.md § Safety)
+
+### BUILD notes
+
+Landed in commit 38bda9e: `src/core/services.ts::saveOver` and its 8 callers, `src/core/store.ts::read` (move aside), `src/core/storage.ts::prune` (age out), the JSON-only middleware at the top of `src/server/app.ts::createApi`, the static path check in `src/cli.ts`, temp folder cleanup in `src/core/agent/{codex,copilot}.ts`, the SIGKILL fallback in `src/core/agent/cli.ts::runCli`.
+
+- Tests: "changes made while the model answers" (fails on the old code: shelf lost), "a corrupt store file", "refuses a POST that is not JSON"; live curl checks of the static paths.
+- Bug review 1 (medium): a tutor thread deleted during a reply came back. Fixed (`isNew`); tested.
+- Bug review 2: moved-aside files never aged out. Fixed in prune; tested.
+- Bug review 3, 4: lens and walk revise built from the item read before the call. Fixed: re-check and build from the fresh copy.
+- Bug review 5 (hint level from the old thread): not fixed, no worse than before.
