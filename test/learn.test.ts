@@ -525,7 +525,7 @@ describe("learning features", () => {
     expect(after.grade.found).toHaveLength(1);
     expect(after.grade.falseAlarms).toHaveLength(1);
     expect(after.grade.score).toBe(0.5);
-    expect((await send(`/hunts/${j.resultId}/marks`, { marks: [] }, "PUT")).status).toBe(400);
+    expect((await send(`/hunts/${j.resultId}/marks`, { marks: [] }, "PUT")).status).toBe(409);
   });
 
   it("plants bugs by text when the line number is off, and matches marks within one line", () => {

@@ -5,6 +5,7 @@ import { join, basename, resolve } from "node:path";
 import type {
   Card, Guide, Hunt, LearningPath, Lens, Misconception, Note, Practice, Project, Quiz, Settings, Shelf, Teachback, Thread, Walk,
 } from "./types.js";
+import { UserError } from "./errors.js";
 
 /**
  * Everything cognitune writes lives under one home folder (default ~/.cognitune).
@@ -216,7 +217,7 @@ export class Store {
   // ---- collections -----------------------------------------------------
 
   private dir(projectId: string, c: Collection): string {
-    if (!/^[a-z0-9-]+$/.test(projectId)) throw new Error("bad project id");
+    if (!/^[a-z0-9-]+$/.test(projectId)) throw new UserError("bad project id");
     const d = join(this.home, "projects", projectId, c);
     mkdirSync(d, { recursive: true });
     return d;

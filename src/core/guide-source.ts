@@ -2,6 +2,7 @@ import { ANCHOR_MAX, normalizeGuide, numberedPatch, patchLineText, patchRows, re
 import type { Store } from "./store.js";
 import type { DiffSpec, Guide, GuideDepth, GuideNote, Lens, Project } from "./types.js";
 import { hashText, Workspace } from "./workspace.js";
+import { UserError } from "./errors.js";
 
 /**
  * What a guide is made from: the selection's key (is a saved guide still for this code?) and the
@@ -41,7 +42,7 @@ const isBinaryPatch = (rows: PatchRow[]) => rows.length === 1 && rows[0].kind ==
 /** The picked files as checked absolute paths, each once. */
 export function pickedFiles(ws: Workspace, req: GuideReq): string[] {
   const files = [...new Set(req.files.map((f) => ws.guard(f)))];
-  if (!files.length) throw new Error("pick at least one file");
+  if (!files.length) throw new UserError("pick at least one file");
   return files;
 }
 
@@ -192,10 +193,10 @@ function diffSource(ws: Workspace, diff: DiffSpec, picked: string[]): GuideSourc
   const changed = ws.diff(diff).filter((f) => want.has(f.path)).map((f) => ({ ...f, rows: patchRows(f.patch) }));
   // A rename only, a binary file or a mode change has a patch with no code rows.
   const shown = changed.filter((f) => f.rows.length && !isBinaryPatch(f.rows));
-  if (!shown.length) throw new Error("these files have no text changes to explain");
+  if (!shown.length) throw new UserError("these files have no text changes to explain");
   const lines = shown.reduce((n, f) => n + f.additions + f.deletions, 0);
   if (lines > GUIDE_MAX_CHANGED_LINES) {
-    throw new Error(`this selection has ${lines} changed lines; a guide takes at most ${GUIDE_MAX_CHANGED_LINES}. Tick fewer files.`);
+    throw new UserError(`this selection has ${lines} changed lines; a guide takes at most ${GUIDE_MAX_CHANGED_LINES}. Tick fewer files.`);
   }
   const lookups = new Map(shown.map((f) => [f.path, patchLineText(f.rows)]));
   const rowsOf = new Map(shown.map((f) => [f.path, f.rows]));
@@ -229,16 +230,16 @@ function filesSource(ws: Workspace, picked: string[], bundle: (files: string[]) 
     if (t.length > 1 && t[t.length - 1] === "") t.pop();
     texts.set(f, t);
   }
-  if (!texts.size) throw new Error("these files have no text to explain");
+  if (!texts.size) throw new UserError("these files have no text to explain");
   const count = (fs: string[]) => fs.reduce((n, f) => n + (texts.get(f)?.length ?? 0), 0);
   const files = [...texts.keys()];
   const lines = count(files);
   if (lines > GUIDE_MAX_FILE_LINES && !read) {
-    throw new Error(`these files have ${lines} lines; a guide takes at most ${GUIDE_MAX_FILE_LINES} with this agent, which cannot open files itself. Tick fewer files.`);
+    throw new UserError(`these files have ${lines} lines; a guide takes at most ${GUIDE_MAX_FILE_LINES} with this agent, which cannot open files itself. Tick fewer files.`);
   }
   // Only for the map: a selection that is pasted keeps no file limit.
   if (lines > GUIDE_MAX_FILE_LINES && (files.length > GUIDE_READ_MAX_FILES || lines > GUIDE_READ_MAX_LINES)) {
-    throw new Error(`these are ${files.length} files with ${lines} lines; a guide reads at most ${GUIDE_READ_MAX_FILES} files and ${GUIDE_READ_MAX_LINES} lines. Tick fewer files.`);
+    throw new UserError(`these are ${files.length} files with ${lines} lines; a guide reads at most ${GUIDE_READ_MAX_FILES} files and ${GUIDE_READ_MAX_LINES} lines. Tick fewer files.`);
   }
   // Pasted when it fits, so a small Update of a big guide stays one quick call.
   // Also a map when the lines fit but the bytes do not (the bundle was cut): long lines, a few big files.

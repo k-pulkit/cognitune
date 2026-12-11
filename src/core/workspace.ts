@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep, basename } from "node:path";
 import { importGraph } from "./graph.js";
 import type { DiffFile, DiffSpec, FileContent, GitRepo, Graph, Project, TreeNode } from "./types.js";
+import { notFound, UserError } from "./errors.js";
 
 /** Read-only view of a project's folders: tree, files, git. */
 
@@ -42,6 +43,8 @@ export function hashText(text: string): string {
 }
 
 function git(cwd: string, args: string[]): string {
+  // A missing folder makes git's spawn fail with ENOENT, which reads like "git is not installed": say what it is.
+  if (!existsSync(cwd)) throw notFound(`folder ${cwd}`);
   return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 }
 
@@ -67,7 +70,7 @@ export class Workspace {
   guard(path: string): string {
     const abs = resolve(path);
     const ok = this.roots.some((r) => abs === r || abs.startsWith(r.endsWith(sep) ? r : r + sep));
-    if (!ok) throw new Error(`outside the project: ${path}`);
+    if (!ok) throw new UserError(`outside the project: ${path}`);
     return abs;
   }
 
@@ -130,9 +133,9 @@ export class Workspace {
   history(path: string, maxBytes: number): string {
     const abs = this.guard(path);
     const dir = dirname(abs);
-    if (!isGitRepo(dir)) throw new Error("the history lens needs a file inside a git repo");
+    if (!isGitRepo(dir)) throw new UserError("the history lens needs a file inside a git repo");
     const out = git(dir, ["log", "--follow", "-n", "15", "-p", "--format=--- commit %h, %an, %cr%n%s%n%n%b", "--", abs]);
-    if (!out.trim()) throw new Error("this file has no commits yet");
+    if (!out.trim()) throw new UserError("this file has no commits yet");
     return out.length > maxBytes ? `${out.slice(0, maxBytes)}\n(older history cut)` : out;
   }
 
@@ -141,7 +144,7 @@ export class Workspace {
   read(path: string): FileContent {
     const abs = this.guard(path);
     const st = statSync(abs);
-    if (!st.isFile()) throw new Error("not a file");
+    if (!st.isFile()) throw new UserError("not a file");
     const buf = readFileSync(abs);
     const truncated = buf.length > MAX_FILE_BYTES;
     const slice = truncated ? buf.subarray(0, MAX_FILE_BYTES) : buf;
@@ -265,13 +268,13 @@ export class Workspace {
    * shows all its files as added.
    */
   private resolveRef(root: string, ref: string): string {
-    if (!/^[\w./~^@{}-]+$/.test(ref) || ref.startsWith("-")) throw new Error(`bad ref: ${ref}`);
+    if (!/^[\w./~^@{}-]+$/.test(ref) || ref.startsWith("-")) throw new UserError(`bad ref: ${ref}`);
     try {
       git(root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
       return ref;
     } catch {
       if (ref === "HEAD") return EMPTY_TREE;
-      throw new Error(`bad ref: ${ref} is not a commit`);
+      throw new UserError(`bad ref: ${ref} is not a commit`);
     }
   }
 
@@ -282,7 +285,7 @@ export class Workspace {
    */
   diffIdentity(spec: DiffSpec): { repo: string; base: string; head: string; fixed: boolean } {
     const root = this.repo(spec.repo);
-    if (!root) throw new Error("not a git repository");
+    if (!root) throw new UserError("not a git repository");
     const id = (ref: string) => {
       const r = this.resolveRef(root, ref);
       return r === EMPTY_TREE ? r : git(root, ["rev-parse", "--verify", `${r}^{commit}`]).trim();

@@ -64,6 +64,15 @@ describe("api", () => {
     expect(await count()).toBe(before + 1);
   });
 
+  it("takes the status from the error, with one wording for a missing item", async () => {
+    for (const [path, noun] of [["walks", "walkthrough"], ["hunts", "bug hunt"], ["guides", "guide"], ["quizzes", "quiz"], ["cards", "card"]]) {
+      const r = await api.request(`/projects/${pid}/${path}/nope`);
+      expect([r.status, (await r.json()).error]).toEqual([404, `${noun} not found`]);
+    }
+    const r = await post(`/projects/${pid}/guides/refine`, { files: [file()], steer: " " });
+    expect([r.status, (await r.json()).error]).toEqual([400, "write a steer first: it says what the files are picked for"]);
+  });
+
   it("lists files with .gitignore applied", async () => {
     const tree = await (await api.request(`/projects/${pid}/tree`)).json();
     const names = JSON.stringify(tree);

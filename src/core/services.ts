@@ -16,6 +16,7 @@ import { SHELF_KINDS } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
 import { answerLinks, ANCHOR_MAX, carryReader, depthOf, GUIDE_THREAD_MAX, normalizeGuide, placeNotes, placeOrder, placePointers, weightOf, flagsOf, freshId } from "./guide.js";
 import { GUIDE_MIN_NOTES, GUIDE_READ_HEADER, GUIDE_READ_MAX_FILES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake, type GuideReq } from "./guide-source.js";
+import { notFound, UserError } from "./errors.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -87,7 +88,7 @@ export class Learn {
    */
   private saveOver<C extends Collection>(pid: string, c: C, id: string, change: (fresh: ItemOf<C>) => ItemOf<C>): ItemOf<C> {
     const fresh = this.store.get(pid, c, id);
-    if (!fresh) throw new Error("it was deleted while the model was answering");
+    if (!fresh) throw new UserError("it was deleted while the model was answering", 409);
     return this.store.put(pid, c, change(fresh));
   }
 
@@ -138,7 +139,7 @@ export class Learn {
   ): Promise<Lens> {
     const ws = new Workspace(project);
     const old = req.refreshOf ? this.store.get(project.id, "lenses", req.refreshOf) : undefined;
-    if (req.refreshOf && !old) throw new Error("lens not found");
+    if (req.refreshOf && !old) throw notFound("lens");
     const r = old
       ? { files: old.files, kind: old.kind, question: old.question, diff: old.diff, sketch: undefined, traceInput: old.trace?.input, depth: req.depth ?? old.depth }
       : req;
@@ -149,7 +150,7 @@ export class Learn {
       return this.lensUpdate(project, old, { steer, rework: !!req.rework });
     }
     const files = r.files.map((f) => ws.guard(f));
-    if (!files.length) throw new Error("pick at least one file");
+    if (!files.length) throw new UserError("pick at least one file");
     const kind = P.LENS_KINDS.find((k) => k.id === r.kind);
     const question = r.question?.trim() || kind?.question || P.LENS_KINDS[0].question;
     const sketch = r.sketch?.trim() || undefined;
@@ -229,9 +230,9 @@ export class Learn {
   async lensMore(project: Project, id: string, req: { question: string; files?: string[] }): Promise<Lens> {
     const ws = new Workspace(project);
     const l = this.store.get(project.id, "lenses", id);
-    if (!l) throw new Error("lens not found");
+    if (!l) throw notFound("lens");
     const question = (req.question ?? "").trim().slice(0, 4000);
-    if (!question) throw new Error("ask a question first");
+    if (!question) throw new UserError("ask a question first");
     const extra = [...new Set((req.files ?? []).map((f) => ws.guard(f)))].filter((f) => !l.files.includes(f));
     const files = [...l.files, ...extra];
     const lesson = [
@@ -275,11 +276,11 @@ export class Learn {
   async lensRevise(project: Project, id: string, req: { block: string; selection?: string; instruction: string }): Promise<Lens> {
     const ws = new Workspace(project);
     const l = this.store.get(project.id, "lenses", id);
-    if (!l) throw new Error("lens not found");
+    if (!l) throw notFound("lens");
     const instruction = (req.instruction ?? "").trim().slice(0, 2000);
-    if (!instruction) throw new Error("say how to change it first");
+    if (!instruction) throw new UserError("say how to change it first");
     const block = String(req.block ?? "");
-    if (!blockIds(l).includes(block)) throw new Error(`this lens has no block "${block}"`);
+    if (!blockIds(l).includes(block)) throw new UserError(`this lens has no block "${block}"`);
     const raw = await this.ask(
       ws, T.lensRevise({ depth: l.depth, block }),
       P.lensRevisePrompt({
@@ -288,7 +289,7 @@ export class Learn {
       }),
     );
     return this.saveOver(project.id, "lenses", id, (cur) => {
-      if (!blockIds(cur).includes(block)) throw new Error("the lens changed while the model was answering; try again");
+      if (!blockIds(cur).includes(block)) throw new UserError("the lens changed while the model was answering; try again", 409);
       const edit: LensEdit = { at: now(), block, instruction, selection: req.selection?.trim().slice(0, 400) || undefined, before: snapshot(cur, block) };
       return { ...applyBlock(cur, block, raw.block ?? {}, ws), edits: [...(cur.edits ?? []), edit].slice(-MAX_EDITS) };
     });
@@ -297,10 +298,10 @@ export class Learn {
   /** Undo the newest revise. */
   lensUndo(project: Project, id: string): Lens {
     const l = this.store.get(project.id, "lenses", id);
-    if (!l) throw new Error("lens not found");
+    if (!l) throw notFound("lens");
     const edits = [...(l.edits ?? [])];
     const last = edits.pop();
-    if (!last) throw new Error("nothing to undo");
+    if (!last) throw new UserError("nothing to undo");
     return this.store.put(project.id, "lenses", { ...restore(l, last.before), edits });
   }
 
@@ -627,7 +628,7 @@ export class Learn {
   /** Take a shelf apart and sort what is on it again (every kind); items you placed yourself stay put. */
   async reworkShelf(project: Project, shelfId: string): Promise<{ id: string; placed: number; created: number }> {
     const pid = project.id;
-    if (!this.store.get(pid, "shelves", shelfId)) throw new Error("shelf not found");
+    if (!this.store.get(pid, "shelves", shelfId)) throw notFound("shelf");
     const kinds: ShelfKind[] = [];
     let pinned = false;
     for (const k of SHELF_KINDS) {
@@ -654,9 +655,9 @@ export class Learn {
   mergeShelves(project: Project, into: string, from: string[]): Shelf {
     const pid = project.id;
     const target = this.store.get(pid, "shelves", into);
-    if (!target) throw new Error("shelf not found");
+    if (!target) throw notFound("shelf");
     const gone = new Set(from.filter((id) => id !== into && this.store.get(pid, "shelves", id)));
-    if (!gone.size) throw new Error("pick a shelf to merge");
+    if (!gone.size) throw new UserError("pick a shelf to merge");
     for (const k of SHELF_KINDS) for (const x of this.shelvedItems(pid, k)) if (x.shelf && gone.has(x.shelf)) this.putShelved(pid, k, { ...x, shelf: into });
     for (const id of gone) this.store.archive(pid, "shelves", id);
     return target;
@@ -666,9 +667,9 @@ export class Learn {
   moveItem(project: Project, kind: ShelfKind, id: string, shelfId: string | null): Shelved & { id: string } {
     const pid = project.id;
     const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
-    if (!x) throw new Error("item not found");
-    if (this.shelvedWithGuide(pid, kind, x)) throw new Error("a lens made from a guide is shelved with its guide; move the guide");
-    if (shelfId && !this.store.get(pid, "shelves", shelfId)) throw new Error("shelf not found");
+    if (!x) throw notFound("item");
+    if (this.shelvedWithGuide(pid, kind, x)) throw new UserError("a lens made from a guide is shelved with its guide; move the guide");
+    if (shelfId && !this.store.get(pid, "shelves", shelfId)) throw notFound("shelf");
     const next = { ...x, shelf: shelfId ?? undefined, shelfPinned: !!shelfId };
     this.putShelved(pid, kind, next);
     if (x.shelf && x.shelf !== shelfId) this.dropEmptyShelves(pid);
@@ -684,8 +685,8 @@ export class Learn {
     const ws = new Workspace(project);
     const pid = project.id;
     const x = this.store.get(pid, kind, id) as (Shelved & { id: string }) | undefined;
-    if (!x) throw new Error("item not found");
-    if (this.shelvedWithGuide(pid, kind, x)) throw new Error("a lens made from a guide is shelved with its guide; move the guide");
+    if (!x) throw notFound("item");
+    if (this.shelvedWithGuide(pid, kind, x)) throw new UserError("a lens made from a guide is shelved with its guide; move the guide");
     const st = this.shelfState(pid);
     const raw = await this.ask(
       ws, T.shelveOne(), P.shelveOnePrompt(st.text, this.itemCard(ws, kind, x, true), steer?.trim().slice(0, 1000) || undefined),
@@ -713,13 +714,13 @@ export class Learn {
     if (req.shelfId) {
       // A shelf quiz mixes the topic's lenses: their files as the code, their ideas as what was read.
       const shelf = this.store.get(project.id, "shelves", req.shelfId);
-      if (!shelf) throw new Error("shelf not found");
+      if (!shelf) throw notFound("shelf");
       const on = this.store.list(project.id, "lenses").filter((l) => l.shelf === shelf.id);
       // Files from everything on the shelf; what was read, from its lenses.
       const other = SHELF_KINDS.filter((k) => k !== "lenses" && k !== "quizzes").flatMap((k) => this.shelvedItems(project.id, k).filter((x) => x.shelf === shelf.id))
         .flatMap((x) => { const o = x as { files?: unknown; file?: unknown; scope?: { files?: unknown } }; return [...(Array.isArray(o.scope?.files) ? (o.scope.files as string[]) : []), ...(Array.isArray(o.files) ? o.files.map((f) => (typeof f === "string" ? f : (f as { path: string }).path)) : []), ...(typeof o.file === "string" ? [o.file] : [])]; });
       const files = [...new Set([...on.flatMap((l) => l.files), ...other])].slice(0, 20);
-      if (!files.length) throw new Error("this shelf has nothing to quiz on yet");
+      if (!files.length) throw new UserError("this shelf has nothing to quiz on yet");
       // A guide's brief is read too; its lens, if any, is already in `on`.
       const guides = this.store.list(project.id, "guides").filter((g) => g.shelf === shelf.id);
       const read = [...on.map((l) => `- ${l.title}: ${l.tldr ?? l.summary.slice(0, 300)}`), ...guides.map((g) => `- ${g.title}: ${g.summary.slice(0, 300)}`)].join("\n") || undefined;
@@ -729,10 +730,10 @@ export class Learn {
     const lens = req.lensId ? this.store.get(project.id, "lenses", req.lensId) : undefined;
     const pick = req.weakIds?.length ? new Set(req.weakIds) : undefined;
     const weak = req.weak ? openMisconceptions(this.store, project.id).filter((m) => !pick || pick.has(m.id)).slice(0, 6) : [];
-    if (req.weak && !weak.length) throw new Error("no open weak spots: nothing to aim at yet");
+    if (req.weak && !weak.length) throw new UserError("no open weak spots: nothing to aim at yet");
     const weakFiles = weak.map((m) => m.file).filter((f): f is string => !!f);
     const files = [...new Set((req.files.length ? req.files : lens?.files ?? weakFiles).map((f) => ws.guard(f)))];
-    if (!files.length && !weak.length) throw new Error("pick at least one file");
+    if (!files.length && !weak.length) throw new UserError("pick at least one file");
     const n = Math.min(Math.max(req.count ?? (weak.length || this.settings()["quiz.questions"]), 1), 10);
     const raw = await this.ask(
       ws, T.quiz(n),
@@ -769,7 +770,7 @@ export class Learn {
   async grade(project: Project, quizId: string, answers: Answer[]): Promise<Quiz> {
     const ws = new Workspace(project);
     const quiz = this.store.get(project.id, "quizzes", quizId);
-    if (!quiz) throw new Error("quiz not found");
+    if (!quiz) throw notFound("quiz");
     const byId = new Map(answers.map((a) => [a.qid, a]));
     const items = quiz.questions.map((q) => ({ qid: q.id, question: q.prompt, answer: str(byId.get(q.id)?.answer, 4000) }));
     const raw = await this.ask(ws, T.grade(), P.gradePrompt(items, this.bundle(ws, quiz.files)));
@@ -825,7 +826,7 @@ export class Learn {
     // Data, config and text can be read for context but hold no logic to cut.
     const DATA = /\.(json|ya?ml|toml|ini|cfg|lock|csv|tsv|md|txt|svg|xml|html?|css)$/i;
     const code = paths.filter((f) => !DATA.test(f));
-    if (!code.length) throw new Error("practice needs at least one file with logic (code). These are data, config or text; add a source file.");
+    if (!code.length) throw new UserError("practice needs at least one file with logic (code). These are data, config or text; add a source file.");
     const texts = new Map(paths.map((f) => [f, ws.read(f).text] as const));
     const concept = (req.concept ?? "").trim().slice(0, 300);
     const prompt =
@@ -865,7 +866,7 @@ export class Learn {
 
   saveAttempt(project: Project, id: string, text: string, file?: string): Practice {
     const got = this.store.get(project.id, "practice", id);
-    if (!got) throw new Error("practice not found");
+    if (!got) throw notFound("practice");
     const p = normalizePractice(got);
     const f = p.files!.find((x) => x.path === file) ?? p.files![0];
     f.attempt = text.slice(0, 1_000_000);
@@ -876,7 +877,7 @@ export class Learn {
   async review(project: Project, id: string): Promise<Practice> {
     const ws = new Workspace(project);
     const got = this.store.get(project.id, "practice", id);
-    if (!got) throw new Error("practice not found");
+    if (!got) throw notFound("practice");
     const p = normalizePractice(got);
     const parts = p.files!
       .map((f) => ({ rel: ws.rel(f.path), original: f.original, attempt: f.attempt, holes: p.holes.filter((h) => h.file === f.path) }))
@@ -896,9 +897,9 @@ export class Learn {
   async teachback(project: Project, req: { files: string[]; text: string; diff?: DiffSpec }): Promise<Teachback> {
     const ws = new Workspace(project);
     const files = req.files.map((f) => ws.guard(f));
-    if (!files.length) throw new Error("pick at least one file");
+    if (!files.length) throw new UserError("pick at least one file");
     const text = (req.text ?? "").trim().slice(0, 20_000);
-    if (text.length < 20) throw new Error("write a few sentences first");
+    if (text.length < 20) throw new UserError("write a few sentences first");
     const raw = await this.ask(
       ws, T.teachback(), P.teachbackPrompt(text, this.bundle(ws, files), this.diffText(ws, req.diff, files)),
     );
@@ -920,22 +921,22 @@ export class Learn {
   async startThread(project: Project, req: { files: string[]; text: string; diff?: DiffSpec }): Promise<Thread> {
     const ws = new Workspace(project);
     const files = req.files.map((f) => ws.guard(f));
-    if (!files.length) throw new Error("pick at least one file");
+    if (!files.length) throw new UserError("pick at least one file");
     const text = (req.text ?? "").trim();
-    if (!text) throw new Error("ask a question first");
+    if (!text) throw new UserError("ask a question first");
     const t: Thread = { id: newId(), projectId: project.id, createdAt: now(), title: text.split("\n")[0].slice(0, 80), files, diff: req.diff, messages: [] };
     return this.tutorTurn(project, t, text, false, true);
   }
 
   async tutorReply(project: Project, id: string, text: string, tell: boolean): Promise<Thread> {
     const t = this.store.get(project.id, "threads", id);
-    if (!t) throw new Error("thread not found");
+    if (!t) throw notFound("thread");
     return this.tutorTurn(project, t, (text ?? "").trim() || (tell ? "Just tell me." : ""), tell);
   }
 
   /** `isNew`: the thread is saved for the first time here; a reply goes onto the thread as it is saved now. */
   private async tutorTurn(project: Project, t: Thread, text: string, tell: boolean, isNew = false): Promise<Thread> {
-    if (!text) throw new Error("write something first");
+    if (!text) throw new UserError("write something first");
     const ws = new Workspace(project);
     const asked: ChatMessage = { role: "user", text: text.slice(0, 8000), at: now() };
     const messages = [...t.messages, asked];
@@ -975,7 +976,7 @@ export class Learn {
     const ticked = pickedFiles(ws, req);
     const picked = ticked.length !== files.length ? ticked : undefined;
     // One note per line and at least GUIDE_MIN_NOTES notes: fewer lines than that can never work.
-    if (shownLines < GUIDE_MIN_NOTES) throw new Error(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
+    if (shownLines < GUIDE_MIN_NOTES) throw new UserError(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
     const steer = (req.steer ?? "").trim().slice(0, 2000) || undefined;
     const depth = depthOf(req.depth);
     const fileHashes = Object.fromEntries(files.map((f) => [f, src.fileHash(f)]));
@@ -995,7 +996,7 @@ export class Learn {
       const code = src.codeFor(asked);
       const reads = code.startsWith(GUIDE_READ_HEADER);
       if (!reads && (code.length > this.settings()["context.maxBytes"] || Workspace.bundleCut(code))) {
-        throw new Error("this selection is too big for one guide. Tick fewer files.");
+        throw new UserError("this selection is too big for one guide. Tick fewer files.");
       }
       const kept = base && {
         notes: base.kept.map((n) => ({ id: n.id, file: ws.rel(n.file), line: n.line, weight: n.weight, title: n.title })),
@@ -1050,12 +1051,12 @@ export class Learn {
    */
   async guideRefine(project: Project, req: GuideReq & { steer?: string }): Promise<{ files: { file: string; why: string }[]; lines: number }> {
     const steer = (req.steer ?? "").trim().slice(0, 2000);
-    if (!steer) throw new Error("write a steer first: it says what the files are picked for");
+    if (!steer) throw new UserError("write a steer first: it says what the files are picked for");
     const ws = new Workspace(project);
     const stats = new Map((req.diff ? ws.diff(req.diff) : []).map((d) => [d.path, d]));
     // In a diff, a ticked file with no change can get no notes: it is not offered.
     const ticked = pickedFiles(ws, req).filter((f) => !req.diff || stats.has(f));
-    if (ticked.length < 2) throw new Error("tick at least two files to refine");
+    if (ticked.length < 2) throw new UserError("tick at least two files to refine");
     const size = new Map<string, number>();
     // Shorter previews for long lists, so more files fit in one prompt.
     const headLines = ticked.length > 60 ? 4 : 12;
@@ -1109,11 +1110,11 @@ export class Learn {
     req: { question: string } & ({ file: string; side?: "old" | "new"; from: number; to: number } | { noteId: string }),
   ): Promise<Guide> {
     const saved = this.store.get(project.id, "guides", guideId);
-    if (!saved) throw new Error("guide not found");
+    if (!saved) throw notFound("guide");
     const g = normalizeGuide(saved);
     const question = (req.question ?? "").trim();
-    if (!question) throw new Error("ask a question");
-    if (question.length > 1000) throw new Error("the question is too long (at most 1000 characters)");
+    if (!question) throw new UserError("ask a question");
+    if (question.length > 1000) throw new UserError("the question is too long (at most 1000 characters)");
     const diff = g.scope.kind === "diff" ? g.scope.diff : undefined;
     const ws = new Workspace(project);
     let same = false;
@@ -1122,7 +1123,7 @@ export class Learn {
     } catch {
       same = false;
     }
-    if (!same) throw new Error("the code changed since this guide was made; update the guide first");
+    if (!same) throw new UserError("the code changed since this guide was made; update the guide first", 409);
     // Read as a reading agent would, so a big guide made with one still has its lines after a switch of agent.
     const canRead = this.agent.canRead?.() ?? false;
     const src = guideSource(ws, { files: g.scope.files, diff }, (f) => this.bundle(ws, f), true);
@@ -1134,20 +1135,20 @@ export class Learn {
     let note: GuideNote | undefined;
     if ("noteId" in req) {
       note = g.notes.find((n) => n.id === req.noteId);
-      if (!note) throw new Error("note not found");
-      if ((note.thread?.length ?? 0) >= GUIDE_THREAD_MAX) throw new Error(`this note has ${GUIDE_THREAD_MAX} questions already; ask on the lines instead`);
+      if (!note) throw notFound("note");
+      if ((note.thread?.length ?? 0) >= GUIDE_THREAD_MAX) throw new UserError(`this note has ${GUIDE_THREAD_MAX} questions already; ask on the lines instead`, 409);
       file = note.file;
       const said = (note.thread ?? []).map((r) => `Q: ${r.question}\nA: ${r.answer}`).join("\n");
       about = `note ${note.id} on ${ws.rel(note.file)}:${note.line} (${note.side}): ${note.title}\n${note.text}${said ? `\nEarlier questions on it:\n${said}` : ""}`;
     } else {
       file = ws.guard(req.file);
-      if (!g.scope.files.includes(file)) throw new Error("that file is not in this guide");
+      if (!g.scope.files.includes(file)) throw new UserError("that file is not in this guide");
       const side = req.side === "old" ? "old" : "new";
       const from = Math.floor(Number(req.from)), to = Math.floor(Number(req.to));
-      if (!(from >= 1) || !(to >= from)) throw new Error("select the lines to ask about");
-      if (to - from + 1 > 80) throw new Error("select fewer lines (at most 80)");
+      if (!(from >= 1) || !(to >= from)) throw new UserError("select the lines to ask about");
+      if (to - from + 1 > 80) throw new UserError("select fewer lines (at most 80)");
       const shown = src.linesIn(file, side).filter((l) => l >= from && l <= to);
-      if (!shown.length || src.lineText(file, side, to) === undefined) throw new Error("the selected lines are not in the guide's code");
+      if (!shown.length || src.lineText(file, side, to) === undefined) throw new UserError("the selected lines are not in the guide's code");
       place = { side, from, to };
       about = `lines ${from}-${to} (${side}) of ${ws.rel(file)}:\n${shown.map((l) => `${l}| ${src.lineText(file, side, l)}`).join("\n")}`;
     }
@@ -1158,7 +1159,7 @@ export class Learn {
     const all = reads || (!whole.startsWith(GUIDE_READ_HEADER) && whole.length <= this.settings()["context.maxBytes"] && !Workspace.bundleCut(whole));
     const code = all ? whole : src.codeFor([file]);
     if (code.startsWith(GUIDE_READ_HEADER) && !reads) {
-      throw new Error("this guide is too big to paste for this agent, which cannot open files itself; switch to an agent that can (Settings)");
+      throw new UserError("this guide is too big to paste for this agent, which cannot open files itself; switch to an agent that can (Settings)");
     }
     const raw = await this.ask(ws, T.guideAsk(scope, reads), P.guideAskPrompt({
       code, brief: g.summary, about, question,
@@ -1169,7 +1170,7 @@ export class Learn {
 
     // Merged into the guide as saved now: another question may have finished during the model call.
     const nowSaved = this.store.get(project.id, "guides", guideId);
-    if (!nowSaved) throw new Error("the guide was replaced or deleted while the question was being answered; ask again");
+    if (!nowSaved) throw new UserError("the guide was replaced or deleted while the question was being answered; ask again", 409);
     const cur = normalizeGuide(nowSaved);
     const used = new Set(cur.notes.map((n) => n.id));
     const byRel = new Map(src.files.map((f) => [ws.rel(f), f]));
@@ -1182,9 +1183,9 @@ export class Learn {
     let notes: GuideNote[];
     if (note) {
       const target = cur.notes.find((n) => n.id === note!.id);
-      if (!target) throw new Error("the note is gone from this guide");
+      if (!target) throw new UserError("the note is gone from this guide", 409);
       // Another question on this note may have finished during the model call.
-      if ((target.thread?.length ?? 0) >= GUIDE_THREAD_MAX) throw new Error(`this note has ${GUIDE_THREAD_MAX} questions already; ask on the lines instead`);
+      if ((target.thread?.length ?? 0) >= GUIDE_THREAD_MAX) throw new UserError(`this note has ${GUIDE_THREAD_MAX} questions already; ask on the lines instead`, 409);
       const links = answerLinks(raw.links, { known, rename, self: target.id });
       const reply = { question, answer, at: now(), links: links.length ? links : undefined };
       notes = cur.notes.map((n) => (n.id === target.id ? { ...n, thread: [...(n.thread ?? []), reply].slice(-GUIDE_THREAD_MAX) } : n));
@@ -1240,7 +1241,7 @@ export class Learn {
    */
   async guideLens(project: Project, guideId: string): Promise<Lens> {
     const saved = this.store.get(project.id, "guides", guideId);
-    if (!saved) throw new Error("guide not found");
+    if (!saved) throw notFound("guide");
     // Older guides have notes with no title or weight; the lens is told the notes in today's shape.
     const g = normalizeGuide(saved);
     const linked = linkedLens(this.store, project.id, g.id);
@@ -1298,11 +1299,11 @@ export class Learn {
   async walkRevise(project: Project, id: string, req: { block: number; selection?: string; instruction: string }): Promise<Walk> {
     const ws = new Workspace(project);
     const w = this.store.get(project.id, "walks", id);
-    if (!w) throw new Error("walkthrough not found");
+    if (!w) throw notFound("walkthrough");
     const b = w.blocks[req.block];
-    if (!b) throw new Error(`no block ${req.block + 1} in this walkthrough`);
+    if (!b) throw new UserError(`no block ${req.block + 1} in this walkthrough`);
     const instruction = (req.instruction ?? "").trim().slice(0, 2000);
-    if (!instruction) throw new Error("say how to change it first");
+    if (!instruction) throw new UserError("say how to change it first");
     const lesson = w.blocks.map((x, i) => `${i === req.block ? ">> " : ""}Block ${i + 1}, lines ${x.startLine}-${x.endLine}: ${x.title}. ${x.why}`).join("\n");
     const raw = await this.ask(
       ws, T.walkRevise(),
@@ -1315,7 +1316,7 @@ export class Learn {
     const o = raw.block ?? {};
     return this.saveOver(project.id, "walks", id, (cur) => {
       const was = cur.blocks[req.block];
-      if (!was) throw new Error("the walkthrough changed while the model was answering; try again");
+      if (!was) throw new UserError("the walkthrough changed while the model was answering; try again", 409);
       const blocks = [...cur.blocks];
       // From the block as saved now: an answer graded meanwhile stays, and so does any field the model left empty.
       blocks[req.block] = {
@@ -1331,10 +1332,10 @@ export class Learn {
   /** Undo the newest walkthrough revise. The answer and grade on the block stay as they are now. */
   walkUndo(project: Project, id: string): Walk {
     const w = this.store.get(project.id, "walks", id);
-    if (!w) throw new Error("walkthrough not found");
+    if (!w) throw notFound("walkthrough");
     const edits = [...(w.edits ?? [])];
     const last = edits.pop();
-    if (!last) throw new Error("nothing to undo");
+    if (!last) throw new UserError("nothing to undo");
     const blocks = [...w.blocks];
     const cur = blocks[last.block];
     blocks[last.block] = { ...last.before, answer: cur.answer, verdict: cur.verdict, feedback: cur.feedback };
@@ -1344,9 +1345,9 @@ export class Learn {
   async walkcheck(project: Project, id: string, index: number, answer: string): Promise<Walk> {
     const ws = new Workspace(project);
     const w = this.store.get(project.id, "walks", id);
-    if (!w) throw new Error("walkthrough not found");
+    if (!w) throw notFound("walkthrough");
     const b = w.blocks[index];
-    if (!b) throw new Error("block not found");
+    if (!b) throw notFound("block");
     const text = ws.read(w.file).text.split("\n");
     const block = text.slice(b.startLine - 1, b.endLine).map((l, i) => `${String(b.startLine + i).padStart(4)}| ${l}`).join("\n");
     const raw = await this.ask(ws, T.walkcheck(), P.walkcheckPrompt(b.question, answer, block, this.bundle(ws, [w.file])));
@@ -1377,8 +1378,8 @@ export class Learn {
 
   saveMarks(project: Project, id: string, marks: { line: number; why: string }[]): Hunt {
     const h = this.store.get(project.id, "hunts", id);
-    if (!h) throw new Error("bug hunt not found");
-    if (h.grade) throw new Error("already graded");
+    if (!h) throw notFound("bug hunt");
+    if (h.grade) throw new UserError("already graded", 409);
     h.marks = marks
       .map((m) => ({ line: num(m.line) ?? 0, why: str(m.why, 1000) }))
       .filter((m) => m.line >= 1)
@@ -1389,7 +1390,7 @@ export class Learn {
   async huntgrade(project: Project, id: string): Promise<Hunt> {
     const ws = new Workspace(project);
     const h = this.store.get(project.id, "hunts", id);
-    if (!h) throw new Error("bug hunt not found");
+    if (!h) throw notFound("bug hunt");
     const { found, falseAlarms, missed } = matchMarks(h.planted, h.marks);
     let fb = new Map<number, string>();
     let fa = new Map<number, string>();
@@ -1539,7 +1540,7 @@ function blockForModel(l: Lens, id: string, ws: Workspace): Record<string, unkno
   const i = stepIndex(id);
   if (i !== undefined) {
     const d = l.deepDives[i];
-    if (!d) throw new Error(`no step ${i + 1} in this lens`);
+    if (!d) throw new UserError(`no step ${i + 1} in this lens`);
     return diveForModel(d, ws);
   }
   switch (id) {

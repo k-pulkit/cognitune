@@ -18,6 +18,7 @@ import { projectNames } from "../core/nameIndex.js";
 import { lspRoutes } from "./lsp.js";
 import { browse, Workspace } from "../core/workspace.js";
 import { lensMarkdown, quizMarkdown } from "./export.js";
+import { notFound, UserError } from "../core/errors.js";
 
 /** Set at build time (tsup define); "dev" when run from source (tests, tsx). */
 declare const __COGNITUNE_VERSION__: string | undefined;
@@ -69,7 +70,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   const project = (c: Context): Project => {
     const p = store.project(c.req.param("pid") ?? "");
-    if (!p) throw new HttpError(404, "project not found");
+    if (!p) throw notFound("project");
     return p;
   };
 
@@ -95,15 +96,18 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     try {
       return (await c.req.json()) as T;
     } catch {
-      throw new HttpError(400, "body must be JSON");
+      throw new UserError("body must be JSON");
     }
   };
 
+  // The status comes from the error, never from its wording: a UserError says which; anything else is a 500.
   api.onError((err, c) => {
-    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    if (err instanceof UserError) return c.json({ error: err.message }, err.status);
     const msg = err instanceof Error ? err.message : String(err);
-    const status = /outside the project|bad ref|not a file|pick at least|already graded|write a few|ask a question|write something|no open weak|pick a shelf|needs a file inside a git repo|no commits yet|not a git repository/.test(msg) ? 400 : /ENOENT|not found/.test(msg) ? 404 : 500;
-    return c.json({ error: msg }, status);
+    // A file the reader named that is gone (open, stat), but not a program that is missing (spawn).
+    const e = err as NodeJS.ErrnoException;
+    if (e.code === "ENOENT" && !String(e.syscall ?? "").startsWith("spawn")) return c.json({ error: msg }, 404);
+    return c.json({ error: msg }, 500);
   });
 
   // ---- app -------------------------------------------------------------
@@ -286,7 +290,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   });
   const shelfKind = (k: string | undefined): ShelfKind => {
     if (!k) return "lenses";
-    if (!SHELF_KINDS.includes(k as ShelfKind)) throw new HttpError(400, `not a shelf kind: ${k}`);
+    if (!SHELF_KINDS.includes(k as ShelfKind)) throw new UserError(`not a shelf kind: ${k}`);
     return k as ShelfKind;
   };
   /** Put every unshelved item of one kind (default lenses) on a shelf. Shelved items are left alone. */
@@ -431,11 +435,12 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   // ---- shared item routes ---------------------------------------------------
 
   /** GET list, GET one and DELETE (archive) for a collection. */
-  const crud = (name: string, col: Collection, view: (x: never) => unknown = (x) => x) => {
+  /** `noun` names one item in a 404: "walkthrough not found". */
+  const crud = (name: string, col: Collection, noun: string, view: (x: never) => unknown = (x) => x) => {
     api.get(`/projects/:pid/${name}`, (c) => c.json(store.list(project(c).id, col).map((x) => view(x as never))));
     api.get(`/projects/:pid/${name}/:id`, (c) => {
       const x = store.get(project(c).id, col, c.req.param("id"));
-      return x ? c.json(view(x as never)) : fail(c, 404, `${name} item not found`);
+      return x ? c.json(view(x as never)) : fail(c, 404, `${noun} not found`);
     });
     api.delete(`/projects/:pid/${name}/:id`, (c) => c.json({ ok: store.archive(project(c).id, col, c.req.param("id")) }));
   };
@@ -444,8 +449,8 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   const withPreview = (card: Card) => ({ ...card, next: previewCard(card) });
   api.get("/projects/:pid/cards/due", (c) => c.json(dueCards(store, project(c).id).map(withPreview)));
-  crud("cards", "cards");
-  crud("shelves", "shelves");
+  crud("cards", "cards", "card");
+  crud("shelves", "shelves", "shelf");
   api.post("/projects/:pid/cards", async (c) => {
     const p = project(c);
     const b = await body<Partial<Card>>(c);
@@ -483,7 +488,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.post("/projects/:pid/misconceptions/:id/resolve", (c) => {
     const p = project(c);
     const m = store.get(p.id, "misconceptions", c.req.param("id"));
-    if (!m) return fail(c, 404, "not found");
+    if (!m) return fail(c, 404, "weak spot not found");
     m.resolvedAt = new Date().toISOString();
     return c.json(store.put(p.id, "misconceptions", m));
   });
@@ -491,7 +496,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   // ---- teach-back, tutor, walkthrough, bug hunt -------------------------------------
 
-  crud("teachbacks", "teachbacks");
+  crud("teachbacks", "teachbacks", "teach-back");
   api.post("/projects/:pid/teachbacks", async (c) => {
     const p = project(c);
     const req = await body<{ files?: string[]; text?: string; diff?: DiffSpec }>(c);
@@ -518,7 +523,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.get("/projects/:pid/guides/:id", (c) => {
     const p = project(c);
     const g = store.get(p.id, "guides", c.req.param("id"));
-    return g ? c.json(guideView(g, linkedLens(store, p.id, g.id))) : fail(c, 404, "guides item not found");
+    return g ? c.json(guideView(g, linkedLens(store, p.id, g.id))) : fail(c, 404, "guide not found");
   });
   /** Deleting a guide deletes the lens made from it; deleting that lens alone keeps the guide. */
   api.delete("/projects/:pid/guides/:id", (c) => {
@@ -536,7 +541,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const raw = await body<unknown>(c);
     const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown; steer?: unknown; depth?: unknown; update?: unknown };
     const files = Array.isArray(b.files) ? b.files.filter((f): f is string => typeof f === "string") : [];
-    if (!files.length) throw new HttpError(400, "pick at least one file");
+    if (!files.length) throw new UserError("pick at least one file");
     const how = {
       steer: typeof b.steer === "string" ? b.steer : undefined,
       depth: depthOf(b.depth),
@@ -545,7 +550,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     if (b.diff === undefined || b.diff === null) return { files, diff: undefined, ...how };
     // A diff that is half there must not quietly turn into a guide of whole files.
     const d = b.diff as { repo?: unknown; base?: unknown; head?: unknown };
-    if (typeof d !== "object" || typeof d.base !== "string" || !d.base || typeof d.head !== "string") throw new HttpError(400, "bad diff: it needs a base and a head");
+    if (typeof d !== "object" || typeof d.base !== "string" || !d.base || typeof d.head !== "string") throw new UserError("bad diff: it needs a base and a head");
     return { files, diff: { repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head } as DiffSpec, ...how };
   };
   /** The saved guide for a selection, if the code is still the same: no model call. */
@@ -571,21 +576,14 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const req = await guideReq(c);
     const a = agent();
     if (!a.agent) return fail(c, 503, a.info.detail);
-    try {
-      return c.json(await new Learn(store, a.agent).guideRefine(p, req));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // The reader's input (no steer, one file, a pick of nothing) is a 400; a failed model call stays a 500.
-      if (/^(write a steer first|tick at least two files|the model picked none)/.test(msg)) return fail(c, 400, msg);
-      throw e;
-    }
+    return c.json(await new Learn(store, a.agent).guideRefine(p, req));
   });
 
   /** A question on selected lines of a guide: the answer becomes a note under the last one. */
   api.post("/projects/:pid/guides/:id/ask", async (c) => {
     const p = project(c);
     const id = c.req.param("id");
-    if (!store.get(p.id, "guides", id)) return fail(c, 404, "guides item not found");
+    if (!store.get(p.id, "guides", id)) return fail(c, 404, "guide not found");
     const b = await body<{ file?: string; side?: "old" | "new"; from?: number; to?: number; question?: string }>(c);
     if (!b.file || !b.question?.trim()) return fail(c, 400, "pick lines and ask a question");
     const req = { file: b.file, side: b.side, from: Number(b.from), to: Number(b.to), question: b.question };
@@ -596,7 +594,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const p = project(c);
     const id = c.req.param("id");
     const g = store.get(p.id, "guides", id);
-    if (!g) return fail(c, 404, "guides item not found");
+    if (!g) return fail(c, 404, "guide not found");
     const noteId = c.req.param("noteId");
     if (!g.notes.some((n) => n.id === noteId)) return fail(c, 404, "note not found");
     const b = await body<{ question?: string }>(c);
@@ -604,7 +602,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     return startJob(c, "guide", p, (l) => l.guideAsk(p, id, { noteId, question: b.question! }), { label: `Question · ${clip(b.question, 50)}`, target: id });
   });
 
-  crud("threads", "threads");
+  crud("threads", "threads", "thread");
   api.post("/projects/:pid/threads", async (c) => {
     const p = project(c);
     const req = await body<{ files?: string[]; text?: string; diff?: DiffSpec }>(c);
@@ -618,7 +616,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     return startJob(c, "tutor", p, (l) => l.tutorReply(p, id, req.text ?? "", !!req.tell), { label: "Tutor reply", target: id });
   });
 
-  crud("walks", "walks");
+  crud("walks", "walks", "walkthrough");
   api.post("/projects/:pid/walks", async (c) => {
     const p = project(c);
     const req = await body<{ file: string }>(c);
@@ -654,7 +652,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   /** The planted bugs stay hidden until the hunt is graded. */
   const huntView = (h: Hunt) => (h.grade ? h : { ...h, planted: h.planted.map(() => null) });
-  crud("hunts", "hunts", huntView as (x: never) => unknown);
+  crud("hunts", "hunts", "bug hunt", huntView as (x: never) => unknown);
   api.post("/projects/:pid/hunts", async (c) => {
     const p = project(c);
     const req = await body<{ file: string; level: number }>(c);
@@ -678,7 +676,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.get("/projects/:pid/glossary", (c) => c.json(glossary(store, project(c).id)));
 
   const pathView = (x: LearningPath) => ({ ...x, done: pathDone(store, x) });
-  crud("paths", "paths", pathView as (x: never) => unknown);
+  crud("paths", "paths", "path", pathView as (x: never) => unknown);
   api.post("/projects/:pid/paths", async (c) => {
     const p = project(c);
     const { goal } = await body<{ goal?: string }>(c);
@@ -750,11 +748,3 @@ function download(c: Context, name: string, text: string, type = "text/markdown;
   return c.body(text, 200, { "content-type": type, "content-disposition": `attachment; filename="${name}"` });
 }
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: 400 | 404 | 503,
-    message: string,
-  ) {
-    super(message);
-  }
-}
