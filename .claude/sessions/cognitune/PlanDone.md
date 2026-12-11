@@ -43,3 +43,6 @@ Append-only archive of finished phases.
 - [x] Step 5 [build]: web: one selection popover hook, `useDismiss`, `useElapsed`, `JobStatus` — why: shared UI behaviour, checked in the browser. design: [cleanup § Web app](design/cleanup.md#web-app) Outcome 2026-12-11: commit ee700a7; 179 tests, smoke ok with 2 new checks; review 2 of 3 fixed
 - [x] Step 6 [quick]: web: Library from a table with one `Tile`, one kinds table, split the long pages and panels — why quick: no behaviour change; same smoke run. design: [cleanup § Web app](design/cleanup.md#web-app) Outcome 2026-12-11: commit a0fa809; smoke ok; Lens, ActionPanel and Practice splits and the kinds table left for later
 - [x] Step 7 [build]: one `LIMITS` table for lens depths feeding prompts and caps; update docs/TECH-DEBT.md — why: prompt text changes slightly. design: [cleanup § Limits table](design/cleanup.md#limits-table) Outcome 2026-12-11: commit 65d9eda; prompts byte-identical, 179 tests
+
+## Phase 5 — Text sizes
+- [x] Step 1 [build]: bigger default text so 100% matches VS Code, and separate UI, code and notes/reading sizes in Settings that hold at any zoom (code starts from VS Code's editor.fontSize) — why build: new settings and size variables across the web app and extension. Outcome 2026-12-11: commit 6faedfc, 179 tests, smoke ok.
