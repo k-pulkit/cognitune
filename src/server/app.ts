@@ -552,6 +552,25 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     return startJob(c, "guide", p, (l) => l.guide(p, req), { label: `Guide · ${filesLabel(req.files)}` });
   });
 
+  /**
+   * Before a guide on many files: the model picks the ticked files that matter for the steer. A plain
+   * request, not a job: the answer is a short list the reader then edits, and nothing is saved.
+   */
+  api.post("/projects/:pid/guides/refine", async (c) => {
+    const p = project(c);
+    const req = await guideReq(c);
+    const a = agent();
+    if (!a.agent) return fail(c, 503, a.info.detail);
+    try {
+      return c.json(await new Learn(store, a.agent).guideRefine(p, req));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      // The reader's input (no steer, one file, a pick of nothing) is a 400; a failed model call stays a 500.
+      if (/^(write a steer first|tick at least two files|the model picked none)/.test(msg)) return fail(c, 400, msg);
+      throw e;
+    }
+  });
+
   /** A question on selected lines of a guide: the answer becomes a note under the last one. */
   api.post("/projects/:pid/guides/:id/ask", async (c) => {
     const p = project(c);

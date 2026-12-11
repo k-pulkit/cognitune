@@ -241,9 +241,15 @@ function filesSource(ws: Workspace, picked: string[], bundle: (files: string[]) 
     throw new Error(`these are ${files.length} files with ${lines} lines; a guide reads at most ${GUIDE_READ_MAX_FILES} files and ${GUIDE_READ_MAX_LINES} lines. Tick fewer files.`);
   }
   // Pasted when it fits, so a small Update of a big guide stays one quick call.
-  const codeFor = (subset: string[]) => count(subset) <= GUIDE_MAX_FILE_LINES
-    ? bundle(subset)
-    : `${GUIDE_READ_HEADER} (${subset.length}, ${count(subset)} lines):\n${subset.map((f) => `- ${ws.rel(f)} (${texts.get(f)!.length} lines${cut.has(f) ? ", the rest of the file is past the limit: no notes there" : ""})`).join("\n")}`;
+  // Also a map when the lines fit but the bytes do not (the bundle was cut): long lines, a few big files.
+  const codeFor = (subset: string[]) => {
+    if (count(subset) <= GUIDE_MAX_FILE_LINES) {
+      const pasted = bundle(subset);
+      if (!read || !Workspace.bundleCut(pasted)) return pasted;
+    }
+    return mapOf(subset);
+  };
+  const mapOf = (subset: string[]) => `${GUIDE_READ_HEADER} (${subset.length}, ${count(subset)} lines):\n${subset.map((f) => `- ${ws.rel(f)} (${texts.get(f)!.length} lines${cut.has(f) ? ", the rest of the file is past the limit: no notes there" : ""})`).join("\n")}`;
   return {
     code: codeFor(files),
     files,

@@ -449,6 +449,17 @@ describe("guide service", () => {
       expect(guide.notes.map((n) => [n.file, n.line, n.anchor])).toEqual([[files[0], 1, "const v0 = 0;"], [files[0], 2, "const v1 = 1;"], [files[0], 3, "const v2 = 2;"]]);
     });
 
+    it("sends the map when the lines fit but the bytes do not", async () => {
+      const seen: string[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", canRead: () => true, complete: (r) => { seen.push(r.prompt); return fake.complete(r); } };
+      // 3 x 1,000 lines of about 100 bytes: 3,000 lines, but about 300 KB, over the 160 KB prompt limit.
+      const files = [0, 1, 2].map((i) => { const p = join(root, "src", `wide${i}.ts`); writeFileSync(p, Array.from({ length: 1000 }, (_, j) => `const w${j} = "${"w".repeat(90)}";`).join("\n") + "\n"); return p; });
+      const guide = await new Learn(store, reading).guide(project, { files });
+      expect(seen[0]).toContain(`${GUIDE_READ_HEADER} (3, 3000 lines)`);
+      expect(guide.notes).toHaveLength(3);
+    });
+
     it("pastes the code as before when it fits", async () => {
       const seen: string[] = [];
       const fake = new FakeAgent();
@@ -491,6 +502,41 @@ describe("guide service", () => {
       await new Learn(store, pasting).guideAsk(project, g1.id, { file: files[1], side: "new", from: 5, to: 5, question: "and?" });
       expect(pasted[0]).toContain("=== FILE src/part1.ts");
       expect(pasted[0]).not.toContain(GUIDE_READ_HEADER);
+    });
+
+    it("refines a selection for a steer: ticked files only, each once, with reasons", async () => {
+      const seen: string[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", canRead: () => true, complete: (r) => { seen.push(r.prompt); return fake.complete(r); } };
+      const files = bigFiles(3, 20);
+      const r = await new Learn(store, reading).guideRefine(project, { files, steer: "the error paths" });
+      expect(r.files).toEqual([{ file: files[0], why: "fake pick for the steer" }, { file: files[1], why: "fake pick for the steer" }]);
+      expect(r.lines).toBe(40);
+      expect(seen[0]).toMatch(/^THE READER'S STEER:\nthe error paths\n\nFILES \(3\):\n- src\/part0\.ts \(20 lines\)\n {4}const v0 = 0;/);
+      // A pick of a file that was not ticked, or the same file twice, is dropped.
+      const odd: Agent = { name: "odd", complete: async () => JSON.stringify({ files: [{ file: "src/other.ts", why: "x" }, { file: "src/part2.ts", why: "y" }, { file: "./src/part2.ts", why: "z" }] }) };
+      expect((await new Learn(store, odd).guideRefine(project, { files, steer: "s" })).files).toEqual([{ file: files[2], why: "y" }]);
+    });
+
+    it("refines a diff from its changed files only, with their change counts", async () => {
+      const seen: string[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", complete: (r) => { seen.push(r.prompt); return fake.complete(r); } };
+      const changed = bigFiles(2, 5);
+      const unchanged = join(root, "src", "add.ts");
+      const r = await new Learn(store, reading).guideRefine(project, { files: [unchanged, ...changed], diff: { base: "HEAD", head: "" }, steer: "s" });
+      expect(seen[0]).not.toContain("src/add.ts");
+      expect(seen[0]).toMatch(/- src\/part0\.ts \(added, \+5 -0\)/);
+      expect(r).toEqual({ files: changed.map((file) => ({ file, why: "fake pick for the steer" })), lines: 10 });
+    });
+
+    it("refuses to refine without a steer or with one file, before any model call", async () => {
+      let calls = 0;
+      const counting: Agent = { name: "counting", complete: async () => { calls++; return "{}"; } };
+      const files = bigFiles(2, 5);
+      await expect(new Learn(store, counting).guideRefine(project, { files, steer: "  " })).rejects.toThrow(/write a steer first/);
+      await expect(new Learn(store, counting).guideRefine(project, { files: files.slice(0, 1), steer: "s" })).rejects.toThrow(/at least two files/);
+      expect(calls).toBe(0);
     });
 
     it("marks a file cut at the read limit in the map", async () => {

@@ -537,6 +537,21 @@ ${kept.notes.map((n) => `- ${n.id} [${n.weight}] ${n.file}:${n.line} ${n.title}`
   return `${steer ? `THE READER'S STEER:\n${steer}\n\n` : ""}${keptPart}CODE:\n${code}`;
 }
 
+export function guideRefineSystem(read = false): string {
+  return `A reader wants a reading guide (short notes inside the code) on part of a codebase and has ticked many files.
+THE READER'S STEER says what they want to understand. FILES lists the ticked files, each with its size and, when shown,
+its first lines or how many lines it changes.
+Pick the files the guide needs for that steer: the ones that hold the logic the steer is about, plus the few that
+are needed to follow it (the caller, the type it passes, the test that shows it). Leave out files that are unrelated
+to the steer, generated, or only plumbing.${read ? `
+You may open files with your Read tool (Grep, if you have it, to find where a name is used) when the listing is not
+enough to decide. Do not read every file: open only the ones you are unsure about.` : ""}
+- Pick only files from FILES, each once, most important first. Keep the pick small: usually 3-15 files, at most 50,
+  and if you can, under 4,000 lines in total.
+- why: for each file, why it matters for the steer, in 3-10 words.
+${STYLE}`;
+}
+
 export function guideAskSystem(scope: "diff" | "files", read = false): string {
   return `A reader is going through a reading guide for ${scope === "diff" ? "a code change" : "some files"} and asks a question about
 some lines (or about one of the guide's notes). ${read

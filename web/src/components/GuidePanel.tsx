@@ -1,20 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { AlertTriangle, BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
+import { AlertTriangle, BookOpen, ListFilter, MessagesSquare, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
-import { useJob } from "@/lib/api";
+import { post, useJob } from "@/lib/api";
 import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
 import { useGuideCodeLinks, WEIGHT_TONE } from "./GuideNote";
 import { Markdown } from "./Markdown";
-import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
+import { Button, ErrorNote, JobProgress, Segmented, Spinner } from "./ui";
 
 /** The Guide tab: start one, or the brief, legend, file order and map of the one that is showing. */
-export function GuidePanel({ view, diff }: { view: GuideView; diff?: DiffSpec }) {
+export function GuidePanel({ view, diff, onSetFiles }: { view: GuideView; diff?: DiffSpec; onSetFiles?: (paths: string[]) => void }) {
   const g = view.ctl;
   const n = g.files.length;
+  // "Use these files" changes the selection, which remounts the form: the steer and depth it was refined for come along.
+  const [carried, setCarried] = useState<GuideHow | null>(null);
   const where = diff ? "the diff" : "the files";
   return (
     <>
@@ -43,7 +45,8 @@ export function GuidePanel({ view, diff }: { view: GuideView; diff?: DiffSpec })
       {/* Keyed by guide, or by selection when there is none: "Make again" starts from how the guide on
           screen was written, and another guide or selection resets the form, while a refetch of the same
           guide keeps what the reader typed. */}
-      <MakeForm key={g.guide?.id ?? `none:${g.files.join("\n")}`} g={g} />
+      <MakeForm key={g.guide?.id ?? `none:${g.files.join("\n")}`} g={g} diff={diff} carried={carried}
+        onSetFiles={onSetFiles && ((paths, how) => { setCarried(how); onSetFiles(paths); })} />
       {/* Make again replaces only a guide for this same code; an older one is replaced by Update. */}
       {g.guide && !g.busy && !g.stale && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
       {g.guide && !g.busy && <LensButton guide={g.guide} />}
@@ -84,8 +87,10 @@ function LensButton({ guide }: { guide: GuideRead }) {
 }
 
 /** Depth, steer and the make button. Starts from the saved guide's depth and steer, if one is showing. */
-function MakeForm({ g }: { g: GuideCtl }) {
-  const [how, setHow] = useState<GuideHow>({ steer: g.guide?.steer ?? "", depth: g.guide?.depth ?? "standard" });
+function MakeForm({ g, diff, carried, onSetFiles }: {
+  g: GuideCtl; diff?: DiffSpec; carried: GuideHow | null; onSetFiles?: (paths: string[], how: GuideHow) => void;
+}) {
+  const [how, setHow] = useState<GuideHow>(carried ?? { steer: g.guide?.steer ?? "", depth: g.guide?.depth ?? "standard" });
   const n = g.files.length;
   if (g.busy) return <JobProgress kind="guide" elapsed={g.elapsed} />;
   return (
@@ -108,6 +113,7 @@ function MakeForm({ g }: { g: GuideCtl }) {
               onChange={(e) => setHow({ ...how, steer: e.target.value })}
             />
           </section>
+          {n > 1 && onSetFiles && <Refine files={g.files} diff={diff} steer={how.steer} onUse={(paths) => onSetFiles(paths, how)} />}
         </>
       )}
       <Button
@@ -118,6 +124,82 @@ function MakeForm({ g }: { g: GuideCtl }) {
         {g.guide ? "Make again" : `Make guide for ${n === 1 ? "this file" : `these ${n} files`}`}
       </Button>
     </>
+  );
+}
+
+/**
+ * "Refine the selection": the model picks the ticked files that matter for the steer, with a reason each.
+ * The reader unticks any, then "Use these files" ticks just those. A plain request: nothing is saved.
+ */
+function Refine({ files, diff, steer, onUse }: { files: string[]; diff?: DiffSpec; steer: string; onUse: (paths: string[]) => void }) {
+  const { project, rel } = useProject();
+  const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [pick, setPick] = useState<{ files: { file: string; why: string }[]; lines: number; steer: string } | null>(null);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!busy) return;
+    const t0 = Date.now();
+    const t = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+  const run = async () => {
+    setBusy(true);
+    setElapsed(0);
+    setError(null);
+    try {
+      const r = await post<{ files: { file: string; why: string }[]; lines: number }>(`/projects/${project.id}/guides/refine`, { files, diff, steer });
+      setPick({ ...r, steer });
+      setOff(new Set());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const keep = pick?.files.filter((x) => !off.has(x.file)) ?? [];
+  // A pick is for the steer it was made with: an edited steer drops it.
+  if (pick && pick.steer !== steer) setPick(null);
+  if (pick && pick.steer === steer) {
+    return (
+      <section data-guide-refined className="rounded-md border border-line bg-raised/40 p-2.5">
+        <div className="label">Picked for your steer: {pick.files.length} of {files.length} files, {pick.lines.toLocaleString()} {diff ? "changed " : ""}lines</div>
+        <ul className="mt-1 space-y-1">
+          {pick.files.map((x) => (
+            <li key={x.file}>
+              <label className="flex cursor-pointer items-start gap-2 text-[13px]" title={rel(x.file)}>
+                <input type="checkbox" className="mt-0.5" checked={!off.has(x.file)}
+                  onChange={() => setOff((o) => { const n = new Set(o); if (n.has(x.file)) n.delete(x.file); else n.add(x.file); return n; })} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-mono text-[12.5px]">{shortPath(rel(x.file))}</span>
+                  <span className="block text-[12px] text-muted">{x.why}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 flex items-center gap-2">
+          <Button size="sm" variant="primary" disabled={!keep.length} data-guide-refine-use onClick={() => { onUse(keep.map((x) => x.file)); setPick(null); }}>
+            Use {keep.length === 1 ? "this file" : `these ${keep.length} files`}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setPick(null)}>Keep all {files.length}</Button>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section>
+      <Button
+        variant="secondary" className="w-full" icon={busy ? <Spinner className="h-4 w-4" /> : <ListFilter className="h-4 w-4" />}
+        disabled={busy || !steer.trim()} data-guide-refine
+        title={steer.trim() ? "Let the agent pick the ticked files that matter for your steer; you can change the pick" : "Write a steer first: it says what the files are picked for"}
+        onClick={() => void run()}
+      >
+        {busy ? `Picking files for your steer… ${elapsed}s` : `Refine the ${files.length} files for this steer`}
+      </Button>
+      {error && <ErrorNote error={error} onClose={() => setError(null)} />}
+    </section>
   );
 }
 

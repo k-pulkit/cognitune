@@ -15,7 +15,7 @@ import type {
 import { SHELF_KINDS } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
 import { answerLinks, ANCHOR_MAX, carryReader, depthOf, GUIDE_THREAD_MAX, normalizeGuide, placeNotes, placeOrder, placePointers, weightOf, flagsOf, freshId } from "./guide.js";
-import { GUIDE_MIN_NOTES, GUIDE_READ_HEADER, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake } from "./guide-source.js";
+import { GUIDE_MIN_NOTES, GUIDE_READ_HEADER, GUIDE_READ_MAX_FILES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake, type GuideReq } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -1026,6 +1026,61 @@ export class Learn {
       if (g.scope.key === key || g.id === updating) replaceGuide(this.store, project.id, g.id, saved.id);
     }
     return saved;
+  }
+
+  /**
+   * Before a guide on many files: which of the ticked files matter for the reader's steer. The model sees each
+   * file's path and size, with its first lines (files) or its changed line counts (diff); a reading agent may
+   * open files too. Nothing is saved: the reader keeps or edits the pick, then makes the guide.
+   */
+  async guideRefine(project: Project, req: GuideReq & { steer?: string }): Promise<{ files: { file: string; why: string }[]; lines: number }> {
+    const steer = (req.steer ?? "").trim().slice(0, 2000);
+    if (!steer) throw new Error("write a steer first: it says what the files are picked for");
+    const ws = new Workspace(project);
+    const stats = new Map((req.diff ? ws.diff(req.diff) : []).map((d) => [d.path, d]));
+    // In a diff, a ticked file with no change can get no notes: it is not offered.
+    const ticked = pickedFiles(ws, req).filter((f) => !req.diff || stats.has(f));
+    if (ticked.length < 2) throw new Error("tick at least two files to refine");
+    const size = new Map<string, number>();
+    // Shorter previews for long lists, so more files fit in one prompt.
+    const headLines = ticked.length > 60 ? 4 : 12;
+    const rows = ticked.map((f) => {
+      const d = stats.get(f);
+      if (d) {
+        size.set(f, d.additions + d.deletions);
+        return `- ${ws.rel(f)} (${d.status}, +${d.additions} -${d.deletions})`;
+      }
+      const text = ws.read(f).text;
+      const lines = text.split("\n");
+      // The empty string after a final newline is not a line (as for a guide).
+      if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+      size.set(f, lines.length);
+      if (text === "(binary file)") return `- ${ws.rel(f)} (binary)`;
+      const head = lines.slice(0, headLines).map((l) => `    ${l.slice(0, 160)}`).join("\n");
+      return `- ${ws.rel(f)} (${lines.length} lines)\n${head}`;
+    });
+    const read = this.agent.canRead?.() ?? false;
+    // Whole rows up to the prompt limit; the model is told how many did not fit.
+    const budget = this.settings()["context.maxBytes"] - steer.length - 200;
+    let used = 0;
+    const fit = rows.filter((r) => (used += r.length + 1) <= budget);
+    const more = rows.length - fit.length;
+    const prompt = `THE READER'S STEER:\n${steer}\n\nFILES (${ticked.length}):\n${fit.join("\n")}${more ? `\n(${more} more files not listed: too many to show)` : ""}`;
+    const raw = await this.ask(ws, T.guideRefine(read), prompt,
+      read ? { timeoutMs: this.settings()["agent.timeoutSec"] * 3000 } : {});
+    const byRel = new Map(ticked.map((f) => [ws.rel(f), f]));
+    const seen = new Set<string>();
+    const files: { file: string; why: string }[] = [];
+    for (const x of arr(raw.files)) {
+      const named = str((x as { file?: unknown }).file, 1000).replace(/^\.\//, "");
+      // Relative as listed; an absolute path to a ticked file is taken too.
+      const f = byRel.get(named) ?? ticked.find((t) => t === named);
+      if (!f || seen.has(f) || files.length >= GUIDE_READ_MAX_FILES) continue;
+      seen.add(f);
+      files.push({ file: f, why: str((x as { why?: unknown }).why, 200) });
+    }
+    if (!files.length) throw new Error("the model picked none of the ticked files; try a clearer steer");
+    return { files, lines: files.reduce((n, x) => n + (size.get(x.file) ?? 0), 0) };
   }
 
   /**

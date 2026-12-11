@@ -408,7 +408,10 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "guide" && guide && <GuidePanel view={guide} diff={diff} />}
+        {tab === "guide" && guide && (
+          // Files the guide does not cover (Changes' extra context) stay ticked when a refined pick is used.
+          <GuidePanel view={guide} diff={diff} onSetFiles={(paths) => setFiles([...paths, ...files.filter((f) => !guide.ctl.files.includes(f))])} />
+        )}
 
         {tab === "notes" && practiceFile && <NotesPanel file={practiceFile} line={focusLine} />}
 

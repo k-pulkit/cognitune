@@ -300,6 +300,15 @@ export const guide = (scope: "diff" | "files", depth: GuideDepth = "standard", r
     })).describe("every file once, in the order to review them").optional(),
   }));
 
+/** Before a guide: which of the ticked files matter for the reader's steer. */
+export const guideRefine = (read = false) =>
+  task("guideRefine", P.guideRefineSystem(read), z.object({
+    files: z.array(z.object({
+      file: s("relative/path, exactly as listed"),
+      why: s("why it matters for the steer, 3-10 words"),
+    })).describe("the files to keep, most important first"),
+  }));
+
 /** An answer to the reader's question while reading a guide, with up to 3 pointer notes elsewhere. */
 export const guideAsk = (scope: "diff" | "files", read = false) =>
   task("guideAsk", P.guideAskSystem(scope, read), z.object({

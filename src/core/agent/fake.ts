@@ -257,6 +257,11 @@ export class FakeAgent implements Agent {
           route: at.map((_, i) => `n${i + 1}`),
         };
       }
+      case "guideRefine": {
+        // The first two listed files, so a pick is always a real subset.
+        const listed = [...prompt.matchAll(/^- (\S+) \(/gm)].map((m) => m[1]).slice(0, 2);
+        return { files: listed.map((f) => ({ file: f, why: "fake pick for the steer" })) };
+      }
       case "guideAsk": {
         // The answer links to the first note named, and adds one pointer at line 1 of the asked file.
         const q = /THE READER'S QUESTION:\n(.*)/.exec(prompt)?.[1] ?? "";

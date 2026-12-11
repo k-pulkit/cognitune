@@ -200,7 +200,8 @@ await shot("9-changes");
     ok((await page.locator("[data-ask-box]").getByText(want, { exact: true }).count()) === 1, "a selection in the diff offers to ask about its lines");
     await page.keyboard.press("Escape");
     // A triple click selects one row; its end at the start of the next row does not take that row.
-    const row = page.locator("[data-new]:not([data-old])").first();
+    // An added row with code on it: a triple click on an empty row selects nothing.
+    const row = page.locator("[data-new]:not([data-old])").filter({ has: page.locator(":scope > span:last-child", { hasText: /\S/ }) }).first();
     const rowNo = await row.getAttribute("data-new");
     await row.locator("span").last().click({ clickCount: 3 });
     await page.locator("[data-ask-lines]").click();
@@ -360,6 +361,16 @@ await shot("9-changes");
   await page.getByRole("button", { name: /Question · What does this do\?/ }).first().click();
   await page.waitForURL(/\/explore\?.*do=guide/, { timeout: 10000 });
   ok(true, "activity: a guide question opens its guide");
+  // Refine: three ticked files, a steer, the agent's pick of two, then "Use these 2 files" ticks only those.
+  await page.goto(`${url}/p/${pid}/explore?${["src/core/jobs.ts", "src/core/graph.ts", "src/core/names.ts"].map((f) => `pick=${encodeURIComponent(`${projects[0].root}/${f}`)}`).join("&")}&do=guide`);
+  await page.locator("[data-guide-steer]").fill("How jobs run");
+  await page.locator("[data-guide-refine]").click();
+  await page.locator("[data-guide-refined]").waitFor({ timeout: 20000 });
+  ok((await page.locator("[data-guide-refined] input[type=checkbox]").count()) === 2, "refine: the agent's pick is listed with checkboxes");
+  await shot("15c-guide-refine");
+  await page.locator("[data-guide-refine-use]").click();
+  await page.getByRole("button", { name: "Make guide for these 2 files" }).waitFor({ timeout: 5000 });
+  ok((await page.locator("[data-guide-steer]").inputValue()) === "How jobs run", "refine: using the pick ticks only those files and keeps the steer");
 }
 // Fold the file tree, peek it by hovering the rail, pin it back
 await page.goto(`${url}/p/${pid}/explore`);
