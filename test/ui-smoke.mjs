@@ -359,8 +359,10 @@ await shot("9-changes");
   await page.goto(`${url}/p/${pid}/today`);
   await page.getByTitle("Activity: running and recent model jobs").click();
   await page.getByRole("button", { name: /Question · What does this do\?/ }).first().click();
-  await page.waitForURL(/\/explore\?.*do=guide/, { timeout: 10000 });
-  ok(true, "activity: a guide question opens its guide");
+  // Explore reads ?pick=&do=guide and then drops them from the address, so wait for the guide itself, not the URL.
+  await page.waitForURL(/\/explore/, { timeout: 10000 });
+  await page.locator("[data-guide-summary]").waitFor({ timeout: 10000 });
+  ok(await page.locator("[data-guide-note]").count() > 0, "activity: a guide question opens its guide");
   // Refine: three ticked files, a steer, the agent's pick of two, then "Use these 2 files" ticks only those.
   await page.goto(`${url}/p/${pid}/explore?${["src/core/jobs.ts", "src/core/graph.ts", "src/core/names.ts"].map((f) => `pick=${encodeURIComponent(`${projects[0].root}/${f}`)}`).join("&")}&do=guide`);
   await page.locator("[data-guide-steer]").fill("How jobs run");
