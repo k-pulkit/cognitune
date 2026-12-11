@@ -308,6 +308,16 @@ await shot("9-changes");
   await page.locator("[data-guide-summary] .guide-brief button.codeline").first().click();
   await page.locator("[data-guide-note].ring-2").waitFor();
   ok((await page.locator("[data-guide-note].ring-2").getAttribute("data-guide-note")) === "n2", "explore: a line cited in the brief links to its note");
+  // The reading order steps through the notes with its arrows.
+  await page.getByRole("button", { name: "Next note" }).click();
+  ok((await page.locator("[data-map-at]").textContent()) === "3 of 3", "explore: → in the reading order goes to the next note");
+  await page.getByRole("button", { name: "Previous note" }).click();
+  ok((await page.locator("[data-map-at]").textContent()) === "2 of 3", "explore: ← goes back a note");
+  // Related on the open file lists the guide.
+  await page.getByRole("button", { name: /^Related/ }).click();
+  ok((await page.getByText("notes here").count()) >= 1, "explore: Related lists the guide on this file");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(700, 500);
   // A narrow window: the tree folds away so the code keeps room, and a note's title is not squeezed.
   await page.setViewportSize({ width: 800, height: 900 });
   await page.waitForTimeout(300);
@@ -583,6 +593,25 @@ await page.getByText(/Removed \d+ item/).waitFor();
 ok(true, "storage cleanup runs from settings");
 await shot("23-storage");
 
+// Back and forward: pages and the files opened on them.
+{
+  await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(projects[0].root + "/package.json")}`);
+  await page.locator(".code-view [data-line]").first().waitFor();
+  await page.getByText("README.md", { exact: true }).first().click();
+  await page.locator('[data-open-file="README.md"]').waitFor();
+  await page.goto(`${url}/p/${pid}/library`);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.waitForURL(/explore/);
+  await page.waitForTimeout(800);
+  const openNow = () => page.locator("[data-open-file]").first().getAttribute("data-open-file");
+  ok((await openNow()) === "README.md", "back returns to the page and the file open there");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.waitForTimeout(800);
+  ok((await openNow()) === "package.json", "back again opens the file before");
+  await page.getByRole("button", { name: "Forward", exact: true }).click();
+  await page.waitForTimeout(800);
+  ok((await openNow()) === "README.md", "forward opens the next file again");
+}
 await page.goto(`${url}/settings`);
 await page.getByText("Model ready: fake").waitFor();
 ok(true, "settings shows the model");

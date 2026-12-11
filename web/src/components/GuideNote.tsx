@@ -34,9 +34,12 @@ export function useGuideCodeLinks(view: GuideView): CodeLinks | undefined {
     current: guide.scope.files.length === 1 ? guide.scope.files[0] : undefined,
     open: (ref, e) => {
       if (embedded && (e.ctrlKey || e.metaKey)) return toEditor({ type: "reveal", path: ref.file, line: ref.from });
-      const near = guide.notes.filter((x) => x.file === ref.file).sort((a, b) => Math.abs(a.line - ref.from) - Math.abs(b.line - ref.from))[0];
+      // A note on (or right by) the cited line: go to the note. Else the line itself, so the code it means shows.
+      const near = guide.notes
+        .filter((x) => x.file === ref.file && !x.asked && Math.abs(x.line - ref.from) <= 2)
+        .sort((a, b) => Math.abs(a.line - ref.from) - Math.abs(b.line - ref.from))[0];
       if (near) return view.jump(near.id);
-      if (guide.scope.files.includes(ref.file)) return view.open(ref.file);
+      if (guide.scope.files.includes(ref.file)) return view.open(ref.file, ref.from);
       if (embedded) return toEditor({ type: "reveal", path: ref.file, line: ref.from });
       nav(`/p/${project.id}/explore?${new URLSearchParams({ open: ref.file, line: String(ref.from) })}`);
     },

@@ -14,6 +14,7 @@ import { NotedCode } from "@/components/NotedCode";
 import { GuideAskLayer } from "@/components/AskOnSelect";
 import { GuideControls, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
+import { useReportFile, useRestoreFile } from "@/lib/history";
 import { FileTree } from "@/components/FileTree";
 import { FolderPicker } from "@/components/FolderPicker";
 import { Split } from "@/components/Split";
@@ -80,6 +81,8 @@ export function ExplorePage() {
     if (files[0]) setOpenFile(files[0]);
     setParams({}, { replace: true });
   }, [pickKey, wantGuide, tree.data, setSelected, setOpenFile, setParams]);
+  useReportFile(openFile);
+  useRestoreFile(setOpenFile);
   const progress = useQuery({ queryKey: ["progress", project.id], queryFn: () => get<FileProgress[]>(`/projects/${project.id}/progress`) });
   const file = useQuery({
     queryKey: ["file", project.id, openFile],
@@ -162,7 +165,7 @@ export function ExplorePage() {
       {openFile ? (
         <>
           <div className="flex items-center gap-2 border-b border-line bg-panel px-4 py-2">
-            <div className="min-w-0 flex-1 truncate font-mono text-[14px]" title={rel(openFile)}>{rel(openFile)}</div>
+            <div className="min-w-0 flex-1 truncate font-mono text-[14px]" title={rel(openFile)} data-open-file={rel(openFile)}>{rel(openFile)}</div>
             {file.data && <Badge>{file.data.lang}</Badge>}
             {levels.get(openFile) && levels.get(openFile) !== "new" && (
               <Badge tone={levels.get(openFile) === "understood" ? "good" : levels.get(openFile) === "stale" ? "warn" : "muted"}>{levels.get(openFile)}</Badge>

@@ -1,13 +1,14 @@
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpen, HelpCircle, Command, Compass, FolderGit2, GitCompare, Home, Layers, Map as MapIcon, Monitor, Moon, Route, Settings, Sun, Sunrise } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, BookOpen, HelpCircle, Command, Compass, FolderGit2, GitCompare, Home, Layers, Map as MapIcon, Monitor, Moon, Route, Settings, Sun, Sunrise } from "lucide-react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { sectionFor } from "@/pages/Help";
 import type { AgentInfo, Card, Project } from "@core/types";
 import { get } from "@/lib/api";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { useZoom } from "@/lib/zoom";
+import { useHistoryNav, useHistoryRecorder } from "@/lib/history";
 import { Palette, ShortcutHelp } from "./Palette";
 import { JobsStatus } from "./Activity";
 
@@ -80,6 +81,7 @@ export function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useHistoryRecorder();
   const modelText = ready === undefined ? "checking model" : ready ? "model ready" : "model off";
   return (
     <div className="flex h-full flex-col">
@@ -88,6 +90,7 @@ export function Shell() {
           <NavLink to="/" className="grid h-12 place-items-center" title="cognitune: projects" aria-label="cognitune: projects">
             <Logo className="h-6 w-6" />
           </NavLink>
+          <BackForward />
           {pid ? (
             <>
               <NavItem to={`/p/${pid}/today`} icon={<Sunrise className="h-6 w-6" strokeWidth={1.5} />} label="Today" />
@@ -149,6 +152,18 @@ export function Shell() {
         />
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+    </div>
+  );
+}
+
+/** Back and forward through pages and the files opened on them (Alt+← / Alt+→). */
+function BackForward() {
+  const nav = useHistoryNav();
+  const btn = "grid h-6 w-5 place-items-center rounded text-muted hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="-mt-1 mb-1 flex justify-center gap-0.5">
+      <button className={btn} disabled={!nav.back} onClick={() => nav.go(-1)} title="Back to the last page or file (Alt+←)" aria-label="Back"><ArrowLeft className="h-3.5 w-3.5" /></button>
+      <button className={btn} disabled={!nav.forward} onClick={() => nav.go(1)} title="Forward (Alt+→)" aria-label="Forward"><ArrowRight className="h-3.5 w-3.5" /></button>
     </div>
   );
 }

@@ -120,7 +120,9 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
  * `fullPatch` is the same diff with the whole file as context: it gives the colours, and with
  * `whole` it is what is shown.
  */
-export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle, bars, onAsk, askBusy }: {
+export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle, bars, onAsk, askBusy, focus }: {
+  /** A line (new side) a code link went to: scrolled to and marked once it is drawn; `n` is new per click. */
+  focus?: { line: number; n: number };
   patch: string; fullPatch?: string; whole?: boolean; mode: "split" | "unified"; lang?: string;
   /** Guide notes for this file; each is drawn under its line. */
   notes?: GuideNote[];
@@ -139,6 +141,18 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
   const changed = useMemo(() => parsePatch(patch), [patch]);
   const full = useMemo(() => (fullPatch ? parsePatch(fullPatch) : null), [fullPatch]);
   const rows = whole && full ? full : changed;
+  // The whole file may still be loading when a link asks for a line: try again each time the rows change.
+  const done = useRef(0);
+  useEffect(() => {
+    if (!focus || done.current === focus.n) return;
+    const row = [...document.querySelectorAll<HTMLElement>(`[data-new="${focus.line}"]`)].find((e) => !e.closest(".guide-note"));
+    if (!row) return;
+    done.current = focus.n;
+    row.scrollIntoView({ block: "center" });
+    row.classList.add("focus-flash");
+    const t = setTimeout(() => row.classList.remove("focus-flash"), 1800);
+    return () => clearTimeout(t);
+  }, [focus, rows]);
   const lines = useHighlightedLines(full ?? changed, lang);
   const html = (r: Row) => (r.kind === "del" ? lines.old.get(r.left!) : lines.new.get(r.right!));
   // shiki's defaultColor:false output needs a ".shiki" ancestor for its light/dark CSS vars to

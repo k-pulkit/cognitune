@@ -1,6 +1,6 @@
 import { useState } from "react";
 import clsx from "clsx";
-import { AlertTriangle, BookOpen, MessagesSquare, RefreshCw } from "lucide-react";
+import { AlertTriangle, BookOpen, ChevronLeft, ChevronRight, MessagesSquare, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
 import { useJob } from "@/lib/api";
@@ -264,9 +264,18 @@ function GuideMap({ view, guide }: { view: GuideView; guide: GuideRead }) {
   const { rel } = useProject();
   const route = inRoute(guide);
   if (route.length < 2) return null;
+  // The note last gone to (a click here, a link, ← →); before any, → starts at the first one.
+  const at = route.findIndex((x) => x.id === view.current);
+  const go = (i: number) => view.jump(route[Math.max(0, Math.min(route.length - 1, i))].id);
+  const step = "grid h-6 w-6 place-items-center rounded text-muted hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
   return (
     <section data-guide-map>
-      <div className="label">Reading order</div>
+      <div className="flex items-center gap-1">
+        <div className="label !mb-0 flex-1">Reading order</div>
+        <button className={step} disabled={at <= 0} onClick={() => go(at - 1)} title="Previous note" aria-label="Previous note"><ChevronLeft className="h-4 w-4" /></button>
+        <span className="min-w-[3.5rem] text-center text-[12px] tabular-nums text-muted" data-map-at>{at < 0 ? `${route.length} notes` : `${at + 1} of ${route.length}`}</span>
+        <button className={step} disabled={at >= route.length - 1} onClick={() => go(at + 1)} title="Next note" aria-label="Next note"><ChevronRight className="h-4 w-4" /></button>
+      </div>
       <ol>
         {route.map((x, i) => {
           const prev = route[i - 1];
@@ -275,7 +284,7 @@ function GuideMap({ view, guide }: { view: GuideView; guide: GuideRead }) {
             <li key={x.id}>
               {why && <div className="ml-[22px] border-l border-line py-0.5 pl-3 text-[11.5px] italic text-muted">{why}</div>}
               <button
-                className={clsx("flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-raised", view.only && x.weight !== view.only && "opacity-40")}
+                className={clsx("flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-raised", view.only && x.weight !== view.only && "opacity-40", i === at && "bg-accent/10")}
                 title={`${rel(x.file)}:${x.line}`} onClick={() => view.jump(x.id)} data-map-note={x.id}
               >
                 <span className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", WEIGHT_TONE[x.weight].dot)} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import type { DiffFile, DiffSpec, GitRepo } from "@core/types";
 import { get } from "@/lib/api";
 import { langOf } from "@/lib/path";
 import { load, save, useProject } from "@/lib/project";
+import { useReportFile, useRestoreFile } from "@/lib/history";
 import { ActionPanel } from "@/components/ActionPanel";
 import { Combobox, type ComboOption } from "@/components/Combobox";
 import { DiffView } from "@/components/DiffView";
@@ -135,9 +136,9 @@ export function ChangesPage() {
     const prev = seen.current;
     const picks = wantPicks.current;
     wantPicks.current = null;
-    // A guide's link whose files are all gone from this diff (committed since, say): show the guide over
-    // the files themselves, in Explore. Its notes go to the lines that still have their text.
-    if (picks && pin && !paths.some((f) => picks.has(f))) {
+    // A guide's link with files no longer in this diff (committed since, say): show the guide over all its
+    // files in Explore, not over the few still here. Its notes go to the lines that still have their text.
+    if (picks && pin && ![...picks].every((f) => paths.includes(f))) {
       const q = new URLSearchParams([...[...picks].map((f) => ["pick", f]), ["do", "guide"], ["guide", pin]]);
       navigate(`/p/${project.id}/explore?${q}`, { replace: true });
       return;
@@ -164,6 +165,8 @@ export function ChangesPage() {
     save(saveKey, s);
   }, [saveKey, spec, active, picked, extra, mode, whole]);
 
+  useReportFile(active);
+  useRestoreFile(setActive);
   const activeFile = useMemo(() => files.find((f) => f.path === active), [files, active]);
   // The open file again with every line as context: the whole-file view, and colours that know
   // where strings and docstrings start even when they start above a change.
@@ -176,7 +179,15 @@ export function ChangesPage() {
   const byPath = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
   // The guide covers the ticked files of this diff. `dataUpdatedAt` makes it look again when the diff is reloaded.
   const guideFiles = useMemo(() => files.filter((f) => picked.has(f.path)).map((f) => f.path), [files, picked]);
-  const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, setActive, pin);
+  // A code link in a note opens its line in the whole file: the line may be outside the changed parts.
+  const [focus, setFocus] = useState<{ line: number; n: number }>();
+  const openAt = useCallback((file: string, line?: number) => {
+    setActive(file);
+    if (!line) return;
+    setWhole(true);
+    setFocus({ line, n: Date.now() });
+  }, []);
+  const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, openAt, pin);
   const guideLinks = useGuideCodeLinks(guide);
   const codeBox = useRef<HTMLDivElement>(null);
   const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, files.map((f) => f.path)) : []), [spec.repo, files]);
@@ -300,7 +311,7 @@ export function ChangesPage() {
         <GuideAskLayer view={guide} root={codeBox} file={activeFile?.path} />
         <GuideLinks.Provider value={guideLinks}>
         {activeFile ? <DiffView patch={activeFile.patch} fullPatch={fullPatch} whole={whole} mode={mode} lang={langOf(activeFile.path)} notes={guide.notesIn(activeFile.path)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
-          bars={guide.bars(activeFile.path)} onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy} /> : <Empty title="Pick a file" />}
+          bars={guide.bars(activeFile.path)} onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy} focus={focus} /> : <Empty title="Pick a file" />}
         </GuideLinks.Provider>
       </div>
     </div>

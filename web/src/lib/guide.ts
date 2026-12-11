@@ -205,8 +205,10 @@ export interface GuideView {
   flash?: { id: string; n: number };
   /** Go to a note: open its file, turn the notes on, unfold it. The note scrolls itself into view. */
   jump: (id: string) => void;
-  /** Open a file in the code pane (no note needed). */
-  open: (file: string) => void;
+  /** The note last gone to (kept after its mark fades), for ← → in the reading order. */
+  current?: string;
+  /** Open a file in the code pane (no note needed), at a line when given. */
+  open: (file: string, line?: number) => void;
   /** Per file: how many notes, and the highest weight among them. */
   counts: Map<string, { count: number; top: GuideWeight }>;
   /** The legend's filter: show only notes of this weight, or all when null. */
@@ -244,7 +246,7 @@ export interface GuideAsk {
  * Everything a page needs to show a guide over its own file view. `open` is the page's way to
  * bring a file on screen; the rest is the same wherever notes are drawn.
  */
-export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp: unknown, open: (file: string) => void, pin?: string | null): GuideView {
+export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp: unknown, open: (file: string, line?: number) => void, pin?: string | null): GuideView {
   const ctl = useGuide(files, diff, stamp, pin);
   const guide = ctl.guide;
   const folds = useFolds(guide);
@@ -257,6 +259,7 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     setOnly(null);
   }
   const [flash, setFlash] = useState<{ id: string; n: number }>();
+  const [current, setCurrent] = useState<string>();
   useEffect(() => {
     if (!flash) return;
     // The mark is a pointer, not a state: it goes away again.
@@ -292,6 +295,7 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     folds.open(n);
     open(n.file);
     setFlash({ id, n: Date.now() });
+    setCurrent(id);
   };
   const { project } = useProject();
   const askJob = useJob();
@@ -329,7 +333,7 @@ export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp:
     !shown || !file ? [] : visible.filter((n) => n.file === file && n.asked?.lines && !folds.isFolded(n)).map((n) => ({ side: n.side, from: n.asked!.lines![0], to: n.asked!.lines![1] }));
   return {
     ask, bars,
-    ctl, folds, shown, setShown, flash, jump, open, counts, only, setOnly, weightCounts,
+    ctl, folds, shown, setShown, flash, jump, current, open, counts, only, setOnly, weightCounts,
     notesIn: (file) => (shown && file ? byFile.get(file) : undefined),
     visible,
     anyOpen: visible.some((n) => !folds.isFolded(n)),

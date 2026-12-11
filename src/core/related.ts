@@ -1,11 +1,15 @@
 import type { Store } from "./store.js";
 import type { RelatedItem } from "./types.js";
 
-/** Everything made for one file (lenses, quizzes, walks, practice, hunts, teach-backs, threads, cards, notes), newest first. */
+/** Everything made for one file (guides, lenses, quizzes, walks, practice, hunts, teach-backs, threads, cards, notes), newest first. */
 export function relatedTo(store: Store, pid: string, file: string): RelatedItem[] {
   const has = (files: (string | undefined)[] = []) => files.includes(file);
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const out: RelatedItem[] = [
+    ...store.list(pid, "guides").filter((g) => has(g.scope.files)).map((g) => {
+      const here = g.notes.filter((n) => n.file === file && !n.asked).length;
+      return { kind: "guide" as const, id: g.id, title: g.title, createdAt: g.createdAt, note: `${here} note${here === 1 ? "" : "s"} here` };
+    }),
     ...store.list(pid, "lenses").filter((l) => has(l.files)).map((l) => ({ kind: "lens" as const, id: l.id, title: l.title, createdAt: l.createdAt, note: l.kind })),
     ...store.list(pid, "quizzes").filter((q) => has(q.files)).map((q) => ({
       kind: "quiz" as const, id: q.id, title: q.title, createdAt: q.createdAt,

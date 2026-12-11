@@ -142,7 +142,7 @@ export interface Lens {
 
 /** Something made for a file (a lens, quiz, walk...), for the "Related" list beside an open file. */
 export interface RelatedItem {
-  kind: "lens" | "quiz" | "walk" | "practice" | "hunt" | "teachback" | "tutor" | "card" | "note";
+  kind: "guide" | "lens" | "quiz" | "walk" | "practice" | "hunt" | "teachback" | "tutor" | "card" | "note";
   id: string;
   title: string;
   createdAt: string;

@@ -101,6 +101,8 @@ body {
 }
 /* The lines an open "you asked" note is about. */
 .code-view .line.asked-bar, .asked-bar { background: rgb(var(--accent) / 0.07); box-shadow: inset 3px 0 0 rgb(var(--accent) / 0.7); }
+/* The line a code link went to, marked for a moment. */
+.focus-flash { background: rgb(var(--accent) / 0.2) !important; box-shadow: inset 3px 0 0 rgb(var(--accent)); transition: background 0.4s; }
 .code-view .line.hl { background: rgb(var(--accent) / 0.16); box-shadow: inset 3px 0 0 rgb(var(--accent)); }
 .code-view .line.note::after { content: "\25CF"; margin-left: 10px; color: rgb(var(--warn)); font-size: 9px; vertical-align: middle; }
 .code-view .line.marked { background: rgb(var(--bad) / 0.12); box-shadow: inset 3px 0 0 rgb(var(--bad)); }

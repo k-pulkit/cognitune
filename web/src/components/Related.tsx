@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Bug, Compass, Footprints, GraduationCap, Hammer, Layers, Library, ListChecks, MessageCircleQuestion, StickyNote } from "lucide-react";
+import { Bug, Compass, MessagesSquare, Footprints, GraduationCap, Hammer, Layers, Library, ListChecks, MessageCircleQuestion, StickyNote } from "lucide-react";
 import type { RelatedItem } from "@core/types";
 import { get, relTime } from "@/lib/api";
 import { useProject } from "@/lib/project";
@@ -10,14 +10,14 @@ import { useDismiss } from "@/lib/useDismiss";
 import { screenScale } from "@/lib/zoom";
 
 const ICON: Record<RelatedItem["kind"], typeof Compass> = {
-  lens: Compass, quiz: ListChecks, walk: Footprints, practice: Hammer, hunt: Bug, teachback: GraduationCap,
+  guide: MessagesSquare, lens: Compass, quiz: ListChecks, walk: Footprints, practice: Hammer, hunt: Bug, teachback: GraduationCap,
   tutor: MessageCircleQuestion, card: Layers, note: StickyNote,
 };
 const PAGE: Partial<Record<RelatedItem["kind"], string>> = {
-  lens: "lens", quiz: "quiz", walk: "walk", practice: "practice", hunt: "hunt", teachback: "teach", tutor: "tutor",
+  guide: "guide", lens: "lens", quiz: "quiz", walk: "walk", practice: "practice", hunt: "hunt", teachback: "teach", tutor: "tutor",
 };
 const TAB: Record<RelatedItem["kind"], string> = {
-  lens: "lenses", quiz: "quizzes", walk: "walks", practice: "practice", hunt: "hunts", teachback: "teachbacks", tutor: "threads", card: "cards", note: "notes",
+  guide: "guides", lens: "lenses", quiz: "quizzes", walk: "walks", practice: "practice", hunt: "hunts", teachback: "teachbacks", tutor: "threads", card: "cards", note: "notes",
 };
 
 /** The Library, showing only what was made for this file. */
