@@ -21,6 +21,8 @@ export interface GuideMake extends GuideReq {
   depth?: GuideDepth;
   /** Update this older guide of the selection: keep its notes in unchanged files, ask only about the rest. */
   update?: string;
+  /** Lookup only: the guide a link opened, shown even when the selection is not exactly its own. */
+  pin?: string;
 }
 
 /** A guide is one model call: above these sizes the notes get vague and the reply slow. */
@@ -67,12 +69,15 @@ export function guideKey(project: Project, req: GuideReq): string {
 }
 
 /** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
-export function findGuide(store: Store, project: Project, req: GuideReq): GuideFound {
+export function findGuide(store: Store, project: Project, req: GuideReq, pin?: string): GuideFound {
   const key = guideKey(project, req);
   const newest = (gs: Guide[]) => gs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
   const all = store.list(project.id, "guides");
   const hit = newest(all.filter((g) => g.scope.key === key));
-  if (hit) return { key, guide: normalizeGuide(hit) };
+  // `pin`: the guide a link opened (the Library, Activity). It wins over another guide for this selection.
+  const pinned = pin ? store.get(project.id, "guides", pin) : undefined;
+  if (hit && (!pinned || hit.id === pinned.id)) return { key, guide: normalizeGuide(hit) };
+  if (pinned?.scope.key === key) return { key, guide: normalizeGuide(pinned) };
   const ws = new Workspace(project);
   // A guide's scope holds only the files it could put notes on (not binary or unchanged ones), so the
   // selection is compared the same way. Only the line reader is used; the model's code text is not.
@@ -83,6 +88,10 @@ export function findGuide(store: Store, project: Project, req: GuideReq): GuideF
     source = undefined; // too big now, or no text: an older guide still shows, with every note hidden
   }
   const files = source?.files ?? pickedFiles(ws, req);
+  if (pinned && covers(pinned, files, req.diff)) {
+    return { key, guide: null, older: { ...olderGuide(normalizeGuide(pinned), source), pinned: !sameSelection(pinned, files, req.diff) } };
+  }
+  if (hit) return { key, guide: normalizeGuide(hit) }; // the linked guide does not fit this selection
   const old = newest(all.filter((g) => sameSelection(g, files, req.diff)));
   return { key, guide: null, older: old ? olderGuide(normalizeGuide(old), source) : undefined };
 }
@@ -92,7 +101,20 @@ export interface GuideFound {
   key: string;
   guide: Guide | null;
   /** A guide for the same selection made before the code changed: only the notes whose line is still there. */
-  older?: { guide: Guide; hidden: number };
+  older?: { guide: Guide; hidden: number; pinned?: boolean };
+}
+
+/**
+ * A linked guide can show over this selection: every ticked file is one of its files, and a diff is its
+ * own diff. Plain files show any guide of theirs, a diff guide too (its change committed since): notes
+ * go to the lines that still have their text.
+ */
+function covers(g: Guide, files: string[], diff: DiffSpec | undefined): boolean {
+  const mine = new Set(g.scope.files);
+  if (!files.length || !files.every((f) => mine.has(f))) return false;
+  if (!diff) return true;
+  const a = g.scope.kind === "diff" ? g.scope.diff : undefined;
+  return !!a && a.base === diff.base && a.head === diff.head && (a.repo ?? "") === (diff.repo ?? "");
 }
 
 /** The same files, and for a diff the same repo, From and To as the reader typed them; the code may differ. */

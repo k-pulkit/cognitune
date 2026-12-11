@@ -278,6 +278,14 @@ await shot("9-changes");
     await page.goto(`${url}/p/${pid}/library?tab=lenses`);
     await page.waitForLoadState("networkidle");
     ok((await page.getByText(lensTitle, { exact: true }).count()) === 0, "a lens made from a guide is not listed on its own");
+    // The tile opens the guide in its own diff even after the ticks there changed (here: all unticked).
+    await page.goto(`${url}/p/${pid}/library?tab=guides`);
+    await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [`cognitune.changes.${pid}`, JSON.stringify({ repo: repoPath, refs: { [repoPath]: pair }, mode: "unified", view: { key: `${repoPath}|${pair.base}|${pair.head}`, active: null, picked: [], paths: [], extra: [] } })]);
+    await tile.first().locator("a").first().click();
+    await page.waitForURL(/\/changes/);
+    await notes.first().waitFor({ timeout: 15000 });
+    ok((await notes.count()) === 3, "a Library guide tile ticks the guide's files and shows that guide");
+    await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
     await page.goto(`${url}/p/${pid}/library?tab=guides`);
     await tile.first().getByTitle("Delete this guide and its lens").click();
     await tile.first().getByRole("button", { name: "Delete", exact: true }).click();

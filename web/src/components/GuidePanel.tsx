@@ -23,7 +23,7 @@ export function GuidePanel({ view, diff, onSetFiles }: { view: GuideView; diff?:
     <>
       {g.guide ? (
         <>
-          {g.stale && <StaleNotice guide={g.guide} hidden={g.stale.hidden} ctl={g} />}
+          {g.stale && <StaleNotice guide={g.guide} hidden={g.stale.hidden} pinned={!!g.stale.pinned} ctl={g} />}
           <section data-guide-summary>
             <div className="label">What this {diff ? "change" : "code"} does</div>
             <div className="text-[15px] font-semibold leading-snug">{g.guide.title}</div>
@@ -129,7 +129,20 @@ function MakeForm({ g, diff, carried, onSetFiles }: {
 }
 
 /** The guide was made for older code: say so, count the hidden notes, offer to make it again. */
-function StaleNotice({ guide, hidden, ctl }: { guide: GuideRead; hidden: number; ctl: GuideCtl }) {
+function StaleNotice({ guide, hidden, pinned, ctl }: { guide: GuideRead; hidden: number; pinned: boolean; ctl: GuideCtl }) {
+  // Opened from a link over fewer files than its own (its change committed, or files untick): no Update,
+  // which would remake it for this smaller selection.
+  if (pinned) {
+    return (
+      <section className="rounded-lg border border-line bg-raised p-3 text-[13px]" data-guide-stale="pinned">
+        <div className="font-medium">Opened from a link</div>
+        <p className="mt-1 text-muted">
+          Shown over the files you can see here.{" "}
+          {hidden === 0 ? "Every note is shown." : `${hidden} ${hidden === 1 ? "note is" : "notes are"} hidden: ${hidden === 1 ? "its file is" : "their files are"} not ticked, or ${hidden === 1 ? "its line" : "their lines"} changed.`}
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="rounded-lg border border-warn/50 bg-warn/10 p-3 text-[13px]" data-guide-stale>
       <div className="flex items-center gap-1.5 font-medium text-warn">

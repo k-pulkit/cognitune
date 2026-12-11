@@ -666,6 +666,36 @@ describe("guide key and routes", () => {
     expect(findGuide(store, project, { files: [f("a.ts"), f("b.ts")], diff: { base: "main", head: "" } }).older).toBeUndefined();
   });
 
+  it("a pinned guide (a link from the Library) shows over part of its files, or its files after a commit", async () => {
+    const learn = new Learn(store, new FakeAgent());
+    edit("a.ts", "a1\nA2\na3\na4\n");
+    edit("b.ts", "b1\nB2\nb3\n");
+    g("add", ".");
+    const staged = { base: "HEAD", head: "STAGED" };
+    const made = await learn.guide(project, { files: [f("a.ts"), f("b.ts")], diff: staged });
+    expect(made.scope.files.sort()).toEqual([f("a.ts"), f("b.ts")]);
+    // Unpinned, only a.ts ticked is another selection: nothing to show.
+    expect(findGuide(store, project, { files: [f("a.ts")], diff: staged }).older).toBeUndefined();
+    // Pinned: the guide shows, with b.ts's notes hidden, and says it is not its own selection.
+    const part = findGuide(store, project, { files: [f("a.ts")], diff: staged }, made.id);
+    expect(part.older?.guide.id).toBe(made.id);
+    expect(part.older?.pinned).toBe(true);
+    expect(part.older?.guide.notes.every((n) => n.file === f("a.ts"))).toBe(true);
+    expect(part.older?.hidden).toBe(made.notes.filter((n) => n.file === f("b.ts")).length);
+    // Its exact selection, pinned: the guide itself, not "older".
+    expect(findGuide(store, project, { files: [f("a.ts"), f("b.ts")], diff: staged }, made.id).guide?.id).toBe(made.id);
+    // Committed: the staged diff is empty, the files themselves show the guide (notes found by their text).
+    g("commit", "-qm", "staged work");
+    const files = findGuide(store, project, { files: [f("a.ts"), f("b.ts")] }, made.id);
+    expect(files.older?.guide.id).toBe(made.id);
+    // Only a note on a removed line has nowhere to go in the file as it is now.
+    expect(files.older?.hidden).toBe(made.notes.filter((n) => n.side === "old").length);
+    expect(files.older?.guide.notes.length).toBeGreaterThan(0);
+    // A file outside the guide, or another diff, does not take the pin.
+    expect(findGuide(store, project, { files: [f("a.ts"), f("c.ts")] }, made.id).older).toBeUndefined();
+    expect(findGuide(store, project, { files: [f("a.ts")], diff: { base: "main", head: "" } }, made.id).older).toBeUndefined();
+  });
+
   it("a note whose line moved follows its text; Update asks the model only about changed files", async () => {
     const prompts: string[] = [];
     const fake = new FakeAgent();

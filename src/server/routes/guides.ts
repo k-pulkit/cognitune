@@ -46,13 +46,14 @@ export function guidesRoutes(ctx: RouteCtx): void {
   /** The selection, and how to write the guide (find ignores the second part). */
   const guideReq = async (c: Context): Promise<GuideMake> => {
     const raw = await body<unknown>(c);
-    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown; steer?: unknown; depth?: unknown; update?: unknown };
+    const b = (raw && typeof raw === "object" ? raw : {}) as { files?: unknown; diff?: unknown; steer?: unknown; depth?: unknown; update?: unknown; pin?: unknown };
     const files = Array.isArray(b.files) ? b.files.filter((f): f is string => typeof f === "string") : [];
     if (!files.length) throw new UserError("pick at least one file");
     const how = {
       steer: typeof b.steer === "string" ? b.steer : undefined,
       depth: depthOf(b.depth),
       update: typeof b.update === "string" && b.update ? b.update : undefined,
+      pin: typeof b.pin === "string" && b.pin ? b.pin : undefined,
     };
     if (b.diff === undefined || b.diff === null) return { files, diff: undefined, ...how };
     // A diff that is half there must not quietly turn into a guide of whole files.
@@ -63,7 +64,8 @@ export function guidesRoutes(ctx: RouteCtx): void {
   /** The saved guide for a selection, if the code is still the same: no model call. */
   api.post("/projects/:pid/guides/find", async (c) => {
     const p = project(c);
-    const found = findGuide(store, p, await guideReq(c));
+    const req = await guideReq(c);
+    const found = findGuide(store, p, req, req.pin);
     const view = (g: Guide) => guideView(g, linkedLens(store, p.id, g.id));
     return c.json({ ...found, guide: found.guide && view(found.guide), older: found.older && { ...found.older, guide: view(found.older.guide) } });
   });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, GitCompare } from "lucide-react";
@@ -76,6 +76,9 @@ export function ChangesPage() {
   const wantRefs = params.has("base") ? { base: params.get("base")!, head: params.get("head") ?? "" } : undefined;
   /** Files to tick once the diff they belong to has loaded, instead of ticking every file. */
   const wantPicks = useRef<Set<string> | null>(params.has("pick") ? new Set(params.getAll("pick")) : null);
+  /** ?guide=<id>: the guide the link opened, shown even if the diff now holds only some of its files. */
+  const [pin, setPin] = useState(() => params.get("guide"));
+  const navigate = useNavigate();
   const [spec, setSpec] = useState<DiffSpec>(() => {
     const repo = wantRepo || saved.current.repo;
     return { repo, ...(wantRefs ?? (repo && !wantRepo ? refsOf(repo) : NEW_REFS)) };
@@ -102,6 +105,7 @@ export function ChangesPage() {
   useEffect(() => {
     if (!wantRepo && !wantRefs) return;
     if (params.has("pick")) wantPicks.current = new Set(params.getAll("pick"));
+    setPin(params.get("guide"));
     const repoPath = wantRepo ?? spec.repo;
     if (wantRefs) setSpec({ repo: repoPath, ...wantRefs });
     else if (repoPath) pickRepo(repoPath, true);
@@ -131,7 +135,14 @@ export function ChangesPage() {
     const prev = seen.current;
     const picks = wantPicks.current;
     wantPicks.current = null;
-    // None of the wanted files are in this diff any more (committed since, say): the usual rule.
+    // A guide's link whose files are all gone from this diff (committed since, say): show the guide over
+    // the files themselves, in Explore. Its notes go to the lines that still have their text.
+    if (picks && pin && !paths.some((f) => picks.has(f))) {
+      const q = new URLSearchParams([...[...picks].map((f) => ["pick", f]), ["do", "guide"], ["guide", pin]]);
+      navigate(`/p/${project.id}/explore?${q}`, { replace: true });
+      return;
+    }
+    // None of the wanted files are in this diff any more: the usual rule.
     if (picks && paths.some((f) => picks.has(f))) setPicked(new Set(paths.filter((f) => picks.has(f))));
     else if (prev.key === key) setPicked((p) => new Set(paths.filter((f) => p.has(f) || !prev.paths.has(f))));
     else setPicked(new Set(paths));
@@ -165,7 +176,7 @@ export function ChangesPage() {
   const byPath = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
   // The guide covers the ticked files of this diff. `dataUpdatedAt` makes it look again when the diff is reloaded.
   const guideFiles = useMemo(() => files.filter((f) => picked.has(f.path)).map((f) => f.path), [files, picked]);
-  const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, setActive);
+  const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, setActive, pin);
   const guideLinks = useGuideCodeLinks(guide);
   const codeBox = useRef<HTMLDivElement>(null);
   const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, files.map((f) => f.path)) : []), [spec.repo, files]);

@@ -53,12 +53,18 @@ export function ExplorePage() {
   // (as the tree lists them, so ignored files stay out); the picks replace the ticked files.
   const picks = params.getAll("pick");
   const pickKey = picks.join("\n");
+  // ?guide=<id> (with the picks): a guide's own link. It shows that guide even when the selection rebuilt
+  // here is not exactly its own (see findGuide). Kept until another link replaces it.
+  const wantGuide = params.get("guide");
+  const [pin, setPin] = useState(wantGuide);
   useEffect(() => {
     if (!pickKey || !tree.data) return;
     const want = new Set(pickKey.split("\n"));
     const files: string[] = [];
+    const found = new Set<string>();
     const walk = (nodes: TreeNode[], inside: boolean) => {
       for (const n of nodes) {
+        if (want.has(n.path)) found.add(n.path);
         const hit = inside || want.has(n.path);
         if (n.kind === "file") {
           if (hit) files.push(n.path);
@@ -66,10 +72,14 @@ export function ExplorePage() {
       }
     };
     walk(tree.data, false);
+    // Not in the tree: a big project's tree stops at a cap, so a deep file can be missing from it. The
+    // server checks every path anyway.
+    for (const f of want) if (!found.has(f)) files.push(f);
+    setPin(wantGuide);
     setSelected(files.slice(0, MAX_PICK));
     if (files[0]) setOpenFile(files[0]);
     setParams({}, { replace: true });
-  }, [pickKey, tree.data, setSelected, setOpenFile, setParams]);
+  }, [pickKey, wantGuide, tree.data, setSelected, setOpenFile, setParams]);
   const progress = useQuery({ queryKey: ["progress", project.id], queryFn: () => get<FileProgress[]>(`/projects/${project.id}/progress`) });
   const file = useQuery({
     queryKey: ["file", project.id, openFile],
@@ -86,7 +96,7 @@ export function ExplorePage() {
   const context = selected.length ? selected : openFile ? [openFile] : [];
   const ticked = openFile ? selected.includes(openFile) : false;
   // A guide covers what the other tiles use. The open file's text loading again means it may have changed.
-  const guide = useGuideView(context, undefined, file.dataUpdatedAt, setOpenFile);
+  const guide = useGuideView(context, undefined, file.dataUpdatedAt, setOpenFile, pin);
   const guideLinks = useGuideCodeLinks(guide);
 
   const left = (

@@ -12,8 +12,11 @@ export interface GuideCtl {
    * before the code changed (then `stale` is set), else null.
    */
   guide: GuideRead | null;
-  /** Set when `guide` was made for older code: how many of its notes are hidden because their line changed. */
-  stale: { hidden: number } | null;
+  /**
+   * Set when `guide` was made for older code: how many of its notes are hidden because their line changed.
+   * `pinned`: a link opened it over a selection that is not exactly its own (some of its files are not ticked).
+   */
+  stale: { hidden: number; pinned?: boolean } | null;
   loading: boolean;
   busy: boolean;
   elapsed: number;
@@ -28,12 +31,17 @@ export interface GuideCtl {
   files: string[];
 }
 
-/** The page that shows a guide in its own selection: the diff in Changes, or the files in Explore. */
-export function guideHref(projectId: string, g: Guide): string {
+/**
+ * The page that shows a guide in its own selection: the diff in Changes, or the files in Explore (`asFiles`:
+ * a diff guide over its files, when its change is no longer in that diff). `guide=` pins it, so the page
+ * shows this guide even when the selection it can rebuild is not exactly the guide's own.
+ */
+export function guideHref(projectId: string, g: Guide, asFiles = false): string {
   const q = new URLSearchParams();
   for (const f of g.scope.picked ?? g.scope.files) q.append("pick", f);
   q.set("do", "guide");
-  if (g.scope.kind === "files") return `/p/${projectId}/explore?${q}`;
+  q.set("guide", g.id);
+  if (g.scope.kind === "files" || asFiles) return `/p/${projectId}/explore?${q}`;
   const d = g.scope.diff;
   if (d.repo) q.set("repo", d.repo);
   q.set("base", d.base);
@@ -59,13 +67,13 @@ export const DEPTHS: { value: GuideDepth; label: string; title: string }[] = [
  * `stamp` changes when the code on screen may have changed (the diff was loaded again), so the
  * lookup runs again and a guide for older code stops showing.
  */
-export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unknown): GuideCtl {
+export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unknown, pin?: string | null): GuideCtl {
   const { project } = useProject();
   const base = `/projects/${project.id}`;
   const job = useJob();
   const find = useQuery({
-    queryKey: ["guide-find", project.id, files, diff ?? null, stamp],
-    queryFn: () => post<{ key: string; guide: GuideRead | null; older?: { guide: GuideRead; hidden: number } }>(`${base}/guides/find`, { files, diff }),
+    queryKey: ["guide-find", project.id, files, diff ?? null, stamp, pin ?? null],
+    queryFn: () => post<{ key: string; guide: GuideRead | null; older?: { guide: GuideRead; hidden: number; pinned?: boolean } }>(`${base}/guides/find`, { files, diff, pin: pin ?? undefined }),
     enabled: files.length > 0,
     // The last answer stays up while the same selection is looked up again (a refresh, "Make again"),
     // so notes do not blink. Another selection starts empty: its lines are not the ones the old
@@ -80,7 +88,7 @@ export function useGuide(files: string[], diff: DiffSpec | undefined, stamp: unk
   );
   return {
     guide: files.length ? find.data?.guide ?? find.data?.older?.guide ?? null : null,
-    stale: files.length && !find.data?.guide && find.data?.older ? { hidden: find.data.older.hidden } : null,
+    stale: files.length && !find.data?.guide && find.data?.older ? { hidden: find.data.older.hidden, pinned: find.data.older.pinned } : null,
     loading: find.isLoading,
     busy: job.busy,
     elapsed: job.elapsed,
@@ -236,8 +244,8 @@ export interface GuideAsk {
  * Everything a page needs to show a guide over its own file view. `open` is the page's way to
  * bring a file on screen; the rest is the same wherever notes are drawn.
  */
-export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp: unknown, open: (file: string) => void): GuideView {
-  const ctl = useGuide(files, diff, stamp);
+export function useGuideView(files: string[], diff: DiffSpec | undefined, stamp: unknown, open: (file: string) => void, pin?: string | null): GuideView {
+  const ctl = useGuide(files, diff, stamp, pin);
   const guide = ctl.guide;
   const folds = useFolds(guide);
   const [shown, setShown] = useState(true);
