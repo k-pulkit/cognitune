@@ -58,3 +58,4 @@
 - [2026-12-11 01:10] note: Release 0.10.0 (big guides read by the agent, refine the selection, Phase 4 cleanup fixes) on the user's word; commit cdfb922, tag v0.10.0 pushed.
 - [2026-12-11 10:42] plan: (user) Phase 5 added: one build step for VS Code-like default text sizes and separate UI, code and notes sizes in Settings.
 - [2026-12-11 10:55] code: Phase 5/Step 1 [build] done: 100% renders 1.1x, Settings gets interface, code and notes sizes, code follows VS Code editor.fontSize; 179 tests, smoke ok; mode loop; bug review 5 fixed, 2 left (breakpoints, first-load shift).
+- [2026-12-11 11:20] bugfix: Library guide links pin the guide (shown over part of its files, committed staged guides open in Explore, picks outside the capped tree kept); 180 tests, smoke ok; checked on a copy of real data.
