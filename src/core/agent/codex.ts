@@ -14,6 +14,11 @@ import { agentHome, runCli } from "./cli.js";
 export class CodexCliAgent implements Agent {
   readonly name = "Codex CLI";
 
+  /** Runs with read-only tools on the project folder. */
+  canRead(): boolean {
+    return true;
+  }
+
   constructor(
     private readonly command: string,
     private readonly model: string,
@@ -25,7 +30,7 @@ export class CodexCliAgent implements Agent {
     const args = ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--cd", agentHome(), "--output-last-message", out];
     if (this.model) args.push("--model", this.model);
     args.push("-");
-    const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: `${req.system}\n\nThe project folder is ${req.cwd}. File paths in this task are relative to it.\n\n---\n\n${req.prompt}`, timeoutMs: this.timeoutMs });
+    const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: `${req.system}\n\nThe project folder is ${req.cwd}. File paths in this task are relative to it.\n\n---\n\n${req.prompt}`, timeoutMs: req.timeoutMs ?? this.timeoutMs });
     try {
       return readFileSync(out, "utf8");
     } catch {

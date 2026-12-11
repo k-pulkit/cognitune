@@ -10,6 +10,11 @@ import { agentHome, runCli } from "./cli.js";
  */
 export class ClaudeCliAgent implements Agent {
   readonly name = "Claude Code CLI";
+
+  /** Runs with read-only tools on the project folder. */
+  canRead(): boolean {
+    return true;
+  }
   private schemas?: boolean;
 
   constructor(
@@ -43,7 +48,7 @@ export class ClaudeCliAgent implements Agent {
     const model = req.role === "plan" && this.planModel ? this.planModel : this.model;
     if (model) args.push("--model", model);
     // With a schema the CLI reports failures as a JSON result and exits 1: keep it to tell the kinds apart.
-    const out = await runCli(this.command, args, { cwd: agentHome(), stdin: req.prompt, timeoutMs: this.timeoutMs, keepFailedOutput: !!req.schema });
+    const out = await runCli(this.command, args, { cwd: agentHome(), stdin: req.prompt, timeoutMs: req.timeoutMs ?? this.timeoutMs, keepFailedOutput: !!req.schema });
     return req.schema ? structuredOutput(out) : out;
   }
 }

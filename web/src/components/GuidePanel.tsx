@@ -189,6 +189,9 @@ function FileOrder({ view, guide }: { view: GuideView; guide: GuideRead }) {
   const route = inRoute(guide);
   const listed = new Set(guide.order.map((o) => o.file));
   const rest = [...new Set(view.ctl.files)].filter((f) => !listed.has(f));
+  // On a big selection the model reads the files itself and may skip some: say how many got nothing.
+  const noted = new Set(guide.notes.map((n) => n.file));
+  const bare = guide.scope.files.filter((f) => !noted.has(f)).length;
   return (
     <section data-guide-files>
       <div className="label">Files in review order</div>
@@ -205,6 +208,7 @@ function FileOrder({ view, guide }: { view: GuideView; guide: GuideRead }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-[12.5px]">{shortPath(rel(o.file))}</span>
                   {o.why && <span className="block text-[12px] text-muted">{o.why}</span>}
+                  {!notes.length && <span className="block text-[12px] text-muted">no notes</span>}
                 </span>
                 <span className="mt-1 flex shrink-0 flex-wrap justify-end gap-0.5">
                   {notes.map((x) => (
@@ -219,9 +223,15 @@ function FileOrder({ view, guide }: { view: GuideView; guide: GuideRead }) {
           <li key={f} className="flex items-center gap-2 px-2 py-1 opacity-50" title={`${rel(f)}: no notes`}>
             <span className="w-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{shortPath(rel(f))}</span>
+            <span className="shrink-0 text-[12px] text-muted">{guide.scope.files.includes(f) ? "no notes" : "not in this guide"}</span>
           </li>
         ))}
       </ol>
+      {bare > 0 && (
+        <p data-guide-bare className="mt-1 px-2 text-[12px] text-muted">
+          {bare} of {guide.scope.files.length} files got no notes.
+        </p>
+      )}
     </section>
   );
 }

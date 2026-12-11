@@ -17,6 +17,8 @@ export interface AgentRequest {
   role?: "plan" | "write";
   /** A JSON Schema the reply must match. Only sent to an agent whose canEnforceSchemas() is true. */
   schema?: Record<string, unknown>;
+  /** A longer time limit for this call (an agent reading many files); default: the agent's own. */
+  timeoutMs?: number;
 }
 
 /** One model call, text in, text out. Adapters hide how the model is reached. */
@@ -25,6 +27,8 @@ export interface Agent {
   complete(req: AgentRequest): Promise<string>;
   /** True when the agent enforces `req.schema` itself; its reply is then the JSON object as text. */
   canEnforceSchemas?(): boolean;
+  /** True when the agent can open project files itself (read-only tools), so a prompt may list files instead of pasting them. */
+  canRead?(): boolean;
 }
 
 /**

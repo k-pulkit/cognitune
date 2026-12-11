@@ -14,6 +14,11 @@ import { agentHome, runCli } from "./cli.js";
 export class CopilotCliAgent implements Agent {
   readonly name = "GitHub Copilot CLI";
 
+  /** Runs with read-only tools on the project folder. */
+  canRead(): boolean {
+    return true;
+  }
+
   constructor(
     private readonly command: string,
     private readonly model: string,
@@ -27,6 +32,6 @@ export class CopilotCliAgent implements Agent {
     const prompt = `Read the file ${file} and do exactly what it says. Reply with the answer only.`;
     const args = ["-p", prompt, "-s", "--no-ask-user", "--allow-tool=read", "--deny-tool=shell", "--deny-tool=write", `--add-dir=${dir}`, `--add-dir=${req.cwd}`];
     if (this.model) args.push(`--model=${this.model}`);
-    return runCli(this.command, args, { cwd: agentHome(), timeoutMs: this.timeoutMs });
+    return runCli(this.command, args, { cwd: agentHome(), timeoutMs: req.timeoutMs ?? this.timeoutMs });
   }
 }

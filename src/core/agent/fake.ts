@@ -29,9 +29,15 @@ export class FakeAgent implements Agent {
     return !!this.opts.schemas;
   }
 
+  /** Like the CLI agents: a guide on many files may send a file map instead of the code. */
+  canRead(): boolean {
+    return true;
+  }
+
   async complete(req: AgentRequest): Promise<string> {
     const task = req.task ?? "";
-    const file = /=== FILE (\S+)/.exec(req.prompt)?.[1] ?? "file";
+    // A file map ("- path (N lines)") stands in for the code when the agent is to read the files itself.
+    const file = /=== FILE (\S+)/.exec(req.prompt)?.[1] ?? /^- (\S+) \(\d+ lines\)$/m.exec(req.prompt)?.[1] ?? "file";
     if (process.env.COGNITUNE_FAKE_FAIL === task) throw new Error(`fake failure for ${task}`);
     const delay = Number(process.env.COGNITUNE_FAKE_DELAY_MS ?? 0);
     if (delay) await new Promise((r) => setTimeout(r, delay));
@@ -236,6 +242,8 @@ export class FakeAgent implements Agent {
           const f = /^\s*(\d+)\| /.exec(l);
           return f ? { side: "new", line: Number(f[1]) } : undefined;
         }).filter((a): a is { side: string; line: number } => !!a).slice(0, 3);
+        // No code shown, only a file map: "read" the first file, notes on its lines 1-3.
+        if (!at.length && /^FILES TO READ/m.test(prompt)) at.push(...[1, 2, 3].map((line) => ({ side: "new", line })));
         return {
           title: `Guide to ${file}`,
           summary: `A fake guide to ${file}. It shows the shape of a real one. Start at \`${file}:2\`.`,

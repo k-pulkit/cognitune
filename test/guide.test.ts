@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Agent } from "../src/core/agent/index.js";
 import { FakeAgent } from "../src/core/agent/fake.js";
 import { carryReader, depthOf, normalizeGuide, numberedPatch, patchLineText, patchRows, placeNotes, placeOrder } from "../src/core/guide.js";
-import { findGuide, GUIDE_MAX_CHANGED_LINES, guideKey, olderGuide } from "../src/core/guide-source.js";
+import { findGuide, GUIDE_MAX_CHANGED_LINES, GUIDE_MAX_FILE_LINES, GUIDE_READ_HEADER, GUIDE_READ_MAX_FILES, GUIDE_READ_MAX_LINES, guideKey, olderGuide } from "../src/core/guide-source.js";
 import { Learn } from "../src/core/services.js";
 import { check } from "../src/core/model.js";
 import { guide as guideTask } from "../src/core/tasks.js";
@@ -426,6 +426,83 @@ describe("guide service", () => {
     await expect(learn.guide(project, { files: [join(root, "src", "add.ts")], diff: { base: "HEAD", head: "" } })).rejects.toThrow(/no text changes/);
     await expect(learn.guide(project, { files: [] })).rejects.toThrow(/at least one file/);
     expect(calls).toBe(0);
+  });
+
+  describe("files above the paste limit", () => {
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `const v${i} = ${i};`).join("\n") + "\n";
+    const bigFiles = (n: number, each: number) => Array.from({ length: n }, (_, i) => {
+      const p = join(root, "src", `part${i}.ts`);
+      writeFileSync(p, lines(each));
+      return p;
+    });
+
+    it("sends a reading agent a map of the files, with a longer time limit, and keeps notes on real lines", async () => {
+      const seen: { prompt: string; system: string; timeoutMs?: number }[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", canRead: () => true, complete: (r) => { seen.push(r); return fake.complete(r); } };
+      const files = bigFiles(2, GUIDE_MAX_FILE_LINES / 2 + 1);
+      const guide = await new Learn(store, reading).guide(project, { files });
+      expect(seen[0].prompt).toContain(`${GUIDE_READ_HEADER} (2, ${GUIDE_MAX_FILE_LINES + 2} lines):\n- src/part0.ts (${GUIDE_MAX_FILE_LINES / 2 + 1} lines)\n- src/part1.ts`);
+      expect(seen[0].prompt).not.toContain("=== FILE");
+      expect(seen[0].system).toMatch(/Open every listed\s+file with your Read tool/);
+      expect(seen[0].timeoutMs).toBe(store.settings()["agent.timeoutSec"] * 3000);
+      expect(guide.notes.map((n) => [n.file, n.line, n.anchor])).toEqual([[files[0], 1, "const v0 = 0;"], [files[0], 2, "const v1 = 1;"], [files[0], 3, "const v2 = 2;"]]);
+    });
+
+    it("pastes the code as before when it fits", async () => {
+      const seen: string[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", canRead: () => true, complete: (r) => { seen.push(r.prompt); return fake.complete(r); } };
+      await new Learn(store, reading).guide(project, { files: bigFiles(1, 50) });
+      expect(seen[0]).toContain("=== FILE src/part0.ts");
+      expect(seen[0]).not.toContain(GUIDE_READ_HEADER);
+    });
+
+    it("refuses before any model call: above the paste limit for an agent that cannot read, above the reading limits for one that can", async () => {
+      let calls = 0;
+      const pasting: Agent = { name: "pasting", complete: async () => { calls++; return "{}"; } };
+      const reading: Agent = { ...pasting, name: "reading", canRead: () => true };
+      const two = bigFiles(2, GUIDE_MAX_FILE_LINES / 2 + 1);
+      await expect(new Learn(store, pasting).guide(project, { files: two })).rejects.toThrow(/at most 4000 with this agent, which cannot open files itself/);
+      // A file limit only for the map: many small files are still pasted.
+      expect((await new Learn(store, new FakeAgent()).guide(project, { files: bigFiles(GUIDE_READ_MAX_FILES + 1, 3) })).notes.length).toBe(3);
+      const many = bigFiles(GUIDE_READ_MAX_FILES + 1, Math.ceil(GUIDE_MAX_FILE_LINES / GUIDE_READ_MAX_FILES));
+      await expect(new Learn(store, reading).guide(project, { files: many })).rejects.toThrow(/reads at most 50 files and 40000 lines/);
+      // Short lines: a file above 400 KB is read only in part, which would hide lines from the count.
+      const long = [0, 1].map((i) => { const p = join(root, "src", `long${i}.ts`); writeFileSync(p, "x\n".repeat(GUIDE_READ_MAX_LINES / 2 + 1)); return p; });
+      await expect(new Learn(store, reading).guide(project, { files: long })).rejects.toThrow(/reads at most 50 files and 40000 lines/);
+      expect(calls).toBe(0);
+    });
+
+    it("answers a question on a big guide from the map, with pointers allowed in any of its files", async () => {
+      const seen: { prompt: string; system: string }[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", canRead: () => true, complete: (r) => { seen.push(r); return fake.complete(r); } };
+      const learn = new Learn(store, reading);
+      const files = bigFiles(2, GUIDE_MAX_FILE_LINES / 2 + 1);
+      const g1 = await learn.guide(project, { files });
+      const after = await learn.guideAsk(project, g1.id, { file: files[1], side: "new", from: 10, to: 11, question: "why?" });
+      expect(seen[1].prompt).toContain(GUIDE_READ_HEADER);
+      expect(seen[1].system).toMatch(/Open the ones you need with your Read tool/);
+      expect(after.notes.some((n) => n.asked?.question === "why?" && n.file === files[1] && n.line === 11)).toBe(true);
+      // The same guide with an agent that cannot read: the asked file alone fits, so it is pasted.
+      const pasted: string[] = [];
+      const pasting: Agent = { name: "pasting", complete: (r) => { pasted.push(r.prompt); return fake.complete(r); } };
+      await new Learn(store, pasting).guideAsk(project, g1.id, { file: files[1], side: "new", from: 5, to: 5, question: "and?" });
+      expect(pasted[0]).toContain("=== FILE src/part1.ts");
+      expect(pasted[0]).not.toContain(GUIDE_READ_HEADER);
+    });
+
+    it("marks a file cut at the read limit in the map", async () => {
+      const seen: string[] = [];
+      const fake = new FakeAgent();
+      const reading: Agent = { name: "reading", canRead: () => true, complete: (r) => { seen.push(r.prompt); return fake.complete(r); } };
+      const huge = join(root, "src", "huge.ts");
+      writeFileSync(huge, `${"y".repeat(49)}\n`.repeat(10000));
+      // Only the prompt matters here; notes on identical lines may not place.
+      await new Learn(store, reading).guide(project, { files: [huge] }).catch(() => undefined);
+      expect(seen[0]).toMatch(/- src\/huge\.ts \(\d+ lines, the rest of the file is past the limit: no notes there\)/);
+    });
   });
 });
 

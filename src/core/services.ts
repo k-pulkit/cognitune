@@ -15,7 +15,7 @@ import type {
 import { SHELF_KINDS } from "./types.js";
 import { hashText, langOf, Workspace } from "./workspace.js";
 import { answerLinks, ANCHOR_MAX, carryReader, depthOf, GUIDE_THREAD_MAX, normalizeGuide, placeNotes, placeOrder, placePointers, weightOf, flagsOf, freshId } from "./guide.js";
-import { GUIDE_MIN_NOTES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake } from "./guide-source.js";
+import { GUIDE_MIN_NOTES, GUIDE_READ_HEADER, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake } from "./guide-source.js";
 
 /**
  * The learning actions. Each one builds a prompt from real files, calls the agent, checks the
@@ -53,7 +53,7 @@ export class Learn {
    * first when "Plan first" is on.
    */
   private async ask<S extends z.ZodType>(
-    ws: Workspace, t: Task<S>, prompt0: string, opts: { cache?: boolean; plan?: boolean } = {},
+    ws: Workspace, t: Task<S>, prompt0: string, opts: { cache?: boolean; plan?: boolean; timeoutMs?: number } = {},
   ): Promise<z.output<S>> {
     // The cache first: a hit needs no planner call either.
     const key = opts.cache ? this.cache.key(this.agent.name, systemPrompt(t), prompt0) : "";
@@ -72,7 +72,7 @@ export class Learn {
       const o = await this.ask(ws, T.plan(t), prompt0);
       prompt = `${prompt0}\n\nPLAN (from the planner; follow it):\n${o.outline}`;
     }
-    const { value, text } = await run(this.agent, t, prompt, { cwd: ws.project.root, native: this.settings()["agent.structured"] });
+    const { value, text } = await run(this.agent, t, prompt, { cwd: ws.project.root, native: this.settings()["agent.structured"], timeoutMs: opts.timeoutMs });
     if (key) this.cache.set(key, text);
     return value;
   }
@@ -953,7 +953,9 @@ export class Learn {
   async guide(project: Project, req: GuideMake): Promise<Guide> {
     const ws = new Workspace(project);
     const key = guideKey(project, req);
-    const src = guideSource(ws, req, (f) => this.bundle(ws, f));
+    // An agent with read-only tools can take more files than fit in a prompt: it is sent a map and reads them.
+    const canRead = this.agent.canRead?.() ?? false;
+    const src = guideSource(ws, req, (f) => this.bundle(ws, f), canRead);
     const { files, lineText, shownLines } = src;
     const ticked = pickedFiles(ws, req);
     const picked = ticked.length !== files.length ? ticked : undefined;
@@ -976,7 +978,8 @@ export class Learn {
     } else {
       const asked = base?.changed ?? files;
       const code = src.codeFor(asked);
-      if (code.length > this.settings()["context.maxBytes"] || Workspace.bundleCut(code)) {
+      const reads = code.startsWith(GUIDE_READ_HEADER);
+      if (!reads && (code.length > this.settings()["context.maxBytes"] || Workspace.bundleCut(code))) {
         throw new Error("this selection is too big for one guide. Tick fewer files.");
       }
       const kept = base && {
@@ -984,7 +987,9 @@ export class Learn {
         room: max - base.kept.length,
       };
       // Not cached: a reply whose notes miss the code would come back on every "try again".
-      const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files", depth), P.guidePrompt(code, steer, kept));
+      // Reading the files is many tool calls: three times the usual time limit.
+      const raw = await this.ask(ws, T.guide(req.diff ? "diff" : "files", depth, reads), P.guidePrompt(code, steer, kept),
+        reads ? { timeoutMs: this.settings()["agent.timeoutSec"] * 3000 } : {});
       const inAsked = new Set(asked);
       const placed = placeNotes(arr(raw.notes), raw.route, {
         // A new note may only sit in a file the model was shown.
@@ -1048,7 +1053,9 @@ export class Learn {
       same = false;
     }
     if (!same) throw new Error("the code changed since this guide was made; update the guide first");
-    const src = guideSource(ws, { files: g.scope.files, diff }, (f) => this.bundle(ws, f));
+    // Read as a reading agent would, so a big guide made with one still has its lines after a switch of agent.
+    const canRead = this.agent.canRead?.() ?? false;
+    const src = guideSource(ws, { files: g.scope.files, diff }, (f) => this.bundle(ws, f), true);
     const scope = diff ? "diff" : "files";
 
     let about: string;
@@ -1075,9 +1082,15 @@ export class Learn {
       about = `lines ${from}-${to} (${side}) of ${ws.rel(file)}:\n${shown.map((l) => `${l}| ${src.lineText(file, side, l)}`).join("\n")}`;
     }
     const whole = src.code;
-    const all = whole.length <= this.settings()["context.maxBytes"] && !Workspace.bundleCut(whole);
+    // A guide too big to paste sends its file map: the agent opens what it needs, and a pointer may sit in any
+    // of the files, since every line is checked against the files on disk.
+    const reads = canRead && whole.startsWith(GUIDE_READ_HEADER);
+    const all = reads || (!whole.startsWith(GUIDE_READ_HEADER) && whole.length <= this.settings()["context.maxBytes"] && !Workspace.bundleCut(whole));
     const code = all ? whole : src.codeFor([file]);
-    const raw = await this.ask(ws, T.guideAsk(scope), P.guideAskPrompt({
+    if (code.startsWith(GUIDE_READ_HEADER) && !reads) {
+      throw new Error("this guide is too big to paste for this agent, which cannot open files itself; switch to an agent that can (Settings)");
+    }
+    const raw = await this.ask(ws, T.guideAsk(scope, reads), P.guideAskPrompt({
       code, brief: g.summary, about, question,
       notes: g.notes.map((n) => ({ id: n.id, file: ws.rel(n.file), line: n.line, weight: n.weight, title: n.title })),
     }));

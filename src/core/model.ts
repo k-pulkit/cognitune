@@ -171,6 +171,8 @@ export interface RunOptions {
   cwd: string;
   /** Let an agent that can enforce a JSON Schema do so. */
   native: boolean;
+  /** A longer time limit for this call; default: the agent's own. */
+  timeoutMs?: number;
 }
 
 /**
@@ -182,7 +184,7 @@ export async function run<S extends z.ZodType>(
   agent: Agent, t: Task<S>, prompt: string, o: RunOptions,
 ): Promise<{ value: z.output<S>; text: string }> {
   let schema = o.native && agent.canEnforceSchemas?.() ? jsonSchema(t) : undefined;
-  const base: AgentRequest = { task: t.name, system: systemPrompt(t), prompt, cwd: o.cwd, role: t.role };
+  const base: AgentRequest = { task: t.name, system: systemPrompt(t), prompt, cwd: o.cwd, role: t.role, ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) };
   const call = async (p: string): Promise<string> => {
     if (!schema) return agent.complete({ ...base, prompt: p });
     try {

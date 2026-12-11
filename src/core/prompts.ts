@@ -482,11 +482,17 @@ export function guideContext(g: { title: string; summary: string; notes: { id: s
   return `${g.title}\n${g.summary}\n\nNotes in reading order:\n${notes.join("\n")}`;
 }
 
-export function guideSystem(scope: "diff" | "files", depth: GuideDepth = "standard"): string {
+export function guideSystem(scope: "diff" | "files", depth: GuideDepth = "standard", read = false): string {
   const what = scope === "diff"
     ? `a code change. Each file's change is shown as rows: the OLD line number, the NEW line number, a sign (+ added,
 - deleted, blank unchanged), then "|" and the text. A deleted row has only an old number; an added row only a new one.`
-    : `some files. Each line is shown with its number before "|".`;
+    : read
+      ? `some files. They are too many to paste: FILES TO READ lists each path and its line count. Open every listed
+file with your Read tool (read long files in parts with offset and limit; use Grep, if you have it, to find where a name is used)
+before you write notes on it. Line numbers are the ones the Read tool shows, counted from 1. "A line the reader can
+see" below means any line of a listed file up to its listed line count. Spread the notes over the files that matter;
+a file may get none.`
+      : `some files. Each line is shown with its number before "|".`;
   return `You write a reading guide for ${what}
 The guide is a set of short notes. Each note sits under ONE line the reader can see, like a review comment, and
 explains that line and the few lines around it. The reader sees the code; do not repeat it.
@@ -531,11 +537,15 @@ ${kept.notes.map((n) => `- ${n.id} [${n.weight}] ${n.file}:${n.line} ${n.title}`
   return `${steer ? `THE READER'S STEER:\n${steer}\n\n` : ""}${keptPart}CODE:\n${code}`;
 }
 
-export function guideAskSystem(scope: "diff" | "files"): string {
+export function guideAskSystem(scope: "diff" | "files", read = false): string {
   return `A reader is going through a reading guide for ${scope === "diff" ? "a code change" : "some files"} and asks a question about
-some lines (or about one of the guide's notes). The code is shown as for the guide: ${scope === "diff"
-    ? "rows with the OLD and NEW line numbers, a sign, then \"|\" and the text"
-    : "each line with its number before \"|\""}.
+some lines (or about one of the guide's notes). ${read
+    ? `The files are too many to paste: FILES TO READ lists them. Open the ones you need with your Read tool (Grep, if
+you have it, to find where a name is used); line numbers are the ones the Read tool shows, counted from 1, and any line of a listed
+file counts as shown.`
+    : `The code is shown as for the guide: ${scope === "diff"
+      ? "rows with the OLD and NEW line numbers, a sign, then \"|\" and the text"
+      : "each line with its number before \"|\""}.`}
 Answer the question directly, for this reader, in 1-5 short sentences. The answer is shown as a note under the
 asked lines; the reader sees the code, so do not repeat it.
 - When the answer depends on code elsewhere (where a value comes from, who calls this, what a test checks), add up

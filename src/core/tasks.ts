@@ -274,8 +274,8 @@ export const tutor = (level: number, tell: boolean) =>
 
 // ---- guide ----------------------------------------------------------------------------------
 
-export const guide = (scope: "diff" | "files", depth: GuideDepth = "standard") =>
-  task("guide", P.guideSystem(scope, depth), z.object({
+export const guide = (scope: "diff" | "files", depth: GuideDepth = "standard", read = false) =>
+  task("guide", P.guideSystem(scope, depth, read), z.object({
     title: s("what the selection is about, 3-8 words, no trailing period"),
     summary: s("the brief: 3-5 plain sentences on what the selection does, why, and where to start"),
     notes: z.array(z.object({
@@ -301,8 +301,8 @@ export const guide = (scope: "diff" | "files", depth: GuideDepth = "standard") =
   }));
 
 /** An answer to the reader's question while reading a guide, with up to 3 pointer notes elsewhere. */
-export const guideAsk = (scope: "diff" | "files") =>
-  task("guideAsk", P.guideAskSystem(scope), z.object({
+export const guideAsk = (scope: "diff" | "files", read = false) =>
+  task("guideAsk", P.guideAskSystem(scope, read), z.object({
     title: s("the answer in 3-8 words, as a plain statement"),
     weight: z.enum(GUIDE_WEIGHTS).describe("as for a guide note").optional(),
     flags: z.array(z.string()).describe(`0-2 items from: ${GUIDE_FLAGS.join(", ")}`).optional(),

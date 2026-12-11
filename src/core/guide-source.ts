@@ -26,6 +26,13 @@ export interface GuideMake extends GuideReq {
 export const GUIDE_MAX_CHANGED_LINES = 2000;
 export const GUIDE_MAX_FILE_LINES = 4000;
 export const GUIDE_MIN_NOTES = 3;
+/**
+ * An agent that can open files itself takes more than GUIDE_MAX_FILE_LINES: the prompt lists the files
+ * (GUIDE_READ_HEADER, then "- path (N lines)") and the agent reads them. Above these, no guide.
+ */
+export const GUIDE_READ_MAX_FILES = 50;
+export const GUIDE_READ_MAX_LINES = 40_000;
+export const GUIDE_READ_HEADER = "FILES TO READ";
 /** What Workspace.read() gives for a file that is not text. */
 const BINARY_TEXT = "(binary file)";
 /** An untracked binary file comes back from Workspace.diff() as one added row holding that text. */
@@ -70,7 +77,7 @@ export function findGuide(store: Store, project: Project, req: GuideReq): GuideF
   // selection is compared the same way. Only the line reader is used; the model's code text is not.
   let source: GuideSource | undefined;
   try {
-    source = guideSource(ws, req, () => "");
+    source = guideSource(ws, req, () => "", true);
   } catch {
     source = undefined; // too big now, or no text: an older guide still shows, with every note hidden
   }
@@ -206,36 +213,50 @@ function diffSource(ws: Workspace, diff: DiffSpec, picked: string[]): GuideSourc
   };
 }
 
-/** Every line of the picked files that are text. `bundle` writes them out with line numbers. */
-function filesSource(ws: Workspace, picked: string[], bundle: (files: string[]) => string): GuideSource {
+/**
+ * Every line of the picked files that are text. `bundle` writes them out with line numbers; above
+ * GUIDE_MAX_FILE_LINES, an agent that can `read` files gets a map of them instead.
+ */
+function filesSource(ws: Workspace, picked: string[], bundle: (files: string[]) => string, read: boolean): GuideSource {
   const texts = new Map<string, string[]>();
+  const cut = new Set<string>();
   for (const f of picked) {
-    const text = ws.read(f).text;
+    const { text, truncated } = ws.read(f);
     if (text === BINARY_TEXT) continue;
+    if (truncated) cut.add(f);
     const t = text.split("\n");
     // The empty string after a final newline is not a line the reader sees.
     if (t.length > 1 && t[t.length - 1] === "") t.pop();
     texts.set(f, t);
   }
   if (!texts.size) throw new Error("these files have no text to explain");
-  const lines = [...texts.values()].reduce((n, t) => n + t.length, 0);
-  if (lines > GUIDE_MAX_FILE_LINES) {
-    throw new Error(`these files have ${lines} lines; a guide takes at most ${GUIDE_MAX_FILE_LINES}. Tick fewer files.`);
-  }
+  const count = (fs: string[]) => fs.reduce((n, f) => n + (texts.get(f)?.length ?? 0), 0);
   const files = [...texts.keys()];
+  const lines = count(files);
+  if (lines > GUIDE_MAX_FILE_LINES && !read) {
+    throw new Error(`these files have ${lines} lines; a guide takes at most ${GUIDE_MAX_FILE_LINES} with this agent, which cannot open files itself. Tick fewer files.`);
+  }
+  // Only for the map: a selection that is pasted keeps no file limit.
+  if (lines > GUIDE_MAX_FILE_LINES && (files.length > GUIDE_READ_MAX_FILES || lines > GUIDE_READ_MAX_LINES)) {
+    throw new Error(`these are ${files.length} files with ${lines} lines; a guide reads at most ${GUIDE_READ_MAX_FILES} files and ${GUIDE_READ_MAX_LINES} lines. Tick fewer files.`);
+  }
+  // Pasted when it fits, so a small Update of a big guide stays one quick call.
+  const codeFor = (subset: string[]) => count(subset) <= GUIDE_MAX_FILE_LINES
+    ? bundle(subset)
+    : `${GUIDE_READ_HEADER} (${subset.length}, ${count(subset)} lines):\n${subset.map((f) => `- ${ws.rel(f)} (${texts.get(f)!.length} lines${cut.has(f) ? ", the rest of the file is past the limit: no notes there" : ""})`).join("\n")}`;
   return {
-    code: bundle(files),
+    code: codeFor(files),
     files,
     lineText: (file, side, line) => (side === "new" ? texts.get(file)?.[line - 1] : undefined),
     shownLines: lines,
     linesIn: (file, side) => (side === "new" ? Array.from({ length: texts.get(file)?.length ?? 0 }, (_, i) => i + 1) : []),
     fileHash: (file) => hashText((texts.get(file) ?? []).join("\n")),
-    codeFor: (subset) => bundle(subset),
+    codeFor,
   };
 }
 
 /** Read a selection's code. Throws, before any model call, when there is nothing to explain or too much. */
-export function guideSource(ws: Workspace, req: GuideReq, bundle: (files: string[]) => string): GuideSource {
+export function guideSource(ws: Workspace, req: GuideReq, bundle: (files: string[]) => string, read = false): GuideSource {
   const picked = pickedFiles(ws, req);
-  return req.diff ? diffSource(ws, req.diff, picked) : filesSource(ws, picked, bundle);
+  return req.diff ? diffSource(ws, req.diff, picked) : filesSource(ws, picked, bundle, read);
 }
