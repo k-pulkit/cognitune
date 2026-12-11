@@ -706,3 +706,39 @@ Landed in commit 7d71e2a: `src/core/guide-source.ts::filesSource` (map mode, lim
 - Bug review 4: Grep named for every reading agent; Copilot has only Read. Fixed: "Grep, if you have it".
 - Bug review 5: ticked files outside the guide were labelled "no notes". Fixed: "not in this guide".
 - Real agent (Claude CLI): guide on src/core (15 files, 6,139 lines) in 42 s, 12 notes on 9 files, all on matching lines; a question on jobs.ts answered in 17 s, citing app.ts, lsp.ts and web/src/lib/api.ts.
+
+## Phase 3 / Step 2 — refine the selection for a steer
+
+Status: BUILD
+
+### SPEC
+
+- Q: What does the pick pass see? A: each ticked file's path and size, plus its first 12 lines (files) or its added/deleted counts (diff); a reading agent may also open files. (agent, mode loop)
+- Q: Job or plain request? A: a plain request with a progress line: the result is a short list, not a saved item. (agent, mode loop)
+- Q: Steer required? A: yes: without one there is nothing to pick for; the button says so. (agent, mode loop)
+
+### Code
+
+- `src/core/tasks.ts::guideRefine`, `src/core/prompts.ts::guideRefineSystem`: schema `{ files: { file, why }[] }`.
+- `src/core/services.ts::guideRefine(project, { files, diff?, steer })` → `{ files: { file: abs, why }[], lines }`; only ticked files kept, each once, at most 50.
+- `src/server/app.ts`: `POST /projects/:pid/guides/refine`.
+- `src/core/agent/fake.ts`: picks the first 2 listed files.
+- `web/src/components/GuidePanel.tsx::MakeForm`: "Refine the selection" button, progress, the pick list with checkboxes, "Use these N files" via the ActionPanel's `onSetFiles`.
+
+**Test cases**
+- Service with the fake agent: picks are ticked files only, absolute paths, with reasons; an unknown path is dropped; no steer → error, no model call.
+- Smoke: tick files in Explore, type a steer, Refine, use the pick: the ticked list shrinks to the pick.
+- Real agent: refine src/core for one steer and check the picks make sense.
+
+### BUILD notes
+
+Landed in commit 99d2bc7: `src/core/services.ts::guideRefine`, `src/core/tasks.ts::guideRefine`, `src/core/prompts.ts::guideRefineSystem`, route `POST /projects/:pid/guides/refine` in `src/server/app.ts`, `web/src/components/GuidePanel.tsx::Refine`; also `src/core/guide-source.ts::filesSource` falls back to the map when the pasted bundle is cut for size.
+
+- Real agent: refine of 18 files (src/core, src/server) for a guide-placement steer picked the 6 right files (3,870 lines) in 12 s; the guide on them then failed "too big" (over 160 KB): fixed with the byte fallback; rerun gave 13 notes in 36 s, all on matching lines.
+- Bug review 1 (medium): "Use these files" reset the steer and depth. Fixed: carried across the remount; smoke checks the steer.
+- Bug review 2: a pick outlived an edited steer. Fixed: dropped when the steer changes.
+- Bug review 3: long lists were cut mid-row with no notice. Fixed: whole rows to the budget, "(N more files not listed)", shorter previews above 60 files.
+- Bug review 4: diff mode offered unchanged files. Fixed: skipped; test "refines a diff from its changed files only".
+- Bug review 5: Changes' extra ticks were dropped on use. Fixed: files the guide does not cover stay.
+- Bug review 6: the line total was not shown. Fixed: in the pick header.
+- Bug review 7: absolute paths from the model dropped; error matching too loose. Fixed both.

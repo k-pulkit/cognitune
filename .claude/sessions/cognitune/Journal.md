@@ -46,3 +46,4 @@
 - [2026-12-10 23:02] plan: (user) Phase 3 approved in chat: guides above 4,000 file lines let a reading agent open the files from a map; 1 build step, tested with real agent calls.
 - [2026-12-10 23:10] code: Phase 3/Step 1 [build] done: big guides read by the agent from a file map; 174 tests, smoke ok, real Claude guide and question checked; mode loop; bug review 5 fixed.
 - [2026-12-10 23:10] decision: (user) Add Step 2: a "Refine the selection" pass that picks the files for the reader's steer before a guide is made.
+- [2026-12-10 23:25] code: Phase 3/Step 2 [build] done: refine the ticked files for a steer, map fallback over the byte limit; 178 tests, smoke ok, real Claude refine and guide checked; mode loop; bug review 7 fixed; Phase 3 moved to PlanDone.md.
