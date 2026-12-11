@@ -54,3 +54,4 @@
 - [2026-12-11 00:06] code: Phase 4/Step 4 [quick] done: app.ts split into route files with a shared ctx, /related in core, shared CLI agent code; 179 tests, smoke ok; mode loop.
 - [2026-12-11 00:19] code: Phase 4/Step 5 [build] done: web selection popover hook, useDismiss, useElapsed, JobStatus; 179 tests, smoke ok; mode loop; bug review 2 fixed.
 - [2026-12-11 00:25] code: Phase 4/Step 6 [quick] done: Library Tile and empty-state table, Activity and GuideRefine split out; smoke ok; mode loop; big page splits left for later.
+- [2026-12-11 00:28] code: Phase 4/Step 7 [build] done: LENS_LIMITS feeds prompts and caps (byte-identical), TECH-DEBT.md updated; 179 tests; mode loop; Phase 4 moved to PlanDone.md.

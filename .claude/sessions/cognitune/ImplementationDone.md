@@ -804,3 +804,11 @@ Status: CLOSED (loop mode, quick; SPEC from design/cleanup.md § Web app)
 ### BUILD notes
 
 Commit a0fa809: `web/src/pages/Library.tsx` (Tile, EMPTY, useList), `web/src/components/Activity.tsx`, `web/src/components/GuideRefine.tsx`. Proof: types clean, smoke run passes; a review compared every tile with the old markup. One intended change: the empty state's title under a file filter. Left for later: splitting Lens.tsx, ActionPanel.tsx, Practice.tsx, and one kinds table for nouns, labels and routes.
+
+## Phase 4 / Step 7 — one LIMITS table
+
+Status: CLOSED (loop mode; SPEC from design/cleanup.md § Limits table)
+
+### BUILD notes
+
+Commit 65d9eda: `src/core/limits.ts` (LENS_LIMITS, rangeText, totalText), DEPTH and SCREENS in `src/core/prompts.ts` and CAPS in `src/core/lens-blocks.ts` derived from it. Proof: every system prompt and the three tables dumped before and after are byte-identical (so cached replies still match); 179 tests pass. Found: `lensMoreSystem` reads the depth and never uses it (noted in TECH-DEBT). docs/TECH-DEBT.md has a "Status on 2026-12-11" section.
