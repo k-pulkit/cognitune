@@ -656,3 +656,53 @@ Bug review (Sonnet), 5 findings:
 - An element end point picked the child after the end: gone, line detection no longer reads end points.
 
 Checks: tsc clean (server and web), 165 passed / 4 skipped, browser smoke exit 0 (3 new ask checks, 2 triple-click checks, 1 diff selection check).
+
+## Phase 3 / Step 1 — big guides read by the agent
+
+Status: BUILD
+
+### SPEC
+
+- Q: Which agents count as "can read"? A: Claude, Codex and Copilot CLIs (read-only tools) and the fake agent; not the direct-API agent. A `canRead()` on the Agent interface says it. (agent, mode loop)
+- Q: Update on a big guide whose changed files are small? A: paste them; the map is used only when the files sent are above 4,000 lines. (agent, mode loop)
+- Q: Files with no notes: stored or computed? A: computed on screen from scope.files minus files with notes; nothing new saved. (agent, mode loop)
+
+### Code
+
+**Code references**
+- `src/core/agent/index.ts::Agent`: `canRead?(): boolean`; `AgentRequest.timeoutMs?`.
+- `src/core/agent/{claude,codex,copilot}.ts`: `canRead() { return true }`; `req.timeoutMs ?? this.timeoutMs`.
+- `src/core/agent/fake.ts`: `canRead() true`; the guide case reads the map (first file, lines 1-3) when no numbered rows are shown.
+- `src/core/model.ts::run`: passes `o.timeoutMs` into the request.
+- `src/core/guide-source.ts::filesSource`: `read` option; above GUIDE_MAX_FILE_LINES, a map (`GUIDE_READ_HEADER`) when `read` and within GUIDE_READ_MAX_FILES / GUIDE_READ_MAX_LINES, else the error; `codeFor(subset)` decides per subset.
+- `src/core/prompts.ts::guideSystem`: `read` flag adds the read-the-files instructions.
+- `src/core/tasks.ts::guide`: passes `read`.
+- `src/core/services.ts::guide`: `canRead` from the agent; map mode skips the byte check, uses the read system prompt and 3x time limit.
+- `web/src/components/GuidePanel.tsx`: "No notes in: ..." under the file order.
+
+**Interfaces**
+```ts
+export const GUIDE_READ_MAX_FILES = 50;
+export const GUIDE_READ_MAX_LINES = 40_000;
+export const GUIDE_READ_HEADER = "FILES TO READ";
+export function guideSource(ws, req, bundle, read?: boolean): GuideSource;
+guideSystem(scope, depth, read?: boolean)
+```
+
+**Test cases**
+- 4,001+ lines, reading agent: the prompt is a map with each file and its line count; notes on disk lines are kept.
+- Same with a non-reading agent: error names the 4,000 limit and says the agent cannot open files.
+- 51 files or 40,001 lines: error names the reading limits.
+- Under 4,000 lines: the code is pasted as before.
+- Real agent (Claude CLI): a guide on about 10,000 lines of this repo's src/core comes back with notes on real lines.
+
+### BUILD notes
+
+Landed in commit 7d71e2a: `src/core/guide-source.ts::filesSource` (map mode, limits, `GUIDE_READ_*`), `src/core/prompts.ts::guideSystem` / `guideAskSystem` (read wording), `src/core/services.ts::guide` / `guideAsk`, `Agent.canRead` and `AgentRequest.timeoutMs` in `src/core/agent/index.ts`, `web/src/components/GuidePanel.tsx::FileOrder`.
+
+- Bug review 1 (medium): the 50-file cap refused pasted selections of many small files. Fixed: the cap applies only to the map; test "refuses before any model call" now checks 51 small files still work.
+- Bug review 2: a file cut at 400 KB showed a short line count and the agent could note lines past the cut. Fixed: the map marks it; test "marks a file cut at the read limit".
+- Bug review 3: a big guide broke for questions after switching to the direct-API agent. Fixed: the asked file is pasted when it fits, else a clear error; covered in the guideAsk test.
+- Bug review 4: Grep named for every reading agent; Copilot has only Read. Fixed: "Grep, if you have it".
+- Bug review 5: ticked files outside the guide were labelled "no notes". Fixed: "not in this guide".
+- Real agent (Claude CLI): guide on src/core (15 files, 6,139 lines) in 42 s, 12 notes on 9 files, all on matching lines; a question on jobs.ts answered in 17 s, citing app.ts, lsp.ts and web/src/lib/api.ts.

@@ -43,3 +43,6 @@
 - [2026-12-10 16:10] code: Phase 2/Step 10 [build] done: ask on selected lines or a note, pointer notes, carried through Update and Make again; 165/165 tests (4 skipped), smoke ok; mode loop; bug review 6 fixed, 2 kept.
 - [2026-12-10 16:29] code: Phase 2/Step 11 [build] done: Ask about these lines on a selection in Explore and Changes, Ask about this and threads on notes, you-asked mark and line bar; 165/165 tests (4 skipped), smoke ok; mode loop; bug review 5 fixed.
 - [2026-12-10 22:45] code: Phase 2/Steps 6 and 9 [quick] done as one release 0.9.0 (Help Guide section, changelog); 165 tests, smoke ok; mode loop; Phase 2 moved to PlanDone.md.
+- [2026-12-10 23:02] plan: (user) Phase 3 approved in chat: guides above 4,000 file lines let a reading agent open the files from a map; 1 build step, tested with real agent calls.
+- [2026-12-10 23:10] code: Phase 3/Step 1 [build] done: big guides read by the agent from a file map; 174 tests, smoke ok, real Claude guide and question checked; mode loop; bug review 5 fixed.
+- [2026-12-10 23:10] decision: (user) Add Step 2: a "Refine the selection" pass that picks the files for the reader's steer before a guide is made.

@@ -16,6 +16,7 @@ Mock-ups: https://claude.ai/artifact/DSZBAvRoA6zFcYBEfe8w8P
 - [Shelves](#shelves)
 - [Ask while reading](#ask-while-reading)
 - [The cache key](#the-cache-key)
+- [Big selections](#big-selections)
 - [Errors and limits](#errors-and-limits)
 - [Tests](#tests)
 - [Later](#later)
@@ -308,6 +309,24 @@ The key answers one question: is this guide still about the code on the screen?
 
 A guide whose key no longer matches is not deleted. It shows as "code changed since" in the Library
 and can still be opened. The last phase step keeps its notes where their lines still exist.
+
+## Big selections
+
+A guide on ticked files pastes every line into one model call, up to 4,000 lines. An agent that can open
+files itself (the Claude Code, Codex and Copilot CLIs, which run with read-only tools) can take more:
+
+- Above 4,000 lines, the prompt holds a map instead of the code: each file's path and line count. The
+  system prompt tells the model to open each file with its Read tool (Grep to find things) before writing
+  notes on it, using the line numbers the tool shows.
+- Limits for this mode: at most 50 files and 40,000 lines. Above them, no model call; the panel says to
+  tick fewer files.
+- The direct-API agent cannot open files, so it keeps the 4,000-line limit; its message says why.
+- The call may take longer: it gets three times the usual time limit.
+- Notes are checked against the files on disk, as before, so a note on a line that is not there is
+  dropped the same way.
+- The Guide tab lists the ticked files that got no notes, so a file the model skipped shows.
+- Update sends a map only when the changed files are still above 4,000 lines; otherwise it pastes them.
+- A diff guide is unchanged: it sends the changed rows, up to 2,000 changed lines.
 
 ## Errors and limits
 
