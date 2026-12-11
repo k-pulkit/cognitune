@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.10.0 (2026-12-11)
+
+New:
+
+- **Guides on big selections**: above 4,000 lines, an agent that can open files itself (Claude Code, Codex,
+  Copilot) gets a list of the ticked files and reads what it needs, up to 50 files and 40,000 lines. The same
+  happens when the code fits in lines but not in the prompt's size limit. Questions on such a guide work the same
+  way. The Guide tab says how many files got no notes.
+- **Refine the selection for a steer**: with a steer typed and several files ticked, "Refine the N files for this
+  steer" asks the model which files matter, with a reason for each. Untick any, then "Use these files" ticks only
+  those and keeps your steer.
+
+Fixes:
+
+- **No lost changes during a model call**: moving an item to another shelf (or another save) while a revise,
+  follow-up, grade, review, tutor reply, walkthrough check or bug-hunt grade was running was undone when the call
+  finished. Changes now land on the item as it is saved then.
+- **A corrupt data file is kept**: a file that is not valid JSON is moved aside as `<name>.corrupt-<time>` and a
+  warning is logged, instead of being overwritten by the next save.
+- **The local server only accepts JSON POSTs**, so a page on another site cannot start jobs or change data.
+- **Right status codes**: a missing model CLI is no longer reported as "not found", and mistakes in a request are a
+  400, not a 500. Missing items read "<thing> not found" everywhere.
+- Selecting lines that end on a blank line keeps that line; closing the Ask or Revise box clears its draft.
+- Codex and Copilot calls no longer leave a temp folder behind.
+- The Library's empty tabs say "Nothing made for this file yet" when a file filter is on.
+
+Inside: the server's service and route files are split by area, the web app shares one selection popover, one
+dismiss hook, one job timer and one progress block, and lens sizes per depth live in one table.
+
 ## 0.9.0 (2026-12-10)
 
 New:
