@@ -316,6 +316,10 @@ await shot("9-changes");
   await page.waitForTimeout(1500);
   ok((await page.locator("[data-guide-note][data-focused]").count()) === 1 && (await page.locator("[data-guide-note][data-focused]").getAttribute("data-guide-note")) === "n2", "explore: the note you are on keeps its glow");
   await page.screenshot({ path: shots ? `${shots}/26-note-focus.png` : "/dev/null" }).catch(() => {});
+  await page.locator("[data-fade-notes]").click();
+  ok((await page.locator("[data-guide-note].note-faded").count()) === 2, "explore: Fade other notes fades all but the note in focus");
+  await page.screenshot({ path: shots ? `${shots}/27-note-fade.png` : "/dev/null" }).catch(() => {});
+  await page.locator("[data-fade-notes]").click();
   // Related on the open file lists the guide.
   await page.getByRole("button", { name: /^Related/ }).click();
   ok((await page.getByText("notes here").count()) >= 1, "explore: Related lists the guide on this file");

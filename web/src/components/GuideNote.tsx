@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, MessageCircleQuestion } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Focus, MessageCircleQuestion } from "lucide-react";
 import { GUIDE_THREAD_MAX, type GuideNote, type GuideWeight } from "@core/types";
 import { FLAGS, WEIGHTS, type GuideView } from "@/lib/guide";
 import { Button, Segmented } from "./ui";
@@ -51,6 +51,34 @@ export const GuideLinks = createContext<CodeLinks | undefined>(undefined);
 /** The note last gone to (a jump, ← →, a link): it keeps a glow so it is clear which note you are on. */
 export const GuideFocus = createContext<{ id?: string; set?: (id: string) => void }>({});
 
+/** "Fade other notes": while a note is in focus, the others fade back (hover brings one up). Kept per browser. */
+const FADE_KEY = "cognitune.guide-fade";
+const fadeListeners = new Set<() => void>();
+const readFade = () => {
+  try {
+    return localStorage.getItem(FADE_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+let fadeOn = readFade();
+export function useFadeOthers(): [boolean, (on: boolean) => void] {
+  const on = useSyncExternalStore((l) => {
+    fadeListeners.add(l);
+    return () => void fadeListeners.delete(l);
+  }, () => fadeOn);
+  const set = (v: boolean) => {
+    fadeOn = v;
+    try {
+      localStorage.setItem(FADE_KEY, v ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+    for (const l of fadeListeners) l();
+  };
+  return [on, set];
+}
+
 const LABEL = Object.fromEntries(WEIGHTS.map((w) => [w.id, w])) as Record<GuideWeight, (typeof WEIGHTS)[number]>;
 
 /**
@@ -71,6 +99,8 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
   const links = useContext(GuideLinks);
   const focus = useContext(GuideFocus);
   const focused = focus.id === note.id;
+  const [fade] = useFadeOthers();
+  const faded = fade && !!focus.id && !focused;
   const code = useMemo(() => links && { ...links, current: note.file }, [links, note.file]);
   const Mark = folded ? ChevronRight : ChevronDown;
   const box = useRef<HTMLDivElement>(null);
@@ -87,7 +117,7 @@ export function GuideNoteRow({ note, folded, flash, onToggle, onJump, onAsk, ask
       data-weight={note.weight}
       data-folded={folded ? "1" : "0"}
       // A flat tinted card; the weight is the dot and label in the header. The note you are on lifts (.note-focus).
-      className={clsx("guide-note my-1 ml-10 mr-4 rounded-lg border border-transparent font-sans text-[12px] leading-snug transition-[box-shadow,background-color,border-color] duration-200", tone.box, focused && "note-focus", flash && "note-flash")}
+      className={clsx("guide-note my-1 ml-10 mr-4 rounded-lg border border-transparent font-sans text-[12px] leading-snug transition-[box-shadow,background-color,border-color] duration-200", tone.box, focused && "note-focus", flash && "note-flash", faded && "note-faded")}
       data-focused={focused ? "1" : undefined}
       onClickCapture={() => focus.set?.(note.id)}
     >
@@ -215,6 +245,7 @@ function AskNote({ count, busy, onAsk }: { count: number; busy: boolean; onAsk: 
 export function GuideControls({ view }: { view: GuideView }) {
   if (!view.ctl.guide) return null;
   const stale = view.ctl.stale;
+  const [fade, setFade] = useFadeOthers();
   return (
     <>
       {stale && (
@@ -225,6 +256,8 @@ export function GuideControls({ view }: { view: GuideView }) {
       {view.shown && (
         <>
           <Button size="sm" variant="ghost" disabled={!view.anyOpen} icon={<ChevronsDownUp className="h-3.5 w-3.5" />} title="Fold all notes" onClick={() => view.folds.setAll(true, view.visible)} />
+          <Button size="sm" variant="ghost" className={clsx(fade && "bg-accent/12 text-accent")} aria-pressed={fade} data-fade-notes
+            icon={<Focus className="h-3.5 w-3.5" />} title={fade ? "Fading other notes: click to show all at full strength" : "Fade other notes while one is in focus"} onClick={() => setFade(!fade)} />
           <Button size="sm" variant="ghost" disabled={!view.anyFolded} icon={<ChevronsUpDown className="h-3.5 w-3.5" />} title="Unfold all notes" onClick={() => view.folds.setAll(false, view.visible)} />
         </>
       )}

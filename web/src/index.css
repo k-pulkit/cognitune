@@ -108,6 +108,9 @@ body {
   box-shadow: 0 10px 28px rgb(var(--ink) / 0.18), 0 0 0 3px rgb(var(--accent) / 0.12);
 }
 .dark .guide-note.note-focus { background-color: rgb(var(--raised)); box-shadow: 0 10px 28px rgb(0 0 0 / 0.55), 0 0 0 3px rgb(var(--accent) / 0.16); }
+/* "Fade other notes": the rest step back while one is in focus; hovering one brings it up. */
+.guide-note.note-faded { opacity: 0.45; transition: opacity 0.2s; }
+.guide-note.note-faded:hover { opacity: 1; }
 .guide-note.note-flash { animation: note-arrive 1s ease-out; }
 @keyframes note-arrive { 0% { outline: 3px solid rgb(var(--accent) / 0.45); outline-offset: 2px; } 100% { outline: 3px solid rgb(var(--accent) / 0); outline-offset: 2px; } }
 /* The line a code link went to, marked for a moment. */
