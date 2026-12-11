@@ -51,3 +51,4 @@
 - [2026-12-10 23:43] code: Phase 4/Step 1 [build] done: saveOver for model-call writes, corrupt JSON moved aside, JSON-only POST, static path, agent temp folders; 181 tests, smoke ok; mode loop; bug review 4 fixed.
 - [2026-12-10 23:48] code: Phase 4/Step 2 [build] done: UserError and notFound, status from the error, one 404 wording; 182 tests, smoke ok; mode loop; bug review 1 fixed, 1 kept.
 - [2026-12-10 23:59] code: Phase 4/Step 3 [quick] done: services.ts split into helpers and a chain of area classes; 178 tests and smoke unchanged; mode loop; shelf quiz saves once.
+- [2026-12-11 00:06] code: Phase 4/Step 4 [quick] done: app.ts split into route files with a shared ctx, /related in core, shared CLI agent code; 179 tests, smoke ok; mode loop.

@@ -775,3 +775,11 @@ Status: CLOSED (loop mode, quick; SPEC from design/cleanup.md § Server core)
 ### BUILD notes
 
 Commits 2fb2a8b (helpers to `src/core/{clean,lens-blocks,practice,hunt}.ts`) and 6f8a593 (`src/core/learn/{base,lens,shelves,quiz,practice,tutor,guide,walk}.ts`, `Learn` in services.ts now 120 lines). Proof: the same 178 tests and the smoke run pass; a review compared every method with the old file by script (bodies identical apart from private -> protected). Intended changes: `makeQuiz` (shelf quiz saves once), `lens()` returns what it saved. Smoke: the Activity check raced Explore clearing its address; it now waits for the guide. Left for later: shared `need()`, `clip`, `cleanConcepts`, `chunked` helpers and typed shelf access (design § Server core).
+
+## Phase 4 / Step 4 — split app.ts, shared agent code
+
+Status: CLOSED (loop mode, quick; SPEC from design/cleanup.md § Routes and agents)
+
+### BUILD notes
+
+Commit 6fcb476: `src/server/routes/ctx.ts::makeCtx` and `src/server/routes/{files,lenses,shelves,quizzes,cards,activities,guides,orientation}.ts`; `app.ts` about 130 lines; `src/core/related.ts::relatedTo` (new test); `systemWithFolder`, `oneText`, `modelFor` in `src/core/agent/cli.ts`. Proof: 179 tests (one new) and the smoke run pass; a review diffed every route and prompt string (identical) and checked route order. Fixed from review: a loop variable shadowing ctx. Left for later: `jobRoute` helper and body validation (the route bodies moved unchanged).
