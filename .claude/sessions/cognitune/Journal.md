@@ -62,3 +62,4 @@
 - [2026-12-11 12:14] bugfix: guides in Related, reading-order arrows, note links open the cited line (whole file in Changes), back/forward through pages and files, partial diff guides open in Explore; 180 tests, smoke ok.
 - [2026-12-11 12:35] bugfix: Help page one section at a time with search and prev/next (content updated), back/forward moved to the status bar, reading-order rows two lines; 180 tests, smoke ok.
 - [2026-12-11 12:48] note: Release 0.11.0 (text sizes, back/forward, guide links, guides in Related, note arrows, Help rewrite) on the user's word; commit abe9050, tag v0.11.0 pushed.
+- [2026-12-11 14:44] note: Release 0.11.1 (calmer guide notes with a lifted focus card, view tools folded behind « ») on the user's word.

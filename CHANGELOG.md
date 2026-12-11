@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.1 (2026-12-11)
+
+- **Guide notes look calmer**: each note is a flat tinted card with a weight dot, without the colored left bar. The
+  note you are on lifts with a thin blue border and a soft shadow, and keeps its own color. Clicking a note makes
+  it the current one, so ← and → in the reading order go on from there.
+- **Fewer tools above the code**: the toolbar over a file shows the file name, Related and «. « opens the rest
+  (notes on or off, fold all, changes or whole file, split or unified, open in the editor, card); » folds them
+  away again, and the choice is remembered.
+
 ## 0.11.0 (2026-12-11)
 
 New:
