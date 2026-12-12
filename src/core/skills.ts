@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { jsonSchema, renderShape } from "./model.js";
@@ -14,16 +14,27 @@ export type { SkillScope, SkillStatus };
  */
 export const SKILL_NAME = "cognitune-guide";
 
-/**
- * The command that runs this cognitune's cli, whatever started it (npm, npx, the VS Code extension): no PATH needed.
- * The binary that runs this process, by absolute path: under VS Code that is its Electron binary run as Node (the
- * user may have no Node at all), over WSL or SSH the VS Code server's own Node.
- * shortcut: the env prefix is POSIX shell syntax, fine for Claude Code's bash; a Windows cmd agent would need `set`.
- */
-export const cliCommand = () => `${process.versions.electron ? "ELECTRON_RUN_AS_NODE=1 " : ""}"${process.execPath}" "${process.argv[1]}"`;
+/** The launcher the skill calls: `<cognitune home>/bin/cognitune`. */
+export const launcherPath = (home: string) => join(home, "bin", "cognitune");
 
-/** The port `cognitune guide import` tries when given none; a server elsewhere writes its port into the skill. */
-const DEFAULT_PORT = 4711;
+/**
+ * Writes the launcher for the cli and port of this process. Each server start rewrites it, so the skill keeps
+ * working after a VS Code update (a new server binary path), a cognitune update (a new extension folder) or a
+ * port change. It runs the binary that runs this process, so no Node or PATH is needed: under VS Code that is
+ * its Electron binary run as Node, over WSL or SSH the VS Code server's own Node.
+ * shortcut: a POSIX sh script, fine for Claude Code's bash; a Windows cmd agent would need a .cmd twin.
+ */
+export function writeLauncher(home: string, port: number): string {
+  const path = launcherPath(home);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `#!/bin/sh
+# Written by cognitune at each server start: the cli and port of the last server started.
+export COGNITUNE_PORT="\${COGNITUNE_PORT:-${port}}"
+${process.versions.electron ? "export ELECTRON_RUN_AS_NODE=1\n" : ""}exec "${process.execPath}" "${process.argv[1]}" "$@"
+`);
+  chmodSync(path, 0o755);
+  return path;
+}
 
 const VERSION_MARK = /cognitune-skill-version: (\S+)/;
 
@@ -40,11 +51,11 @@ export function skillStatus(scope: SkillScope, version: string, root?: string): 
   return { scope, path, installed: true, version: found, current: found === version };
 }
 
-/** Writes (or overwrites, as an update) the skill. `command` runs this cognitune's cli, e.g. `node "/x/cli.js"`. */
-export function installSkill(scope: SkillScope, o: { version: string; command: string; root?: string; port?: number }): SkillStatus {
+/** Writes (or overwrites, as an update) the skill. `command` runs cognitune's cli: the launcher. */
+export function installSkill(scope: SkillScope, o: { version: string; command: string; root?: string }): SkillStatus {
   const path = skillPath(scope, o.root);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, skillText(o.version, o.port && o.port !== DEFAULT_PORT ? `${o.command} guide import --port ${o.port}` : `${o.command} guide import`));
+  writeFileSync(path, skillText(o.version, o.command));
   return skillStatus(scope, o.version, o.root);
 }
 
@@ -67,7 +78,7 @@ export function removeSkill(scope: SkillScope, o: { version: string; archiveDir:
 }
 
 /** The SKILL.md: when and how, the guide rules the model gets, and the JSON shape from the guide task's schema. */
-export function skillText(version: string, importCommand: string): string {
+export function skillText(version: string, command: string): string {
   return `---
 name: ${SKILL_NAME}
 description: Write a cognitune reading guide for code you wrote, changed or were asked to explain - short notes under the lines that matter - and save it into cognitune with one command. Use after finishing a change, or when asked to "guide", "leave notes in cognitune" or "explain this in cognitune".
@@ -84,19 +95,25 @@ against the code and shows the guide inside the code in its Explore and Changes 
 1. Pick the files: the ones you changed, or the ones the user named. Paths are relative to the
    folder you run the command in.
 2. Read each file with line numbers. A note's \`line\` is the number in the file as it is now.
-   For a change, add \`"diff": {"base": "HEAD", "head": ""}\` (uncommitted work against the last commit;
-   use commit ids for base and head to guide a commit range). Then \`line\` is the new file's number;
-   give \`"side": "old"\` with the old number only for a deleted line.
-3. Write the JSON (shape below) and run, from the project folder:
+   For a change, add a \`diff\`: \`{"base": "HEAD", "head": ""}\` is the working tree (staged and unstaged
+   changes) against the last commit; \`"head": "STAGED"\` is only what is staged (what \`git commit\` takes);
+   commit ids for both guide a commit range. Every file must be in that diff. Then \`line\` is the new
+   file's number; give \`"side": "old"\` with the old number only for a deleted line.
+3. Write the JSON (shape below) to a file and keep it, for example \`/tmp/cognitune-guide-<topic>.json\`.
+4. Find out which cognitune project it goes into: ask the user unless they said, or unless only one
+   open project holds this folder. Then run, from the project folder:
 
    \`\`\`
-   ${importCommand} - <<'EOF'
-   { "title": "...", "summary": "...", "notes": [ ... ] }
-   EOF
+   "${command}" guide import /tmp/cognitune-guide-<topic>.json [--project <id or folder>]
    \`\`\`
 
-4. It prints a link: give it to the user. If it prints "fix these notes", fix each named note and
-   run it again. If it says cognitune is not running, ask the user to start it.
+5. It prints the project it saved into and a link: give both to the user. Other answers:
+   - "more than one open project holds this folder": it lists them; ask the user which, add \`--project\`.
+   - "fix these notes": fix each named note in the file and run the same command again.
+   - "cognitune is not running": ask the user to start it, then run the same command again.
+
+If you also leave notes elsewhere (review cards, a session tool), do not copy them here: write these for a
+reader who is new to this code.
 
 ## How to write the notes
 

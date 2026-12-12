@@ -10,6 +10,10 @@
   Agent skills row (and the ··· menu) in the VS Code sidebar, or with `cognitune skills install [--project]`. It
   needs no Node install and shows an update dot when cognitune is newer. A one-time hint under your first guide
   points to it.
+- **Agent imports hold up**: the skill saves the guide to a file before importing, so a failed import can be
+  run again; it calls `~/.cognitune/bin/cognitune`, a launcher each server start rewrites with its own binary and
+  port, so VS Code and cognitune updates or another port do not break it; a dropped WSL connection is retried; a
+  folder inside two open projects asks which one (`--project`), and the output names the project it saved in.
 - **Library lists newest first** in every shelf and in each code area.
 
 ## 0.11.1 (2026-12-11)

@@ -10,6 +10,7 @@ import { createApi } from "./server/app.js";
 import { attachLsp, stopAllLsp } from "./server/lsp.js";
 import { Store } from "./core/store.js";
 import { COMMANDS_HELP, runCommand } from "./commands.js";
+import { writeLauncher } from "./core/skills.js";
 
 const HELP = `cognitune - understand any codebase
 
@@ -139,6 +140,12 @@ if (opts.folder) {
 const server = serve({ fetch: app.fetch, port: opts.port, hostname: opts.host }, (info) => {
   const url = `http://${opts.host === "0.0.0.0" ? "localhost" : opts.host}:${info.port}${path}`;
   console.log(`cognitune running at ${url}\ndata: ${store.home}\nCtrl+C to stop.`);
+  // The agent skill calls this launcher: it now runs this cli on this port.
+  try {
+    writeLauncher(store.home, info.port);
+  } catch (e) {
+    console.error(`could not write the agent launcher: ${(e as Error).message}`);
+  }
   if (opts.open && web) openBrowser(url);
 });
 attachLsp(server as Server, store);

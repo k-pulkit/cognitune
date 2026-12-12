@@ -1,17 +1,17 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installSkill, removeSkill, skillPath, skillStatus, skillText } from "../src/core/skills.js";
+import { installSkill, launcherPath, removeSkill, skillPath, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
 
 describe("cognitune-guide skill", () => {
   it("text: the command, the version mark, the model's guide rules and the reply shape", () => {
-    const t = skillText("1.2.3", 'node "/x/cli.js" guide import');
+    const t = skillText("1.2.3", "/h/bin/cognitune");
     expect(t).toMatch(/^---\nname: cognitune-guide\n/);
     expect(t).toContain("cognitune-skill-version: 1.2.3");
-    expect(t).toContain('node "/x/cli.js" guide import -');
+    expect(t).toContain('"/h/bin/cognitune" guide import /tmp/cognitune-guide-<topic>.json [--project <id or folder>]');
     expect(t).toContain("The guide is a set of short notes");
     expect(t).toContain('"notes": [');
   });
@@ -27,10 +27,17 @@ describe("cognitune-guide skill", () => {
     expect(removeSkill("project", { version: "1.1.0", archiveDir, root }).installed).toBe(false);
     const [moved] = readdirSync(archiveDir);
     expect(readFileSync(join(archiveDir, moved, "SKILL.md"), "utf8")).toContain("cognitune-skill-version: 1.1.0");
-    installSkill("project", { version: "1.1.0", command: "cognitune", root, port: 4800 });
-    expect(readFileSync(skillPath("project", root), "utf8")).toContain("cognitune guide import --port 4800 -");
-    installSkill("project", { version: "1.1.0", command: "cognitune", root, port: 4711 });
-    expect(readFileSync(skillPath("project", root), "utf8")).toContain("cognitune guide import -");
+  });
+
+  it("launcher: runs this cli with the server's port as the default, rewritten on each start", () => {
+    const home = mkdtempSync(join(tmpdir(), "cognitune-home-"));
+    const path = writeLauncher(home, 4721);
+    expect(path).toBe(launcherPath(home));
+    const text = readFileSync(path, "utf8");
+    expect(text).toContain('export COGNITUNE_PORT="${COGNITUNE_PORT:-4721}"');
+    expect(text).toContain(`exec "${process.execPath}" "${process.argv[1]}" "$@"`);
+    expect(statSync(path).mode & 0o111).toBeTruthy();
+    expect(readFileSync(writeLauncher(home, 4800), "utf8")).toContain(":-4800}");
   });
 
   it("routes: status, install and remove for a project; a bad scope is a 400", async () => {

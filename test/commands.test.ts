@@ -22,11 +22,11 @@ describe("cognitune guide import", () => {
     return f;
   };
   /** Runs the command and returns its exit code with what it printed. */
-  const run = async (args: string[]) => {
+  const run = async (args: string[], cwd = root) => {
     const out = vi.spyOn(console, "log").mockImplementation(() => {});
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const code = await runCommand(["guide", "import", ...args], root);
+      const code = await runCommand(["guide", "import", ...args], cwd);
       return { code, out: out.mock.calls.join("\n"), err: err.mock.calls.join("\n") };
     } finally {
       out.mockRestore();
@@ -51,7 +51,7 @@ describe("cognitune guide import", () => {
     expect(r.code).toBe(0);
     const [p] = store.projects();
     const [g] = store.list(p.id, "guides");
-    expect(r.out).toBe(`http://127.0.0.1:${port}/p/${p.id}/guide/${g.id}`);
+    expect(r.out).toBe(`saved in project ${p.name} (${root})\nhttp://127.0.0.1:${port}/p/${p.id}/guide/${g.id}`);
     expect(g.scope.files).toEqual([join(root, "add.ts")]);
   });
 
@@ -69,13 +69,28 @@ describe("cognitune guide import", () => {
     expect(store.projects().map((p) => p.root)).toEqual([root]);
   });
 
+  it("a folder inside two open projects: lists them and saves nothing until --project picks one", async () => {
+    const sub = join(root, "sub");
+    const inner = store.openProject(sub);
+    const f = join(sub, "g.json");
+    const before = store.list(inner.id, "guides").length;
+    const r = await run([f, "--port", String(port)].concat([]), sub);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("more than one open project holds this folder");
+    expect(r.err).toContain(`${inner.id}  ${sub}`);
+    const ok = await run([f, "--port", String(port), "--project", inner.id], sub);
+    expect(ok.code).toBe(0);
+    expect(ok.out).toContain(`saved in project ${inner.name} (${sub})`);
+    expect(store.list(inner.id, "guides").length).toBe(before + 1);
+  });
+
   it("prints each bad note and exits 1", async () => {
     const r = await run([json([note(1), note(2), note(99)]), "--port", String(port)]);
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/note 3: line 99 of add.ts is not shown/);
   });
 
-  it("says how to start cognitune when nothing listens", async () => {
+  it("says how to start cognitune when nothing listens, after retrying a few seconds", { timeout: 15000 }, async () => {
     const r = await run([json([note(1), note(2), note(3)]), "--port", "1"]);
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/cognitune is not running on port 1/);

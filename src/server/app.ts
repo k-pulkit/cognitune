@@ -8,7 +8,7 @@ import { items, prune, remove, usage } from "../core/storage.js";
 import { type Store } from "../core/store.js";
 import type { Settings, YamlSchema } from "../core/types.js";
 import { browse } from "../core/workspace.js";
-import { cliCommand, installSkill, removeSkill, skillStatus, type SkillScope } from "../core/skills.js";
+import { installSkill, launcherPath, removeSkill, skillStatus, type SkillScope } from "../core/skills.js";
 
 import { filesRoutes } from "./routes/files.js";
 import { lensesRoutes } from "./routes/lenses.js";
@@ -72,7 +72,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   });
   api.put("/skills/:scope", (c) => {
     const { scope, root } = skillScope(c);
-    return c.json(installSkill(scope, { version: VERSION, command: cliCommand(), root, port: Number(new URL(c.req.url).port) || undefined }));
+    return c.json(installSkill(scope, { version: VERSION, command: launcherPath(store.home), root }));
   });
   api.delete("/skills/:scope", (c) => {
     const { scope, root } = skillScope(c);
