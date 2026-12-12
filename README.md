@@ -84,7 +84,7 @@ Both run the same app with the same data, so progress made in one shows in the o
 |---|---|
 | **Lens** | Pick files, pick a question: *Explain*, *Data flow*, *Failure modes*, *Trace a run*, *History*, or your own. You get a lesson where every step shows its own lines of code. Ask a follow-up and the answer joins the same lens. |
 | **Tutor** | A Socratic chat. It gives a nudge first, then a hint, then more. Say "just tell me" any time. Click "line 50" in a reply and the code pane jumps there. |
-| **Agent-written guides** | Claude Code can write a guide itself for code it just wrote, with its own reasons for each line, and save it with `cognitune guide import`. cognitune checks every note against the code (a note on a wrong line is sent back) and shows it like any guide. Install the `cognitune-guide` skill from Settings > Agent skills, the **Agent skills** row in the VS Code sidebar, or `cognitune skills install [--project]`. |
+| **Agent-written guides** | Claude Code can write a guide itself for code it just wrote, with its own reasons for each line, and save it with `cognitune guide import`. cognitune checks every note against the code (a note on a wrong line is sent back) and shows it like any guide. It can also list its guides, print one to edit (`guide show`), replace it (`guide import --update <id>`) and delete it. Install the `cognitune-guide` skill from Settings > Agent skills, the **Agent skills** row in the VS Code sidebar, or `cognitune skills install [--project]`. |
 | **Walkthrough** | The file in reading order, one block at a time. Each block ends with a question you answer before you go on. |
 
 <p align="center">

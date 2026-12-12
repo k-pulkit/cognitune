@@ -236,7 +236,7 @@ const GROUPS: Group[] = [
           "Links in a note lead to related notes. A cited line such as app.ts:42 is a link too: it opens that line.",
           "Select lines of code and click Ask about these lines: the answer becomes a new note under them. Ask about this, under a note, adds a question to its thread; a long thread folds to its first answer.",
           "Update makes the guide match changed code. Make again writes it anew. Both keep the questions you asked.",
-          "Your coding agent can write the guide instead: install the cognitune-guide skill in Settings > Agent skills (or the Agent skills row in the VS Code sidebar). Claude Code then writes notes for code it wrote and saves them with cognitune guide import; a note on a wrong line is sent back to it to fix.",
+          "Your coding agent can write the guide instead: install the cognitune-guide skill in Settings > Agent skills (or the Agent skills row in the VS Code sidebar). Claude Code then writes notes for code it wrote and saves them with cognitune guide import; a note on a wrong line is sent back to it to fix. It can also show a guide, send it back changed with --update, or delete it.",
         ],
         examples: ["Select the three lines of a retry loop and ask \"Why does this wait twice as long each time?\""],
         notes: [

@@ -112,6 +112,46 @@ describe("cognitune guide import", () => {
     expect(g.scope).toMatchObject({ kind: "diff", diff: { repo, base: "HEAD", head: "" } });
   });
 
+  it("list, show, import --update and delete: an agent reads, replaces and removes its guide", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cognitune-cmd2-"));
+    writeFileSync(join(dir, "x.ts"), "one\ntwo\nthree\n");
+    const cmd = async (args: string[]) => {
+      const out = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const code = await runCommand(["guide", ...args, "--port", String(port), "--project", dir], dir);
+        return { code, out: out.mock.calls.join("\n"), err: err.mock.calls.join("\n") };
+      } finally {
+        out.mockRestore();
+        err.mockRestore();
+      }
+    };
+    const f = join(dir, "g.json");
+    writeFileSync(f, JSON.stringify({ title: "X", summary: "X.", notes: [1, 2, 3].map((l) => ({ id: `n${l}`, file: "x.ts", line: l, text: `t${l}` })) }));
+    expect((await cmd(["import", f])).code).toBe(0);
+    const p = store.projects().find((x) => x.root === dir)!;
+    const [g] = store.list(p.id, "guides");
+    expect((await cmd(["list"])).out).toContain(`${g.id}  X  (3 notes)  x.ts`);
+
+    const shown = JSON.parse((await cmd(["show", g.id])).out);
+    expect(shown).toMatchObject({ title: "X", files: ["x.ts"], notes: [{ id: "n1", file: "x.ts", line: 1, text: "t1" }, {}, {}] });
+    // The code changes, so a plain import would make a second guide; --update replaces this one.
+    writeFileSync(join(dir, "x.ts"), "zero\none\ntwo\nthree\n");
+    shown.notes = shown.notes.map((n: { line: number }) => ({ ...n, line: n.line + 1 }));
+    shown.notes[0].text = "new text";
+    writeFileSync(f, JSON.stringify(shown));
+    const up = await cmd(["import", f, "--update", g.id]);
+    expect(up.out).toContain(`replaced guide ${g.id}`);
+    const now = store.list(p.id, "guides");
+    expect(now.map((x) => x.notes[0].text)).toEqual(["new text"]);
+    expect((await cmd(["import", f, "--update", "nope"])).err).toContain("guide not found");
+
+    expect((await cmd(["delete", now[0].id])).code).toBe(0);
+    expect(store.list(p.id, "guides")).toEqual([]);
+    expect((await cmd(["show", now[0].id])).err).toContain("guide not found");
+    expect((await cmd(["show"])).code).toBe(2);
+  });
+
   it("prints each bad note and exits 1", async () => {
     const r = await run([json([note(1), note(2), note(99)]), "--port", String(port)]);
     expect(r.code).toBe(1);

@@ -28,6 +28,8 @@ export interface GuideMake extends GuideReq {
 /** An agent's own guide for a selection: `reply` has the shape the guide task asks a model for. */
 export interface GuideImport extends GuideReq {
   reply: unknown;
+  /** The guide this one replaces (`cognitune guide import --update <id>`). */
+  update?: string;
 }
 
 /** A guide is one model call: above these sizes the notes get vague and the reply slow. */
@@ -70,6 +72,24 @@ export function guideKey(project: Project, req: GuideReq, ws = new Workspace(pro
     parts.push(patches.map((f) => [ws.rel(f.path), f.patch]));
   }
   return hashText(JSON.stringify(parts));
+}
+
+/**
+ * A saved guide in the shape `cognitune guide import` takes, paths from the project root: what an agent edits and
+ * sends back with `--update`. Notes the reader asked for are left out; the update carries them over.
+ */
+export function guideReply(ws: Workspace, g: Guide) {
+  const n = normalizeGuide(g);
+  const notes = n.notes.filter((x) => !x.asked);
+  const ids = new Set(notes.map((x) => x.id));
+  return {
+    title: n.title, summary: n.summary,
+    files: (n.scope.picked ?? n.scope.files).map((f) => ws.rel(f)),
+    ...(n.scope.kind === "diff" ? { diff: n.scope.diff } : {}),
+    notes: notes.map((x) => ({ id: x.id, file: ws.rel(x.file), side: x.side, line: x.line, title: x.title, weight: x.weight, flags: x.flags, text: x.text, links: x.links })),
+    route: n.route.filter((id) => ids.has(id)),
+    order: n.order.map((o) => ({ file: ws.rel(o.file), why: o.why })),
+  };
 }
 
 /** Whether a guide still fits its code: the key of its selection now is the key it was made under. */

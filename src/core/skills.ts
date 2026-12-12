@@ -120,6 +120,17 @@ against the code and shows the guide inside the code in its Explore and Changes 
    - "fix these notes": fix each named note in the file and run the same command again.
    - "cognitune is not running": ask the user to start it, then run the same command again.
 
+## Change or remove a guide
+
+- \`"${command}" guide list\` shows the project's guides: id, title, notes, and whether the code changed since.
+- To update one (the code changed, or the user wants a note changed): \`"${command}" guide show <id> >
+  /tmp/cognitune-guide-<topic>.json\` prints it in the shape below, paths from your folder. Edit the file (lines
+  are the numbers in the files as they are now), then \`"${command}" guide import <file> --update <id>\`. It
+  replaces that guide; its lens and the user's questions move to the new one. Send every note, not only the
+  changed ones.
+- \`"${command}" guide delete <id>\` moves a guide and its lens to the cognitune archive. Delete only when the
+  user asks.
+
 If you also leave notes elsewhere (review cards, a session tool), do not copy them here: write these for a
 reader who is new to this code.
 

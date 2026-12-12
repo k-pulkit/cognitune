@@ -71,7 +71,7 @@ export class GuideLearn extends TutorLearn {
   /**
    * A guide whose notes an agent wrote (`cognitune guide import`): its reply has the guide task's shape and
    * goes through the same checks and save as a model's, but no note may be dropped: the agent is told
-   * every bad note and sends the set again.
+   * every bad note and sends the set again. `update` names a guide to replace.
    */
   guideImport(project: Project, req: GuideImport): Guide {
     // The agent read the files itself, so the limits are a reading agent's, not the paste limit.
@@ -82,7 +82,9 @@ export class GuideLearn extends TutorLearn {
     const dropped: string[] = [];
     const placed = placeNotes(raw.notes, raw.route, { resolve: sel.resolve, lineText: sel.src.lineText, order: sel.files, max: Infinity, dropped });
     if (dropped.length) throw new UserError(`fix these notes and send the guide again:\n${dropped.join("\n")}`);
-    return this.saveGuide(project, req, sel, { ...placed, title: str(raw.title, 120), summary: str(raw.summary, 1500), order: raw.order }, {});
+    // `--update <id>`: replace that guide, also when its code or files changed since (the Update path).
+    if (req.update && !this.store.get(project.id, "guides", req.update)) throw notFound("guide");
+    return this.saveGuide(project, req, sel, { ...placed, title: str(raw.title, 120), summary: str(raw.summary, 1500), order: raw.order }, { updating: req.update });
   }
 
   /** What a guide is made on: the selection's key, its code as shown, and its files. */

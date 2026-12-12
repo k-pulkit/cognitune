@@ -1,6 +1,6 @@
 import { type Context } from "hono";
 import { depthOf, normalizeGuide } from "../../core/guide.js";
-import { archiveGuide, findGuide, guideCurrent, guideKey, lensesByGuide, linkedLens, type GuideMake } from "../../core/guide-source.js";
+import { archiveGuide, findGuide, guideCurrent, guideKey, guideReply, lensesByGuide, linkedLens, type GuideMake } from "../../core/guide-source.js";
 import { Learn } from "../../core/services.js";
 import type { DiffSpec, Guide, GuideRead, Lens } from "../../core/types.js";
 import { UserError } from "../../core/errors.js";
@@ -26,6 +26,12 @@ export function guidesRoutes(ctx: RouteCtx): void {
     const p = project(c);
     const g = store.get(p.id, "guides", c.req.param("id"));
     return g ? c.json(guideView(g, linkedLens(store, p.id, g.id))) : fail(c, 404, "guide not found");
+  });
+  /** A guide as `cognitune guide import` takes it (`cognitune guide show`), for an agent to edit and send back. */
+  api.get("/projects/:pid/guides/:id/export", (c) => {
+    const p = project(c);
+    const g = store.get(p.id, "guides", c.req.param("id"));
+    return g ? c.json(guideReply(new Workspace(p), g)) : fail(c, 404, "guide not found");
   });
   /** Deleting a guide deletes the lens made from it; deleting that lens alone keeps the guide. */
   api.delete("/projects/:pid/guides/:id", (c) => {
@@ -74,9 +80,9 @@ export function guidesRoutes(ctx: RouteCtx): void {
   /** A guide an agent wrote itself (`cognitune guide import`): checked and saved at once, no model, no job. */
   api.post("/projects/:pid/guides/import", async (c) => {
     const p = project(c);
-    const { files, diff } = await guideReq(c);
+    const { files, diff, update } = await guideReq(c);
     const { reply } = await body<{ reply?: unknown }>(c);
-    const g = offline().guideImport(p, { files, diff, reply });
+    const g = offline().guideImport(p, { files, diff, reply, update });
     return c.json(guideView(g, undefined));
   });
 

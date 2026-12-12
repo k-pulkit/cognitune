@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Agents can change and remove their guides**: `cognitune guide list` shows the project's guides,
+  `guide show <id>` prints one in the shape `guide import` takes, `guide import --update <id>` replaces that guide
+  even after its code changed (its lens, shelf and your questions move to the new one), and `guide delete <id>`
+  moves it to the archive. The cognitune-guide skill says when to use each.
+- The cli and its commands read options with Node's own parser; an unknown option is named and exits 2.
+
 ## 0.12.0 (2026-12-11)
 
 - **Your coding agent can write guides**: Claude Code writes the notes itself for code it just wrote, with its own

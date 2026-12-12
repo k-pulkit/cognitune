@@ -8,10 +8,14 @@ import { defaultPort, VERSION } from "./core/meta.js";
 
 /** Subcommands of the cli that talk to a running server instead of starting one. */
 export const COMMANDS_HELP = `Commands:
-  cognitune guide import [file|-] [--project <id|folder>] [--port <n>]
+  cognitune guide import [file|-] [--update <id>] [--project <id|folder>] [--port <n>]
                    Save a guide your coding agent wrote (JSON, stdin by default) into the open
                    project that holds the current folder; prints the project and the link.
-                   A running cognitune is needed.
+                   --update replaces that guide (its lens and your questions move to the new one).
+  cognitune guide list | show <id> | delete <id>  [--project <id|folder>] [--port <n>]
+                   The project's guides; one guide as import takes it (to edit and send back
+                   with --update); delete moves a guide and its lens to the archive.
+                   These need a running cognitune.
   cognitune skills [status|install|remove] [--project]
                    The cognitune-guide skill for Claude Code, for you (~/.claude/skills) or with
                    --project for the current folder. Remove moves it to the cognitune archive.`;
@@ -28,34 +32,28 @@ export function runCommand(argv: string[], cwd = process.cwd()): Promise<number>
       return 2;
     }
   };
-  if (argv[0] === "guide" && argv[1] === "import") return run(() => guideImport(argv.slice(2), cwd));
+  if (argv[0] === "guide" && ["import", "list", "show", "delete"].includes(argv[1])) return run(() => guideCommand(argv[1], argv.slice(2), cwd));
   if (argv[0] === "skills") return run(() => skills(argv.slice(1), cwd));
   return undefined;
 }
 
-async function guideImport(args: string[], cwd: string): Promise<number> {
-  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" } } });
-  const port = v.port ? Number(v.port) : defaultPort();
-  const file = positionals[0] ?? "-";
-  const pick = v.project;
-  let reply: { files?: unknown; diff?: unknown; notes?: unknown; order?: unknown };
-  try {
-    reply = JSON.parse(readFileSync(file === "-" ? 0 : resolve(cwd, file), "utf8"));
-  } catch {
-    console.error("the input is not JSON");
-    return 2;
-  }
-  const base = `http://127.0.0.1:${port}`;
-  /**
-   * One API call. A connection that fails at once is tried again for a few seconds: on WSL the Windows side drops
-   * loopback connections in short bursts, and one dropped connection is not a stopped server.
-   */
-  const call = async <T>(path: string, body?: unknown): Promise<T> => {
+type P = { id: string; name: string; root: string };
+type Call = <T>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>;
+
+/**
+ * The API of the cognitune running on `port`. A connection that fails at once is tried again for a few seconds: on
+ * WSL the Windows side drops loopback connections in short bursts, and one dropped connection is not a stopped server.
+ */
+function connect(port: number): Call {
+  return async <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
     const until = Date.now() + 4000;
+    const method = init.method ?? (init.body === undefined ? "GET" : "POST");
     for (;;) {
       let r: Response;
       try {
-        r = await fetch(`${base}/api${path}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        r = await fetch(`http://127.0.0.1:${port}/api${path}`, {
+          method, ...(init.body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.body) }),
+        });
       } catch (e) {
         if (Date.now() + 400 < until) { await new Promise((ok) => setTimeout(ok, 400)); continue; }
         const why = (e as { cause?: { code?: string; message?: string } }).cause;
@@ -66,39 +64,88 @@ async function guideImport(args: string[], cwd: string): Promise<number> {
       return data;
     }
   };
-  try {
-    type P = { id: string; name: string; root: string };
-    const open = await call<P[]>("/projects");
-    const holds = (p: P) => cwd === p.root || cwd.startsWith(p.root.endsWith(sep) ? p.root : p.root + sep);
-    let project: P | undefined;
-    if (pick) {
-      project = open.find((p) => p.id === pick || p.root === resolve(cwd, pick!)) ?? (await call<P>("/projects", { root: resolve(cwd, pick) }));
-    } else {
-      // A folder inside two open projects (a workspace and a repo in it) could go to either: the agent asks the user.
-      const holders = open.filter(holds);
-      if (holders.length > 1) {
-        console.error(`more than one open project holds this folder. Ask the user which, by the names they see in cognitune, then add --project <id>:\n${holders.map((p) => `  "${p.name}"  ${p.root}  (id ${p.id})`).join("\n")}`);
-        return 2;
-      }
-      project = holders[0] ?? (await call<P>("/projects", { root: cwd }));
+}
+
+/**
+ * The project a command works in: `--project` (an id or a folder), else the one open project that holds the run
+ * folder. More than one: the agent asks the user (exit 2). None: `open` opens the run folder as a project.
+ */
+async function pickProject(call: Call, cwd: string, pick: string | undefined, open: boolean): Promise<P | number> {
+  const all = await call<P[]>("/projects");
+  if (pick) return all.find((p) => p.id === pick || p.root === resolve(cwd, pick)) ?? (await call<P>("/projects", { body: { root: resolve(cwd, pick) } }));
+  const holds = (p: P) => cwd === p.root || cwd.startsWith(p.root.endsWith(sep) ? p.root : p.root + sep);
+  // A folder inside two open projects (a workspace and a repo in it) could go to either: the agent asks the user.
+  const holders = all.filter(holds);
+  if (holders.length > 1) {
+    console.error(`more than one open project holds this folder. Ask the user which, by the names they see in cognitune, then add --project <id>:\n${holders.map((p) => `  "${p.name}"  ${p.root}  (id ${p.id})`).join("\n")}`);
+    return 2;
+  }
+  if (holders[0]) return holders[0];
+  if (open) return call<P>("/projects", { body: { root: cwd } });
+  console.error("no open cognitune project holds this folder: add --project <id or folder>");
+  return 2;
+}
+
+/** `cognitune guide import|list|show|delete`. */
+async function guideCommand(sub: string | undefined, args: string[], cwd: string): Promise<number> {
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" }, update: { type: "string" } } });
+  const port = v.port ? Number(v.port) : defaultPort();
+  const arg = positionals[0];
+  if ((sub === "show" || sub === "delete") && !arg) {
+    console.error(`cognitune guide ${sub} <id>: which guide? \`cognitune guide list\` shows the ids`);
+    return 2;
+  }
+  let reply: { files?: unknown; diff?: unknown; notes?: unknown; order?: unknown } = {};
+  if (sub === "import") {
+    try {
+      reply = JSON.parse(readFileSync(!arg || arg === "-" ? 0 : resolve(cwd, arg), "utf8"));
+    } catch {
+      console.error("the input is not JSON");
+      return 2;
     }
-    // The agent's paths are from this folder: the selection goes absolute (the server resolves against its own
-    // folder) and note and order paths relative to the project root, as a model's would be.
+  }
+  const call = connect(port);
+  try {
+    const project = await pickProject(call, cwd, v.project, sub === "import");
+    if (typeof project === "number") return project;
     const root = project.root;
-    const rel = (f: unknown) => (typeof f === "string" ? relative(root, resolve(cwd, f)) : f);
-    const notes = Array.isArray(reply.notes) ? reply.notes.map((n) => (n && typeof n === "object" ? { ...n, file: rel(n.file) } : n)) : [];
-    const order = Array.isArray(reply.order) ? reply.order.map((o) => (o && typeof o === "object" ? { ...o, file: rel(o.file) } : o)) : reply.order;
-    const named = Array.isArray(reply.files) ? reply.files.map(rel) : notes.map((n) => n?.file);
+    const at = `/projects/${project.id}/guides`;
+    // The agent names files from the run folder; the server, from the project root.
+    const fromHere = (f: unknown) => (typeof f === "string" ? relative(root, resolve(cwd, f)) : f);
+    const toHere = (f: string) => relative(cwd, resolve(root, f));
+    const back = relative(root, cwd);
+    if (sub === "list") {
+      const gs = await call<{ id: string; title: string; createdAt: string; notes: unknown[]; changed: boolean; scope: { files: string[] } }[]>(at);
+      if (!gs.length) console.log(`no guides in project ${project.name} (${root})`);
+      for (const g of gs.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+        console.log(`${g.id}  ${g.title}  (${g.notes.length} notes${g.changed ? ", code changed since" : ""})  ${g.scope.files.map((f) => relative(cwd, f)).join(", ")}`);
+      }
+      return 0;
+    }
+    if (sub === "show") {
+      const r = await call<{ files: string[]; notes: { file: string }[]; order: { file: string }[] }>(`${at}/${arg}/export`);
+      console.log(JSON.stringify({ ...r, files: r.files.map(toHere), notes: r.notes.map((n) => ({ ...n, file: toHere(n.file) })), order: r.order.map((o) => ({ ...o, file: toHere(o.file) })) }, null, 2));
+      return 0;
+    }
+    if (sub === "delete") {
+      await call(`${at}/${arg}`, { method: "DELETE" });
+      console.log(`guide ${arg} moved to the cognitune archive (with any lens made from it)`);
+      return 0;
+    }
+    // import: the selection goes absolute (the server resolves against its own folder) and note and order paths
+    // relative to the project root, as a model's would be.
+    const notes = Array.isArray(reply.notes) ? reply.notes.map((n) => (n && typeof n === "object" ? { ...n, file: fromHere(n.file) } : n)) : [];
+    const order = Array.isArray(reply.order) ? reply.order.map((o) => (o && typeof o === "object" ? { ...o, file: fromHere(o.file) } : o)) : reply.order;
+    const named = Array.isArray(reply.files) ? reply.files.map(fromHere) : notes.map((n) => n?.file);
     const files = [...new Set(named.filter((f): f is string => typeof f === "string"))].map((f) => resolve(root, f));
     // A diff is taken in a git repo: the one named (from this folder), else the one that holds this folder, so a
     // project rooted above its repos (a workspace) works too.
     const d = reply.diff && typeof reply.diff === "object" ? (reply.diff as { repo?: unknown }) : undefined;
     const diff = d && { ...d, repo: typeof d.repo === "string" && d.repo ? resolve(cwd, d.repo) : gitRoot(cwd) };
-    // The server names files from the project root; the agent wrote them from this folder, so say them that way.
-    const back = relative(root, cwd);
-    const guide = await call<{ id: string }>(`/projects/${project.id}/guides/import`, { files, diff, reply: { ...reply, notes, order } })
+    const guide = await call<{ id: string }>(`${at}/import`, { body: { files, diff, update: v.update, reply: { ...reply, notes, order } } })
+      // The server names files from the project root; the agent wrote them from this folder, so say them that way.
       .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
-    console.log(`saved in project ${project.name} (${root})\n${base}/p/${project.id}/guide/${guide.id}`);
+    console.log(`${v.update ? `replaced guide ${v.update}, ` : ""}saved in project ${project.name} (${root})\nhttp://127.0.0.1:${port}/p/${project.id}/guide/${guide.id}`);
     return 0;
   } catch (e) {
     console.error((e as Error).message);
