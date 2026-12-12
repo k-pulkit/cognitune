@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { parseArgs } from "node:util";
 import { installSkill, launcherPath, removeSkill, skillArchive, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
 import { defaultPort, VERSION } from "./core/meta.js";
@@ -17,20 +18,26 @@ export const COMMANDS_HELP = `Commands:
 
 /** Runs a subcommand and resolves to its exit code, or undefined when argv is not one. */
 export function runCommand(argv: string[], cwd = process.cwd()): Promise<number> | undefined {
-  if (argv[0] === "guide" && argv[1] === "import") return guideImport(argv.slice(2), cwd);
-  if (argv[0] === "skills") return Promise.resolve(skills(argv.slice(1), cwd));
+  const run = async (f: () => number | Promise<number>) => {
+    try {
+      return await f();
+    } catch (e) {
+      // A bad option (node:util parseArgs): say which, like the server cli does.
+      if (!String((e as { code?: string }).code).startsWith("ERR_PARSE_ARGS")) throw e;
+      console.error(`${(e as Error).message}\n\n${COMMANDS_HELP}`);
+      return 2;
+    }
+  };
+  if (argv[0] === "guide" && argv[1] === "import") return run(() => guideImport(argv.slice(2), cwd));
+  if (argv[0] === "skills") return run(() => skills(argv.slice(1), cwd));
   return undefined;
 }
 
 async function guideImport(args: string[], cwd: string): Promise<number> {
-  let port = defaultPort();
-  let file = "-";
-  let pick: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--port") port = Number(args[++i]);
-    else if (args[i] === "--project") pick = args[++i];
-    else file = args[i];
-  }
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" } } });
+  const port = v.port ? Number(v.port) : defaultPort();
+  const file = positionals[0] ?? "-";
+  const pick = v.project;
   let reply: { files?: unknown; diff?: unknown; notes?: unknown; order?: unknown };
   try {
     reply = JSON.parse(readFileSync(file === "-" ? 0 : resolve(cwd, file), "utf8"));
@@ -109,8 +116,9 @@ function gitRoot(dir: string): string | undefined {
 }
 
 function skills(args: string[], cwd: string): number {
-  const action = args.find((a) => !a.startsWith("-")) ?? "status";
-  const scope = args.includes("--project") ? "project" : "user";
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { project: { type: "boolean" } } });
+  const action = positionals[0] ?? "status";
+  const scope = v.project ? "project" : "user";
   const root = scope === "project" ? cwd : undefined;
   const show = (s: SkillStatus) => console.log(`${s.scope}: ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.path}`);
   if (action === "status") show(skillStatus(scope, VERSION, root));

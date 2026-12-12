@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import type { Server } from "node:http";
@@ -30,24 +31,23 @@ Data lives in ~/.cognitune (COGNITUNE_HOME). Your folders are never written. Old
 and cache entries are cleaned up on their own (Settings > Storage).
 Model: the claude, codex or copilot CLI if installed (their own login), else ANTHROPIC_API_KEY.`;
 
-function parseArgs(argv: string[]) {
-  const out = { folder: "", port: defaultPort(), host: "127.0.0.1", open: true, demo: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "-h" || a === "--help") {
-      console.log(HELP);
-      process.exit(0);
-    } else if (a === "--port") out.port = Number(argv[++i]);
-    else if (a === "--host") out.host = argv[++i];
-    else if (a === "--no-open") out.open = false;
-    else if (a === "--demo") out.demo = true;
-    else if (!a.startsWith("-")) out.folder = a;
-    else {
-      console.error(`unknown option: ${a}\n\n${HELP}`);
-      process.exit(2);
-    }
+function readArgs(argv: string[]) {
+  let a;
+  try {
+    a = parseArgs({
+      args: argv, allowPositionals: true,
+      options: { help: { type: "boolean", short: "h" }, port: { type: "string" }, host: { type: "string" }, "no-open": { type: "boolean" }, demo: { type: "boolean" } },
+    });
+  } catch (e) {
+    console.error(`${(e as Error).message}\n\n${HELP}`);
+    process.exit(2);
   }
-  return out;
+  const { values: v, positionals } = a;
+  if (v.help) {
+    console.log(HELP);
+    process.exit(0);
+  }
+  return { folder: positionals.at(-1) ?? "", port: v.port ? Number(v.port) : defaultPort(), host: v.host ?? "127.0.0.1", open: !v["no-open"], demo: !!v.demo };
 }
 
 const MIME: Record<string, string> = {
@@ -83,7 +83,7 @@ function demoDir(): string | null {
 const command = runCommand(process.argv.slice(2));
 if (command) process.exit(await command);
 
-const opts = parseArgs(process.argv.slice(2));
+const opts = readArgs(process.argv.slice(2));
 if (opts.demo) {
   const sample = demoDir();
   if (!sample) {
