@@ -79,3 +79,4 @@
 - [2026-12-11 21:38] bugfix: Library items sort newest first in every shelf and code area (one sort in ShelvedList); smoke ok.
 - [2026-12-11 21:48] bugfix: guide import from a real agent run: retry dropped WSL connections, launcher rewritten each server start (no stale paths or port), skill imports from a saved file, two holding projects need --project, head ""/STAGED defined; 194 tests.
 - [2026-12-11 21:56] bugfix: agent diff guides in a workspace project (diff.repo from the agent's git repo), rejected notes named from the agent's folder, project choice listed by display name; 195 tests.
+- [2026-12-11 22:39] bugfix: Settings in sections with a bookmark nav and sticky Save, Agent skills card folded to one line with a matrix under Details, Library Code changed filter for every kind (one changedItems check, guideCurrent shared); 196 tests, smoke ok.

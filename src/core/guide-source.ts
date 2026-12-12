@@ -74,6 +74,15 @@ export function guideKey(project: Project, req: GuideReq): string {
 }
 
 /** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
+/** Whether a guide still fits its code: the key of its selection now is the key it was made under. */
+export function guideCurrent(project: Project, g: Guide): boolean {
+  try {
+    return guideKey(project, { files: g.scope.picked ?? g.scope.files, diff: g.scope.kind === "diff" ? g.scope.diff : undefined }) === g.scope.key;
+  } catch {
+    return false; // a file or ref that is gone: the code is not what the guide was made for
+  }
+}
+
 export function findGuide(store: Store, project: Project, req: GuideReq, pin?: string): GuideFound {
   const key = guideKey(project, req);
   const newest = (gs: Guide[]) => gs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];

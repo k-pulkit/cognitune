@@ -1,6 +1,6 @@
 import { type Context } from "hono";
 import { depthOf, normalizeGuide } from "../../core/guide.js";
-import { archiveGuide, findGuide, guideKey, lensesByGuide, linkedLens, type GuideMake } from "../../core/guide-source.js";
+import { archiveGuide, findGuide, guideCurrent, guideKey, lensesByGuide, linkedLens, type GuideMake } from "../../core/guide-source.js";
 import { Learn } from "../../core/services.js";
 import type { DiffSpec, Guide, GuideRead, Lens } from "../../core/types.js";
 import { UserError } from "../../core/errors.js";
@@ -18,14 +18,7 @@ export function guidesRoutes(ctx: RouteCtx): void {
   api.get("/projects/:pid/guides", (c) => {
     const p = project(c);
     const lenses = lensesByGuide(store, p.id);
-    const current = (g: Guide) => {
-      try {
-        return guideKey(p, { files: g.scope.picked ?? g.scope.files, diff: g.scope.kind === "diff" ? g.scope.diff : undefined }) === g.scope.key;
-      } catch {
-        return false; // a file or ref that is gone: the code is not what the guide was made for
-      }
-    };
-    return c.json(store.list(p.id, "guides").map((g) => ({ ...guideView(g, lenses.get(g.id)), changed: !current(g) })));
+    return c.json(store.list(p.id, "guides").map((g) => ({ ...guideView(g, lenses.get(g.id)), changed: !guideCurrent(p, g) })));
   });
   api.get("/projects/:pid/guides/:id", (c) => {
     const p = project(c);

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, FolderInput, FolderTree, Inbox, Library, ListChecks, Merge, Pencil, Sparkles, Wand2, X } from "lucide-react";
+import { ChevronRight, FileWarning, FolderInput, FolderTree, Inbox, Library, ListChecks, Merge, Pencil, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import type { GuideRead, Lens, Shelf, ShelfKind, Shelved } from "@core/types";
 import { api, del, get, patch, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
@@ -61,11 +61,19 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
   render: (x: T) => ReactNode;
   filesOf: (x: T) => (string | undefined)[];
 }) {
+  const { project, rel } = useProject();
+  // Items whose code changed since they were made (one query for every tab), and the filter that shows only those.
+  const changed = useQuery({ queryKey: ["changed", project.id], queryFn: () => get<Record<string, string[]>>(`/projects/${project.id}/changed`) }).data ?? {};
+  const [onlyChanged, setOnlyChanged] = useState(false);
+  const changedCount = items.filter((x) => changed[x.id]).length;
+  const showChanged = onlyChanged && changedCount > 0;
   // Newest first in every shelf and code area: both views group this one list.
-  const lenses = useMemo(() => [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [items]);
+  const lenses = useMemo(
+    () => [...items].filter((x) => !showChanged || changed[x.id]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [items, showChanged, changed],
+  );
   const [one, many] = NOUN[kind];
   const [moving, setMoving] = useState<T | null>(null);
-  const { project, rel } = useProject();
   const qc = useQueryClient();
   const nav = useNavigate();
   const base = `/projects/${project.id}`;
@@ -89,6 +97,11 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
     // A guide's lens moves with it.
     if (kind === "guides") void qc.invalidateQueries({ queryKey: ["lenses", project.id] });
     void qc.invalidateQueries({ queryKey: ["related"] });
+    void qc.invalidateQueries({ queryKey: ["changed", project.id] });
+  };
+  const removeItem = async (x: T) => {
+    await del(`${base}/${kind}/${x.id}`);
+    refresh();
   };
 
   const groups = useMemo(() => {
@@ -136,6 +149,13 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
           }}
           options={[{ value: "shelves", label: "Shelves" }, { value: "area", label: "By code area" }]}
         />
+        {changedCount > 0 && (
+          <Button size="sm" variant={showChanged ? "primary" : "secondary"} icon={<FileWarning className="h-3.5 w-3.5" />} aria-pressed={showChanged}
+            onClick={() => setOnlyChanged(!showChanged)} data-changed-filter
+            title={`Show only ${many} whose code changed since they were made. Open one to refresh or update it, or remove it.`}>
+            Code changed · {changedCount}
+          </Button>
+        )}
         {view === "shelves" && (
           <>
             <Button size="sm" variant={unshelvedCount ? "primary" : "secondary"} icon={<Sparkles className="h-3.5 w-3.5" />}
@@ -193,8 +213,22 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
               {open && (
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {g.lenses.map((l) => (
-                    <div key={l.id} className="group/tile relative">
+                    <div key={l.id} className="group/tile relative" data-changed={changed[l.id] ? "" : undefined}>
                       {render(l)}
+                      {changed[l.id] && (
+                        <div className="absolute bottom-2 right-11 flex items-center gap-1">
+                          {/* Guides show their own mark on the tile. */}
+                          {kind !== "guides" && (
+                            <span className="rounded-full bg-warn/15 px-1.5 text-[11.5px] text-warn" title={`Changed since: ${changed[l.id].map(rel).join(", ")}`}>code changed</span>
+                          )}
+                          {showChanged && (
+                            <button className="rounded-md border border-line bg-panel p-1.5 text-muted shadow-soft hover:text-bad"
+                              title={`Remove this ${one} (moved to the archive)`} aria-label={`Remove this ${one}`} onClick={() => void removeItem(l)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <button
                         className="absolute bottom-2 right-2 rounded-md border border-line bg-panel p-1.5 text-muted opacity-0 shadow-soft transition hover:text-accent group-hover/tile:opacity-100 focus:opacity-100"
                         title={`Move this ${one} to a shelf`} aria-label={`Move this ${one} to a shelf`} onClick={() => setMoving(l)}>

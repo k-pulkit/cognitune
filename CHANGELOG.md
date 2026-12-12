@@ -16,6 +16,13 @@
   folder inside two open projects asks which one by the names you see (`--project`), and the output names the
   project it saved in. A diff guide works in a project rooted above its repo (a workspace): the diff is taken in
   the git repo that holds the agent's folder, and rejected notes name files the way the agent wrote them.
+- **Settings in sections** with bookmarks on the left (Model, Agent skills, Appearance, Quizzes and review, Code
+  help, Storage, Recent model calls); the one you are reading is marked, and Save stays in view while there are
+  unsaved changes. The Agent skills card is one line with one button once set up; Details shows each agent and
+  scope.
+- **Code changed filter in the Library**: every tab with items made from code that changed since (lenses, guides,
+  quizzes, teach-backs, walkthroughs, bug hunts) gets a "Code changed" button. It shows only those, marked, with
+  a remove button on each; open one to refresh or update it.
 - **Library lists newest first** in every shelf and in each code area.
 
 ## 0.11.1 (2026-12-11)

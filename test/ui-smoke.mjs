@@ -660,6 +660,16 @@ await page.locator('[data-size="Code"]').getByRole("button", { name: "Reset" }).
 await page.locator('[data-size="Interface"]').getByRole("button", { name: "Reset" }).click();
 await shot("24-text-sizes");
 
+// Settings sections: a bookmark jumps to its section and is marked while that section is in view.
+await page.goto(`${url}/settings`);
+const nav = page.locator("[data-settings-nav]");
+await nav.getByRole("button", { name: "Storage" }).waitFor();
+ok((await nav.getByRole("button").count()) === 7, "settings has a bookmark per section");
+await nav.getByRole("button", { name: "Storage" }).click();
+await page.waitForTimeout(900);
+ok(await page.locator('[data-settings-section="storage"]').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < 200; }), "a bookmark scrolls its section to the top");
+ok((await nav.getByRole("button", { name: "Storage" }).getAttribute("aria-current")) === "true", "the section in view is marked");
+
 // Agent skills: install and remove for "you", only when the server's home is not this machine's real one.
 const userSkill = (await (await page.request.get(`${url}/api/skills`)).json()).skills[0];
 if (!userSkill.path.startsWith((await import("node:os")).homedir())) {

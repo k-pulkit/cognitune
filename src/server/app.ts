@@ -8,6 +8,7 @@ import { items, prune, remove, usage } from "../core/storage.js";
 import { type Store } from "../core/store.js";
 import type { Settings, YamlSchema } from "../core/types.js";
 import { browse } from "../core/workspace.js";
+import { changedItems } from "../core/changed.js";
 import { installSkill, launcherPath, removeSkill, skillStatus, type SkillScope } from "../core/skills.js";
 
 import { filesRoutes } from "./routes/files.js";
@@ -87,6 +88,8 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   api.get("/jobs", (c) => c.json(jobs.history()));
   api.get("/projects/:pid/jobs", (c) => c.json(jobs.recent(project(c).id)));
+  /** Library items whose code changed since they were made, for the "Code changed" filter. */
+  api.get("/projects/:pid/changed", (c) => c.json(changedItems(store, project(c))));
   api.get("/storage", (c) => c.json(usage(store)));
   api.get("/storage/items", (c) => c.json(items(store)));
   api.post("/storage/remove", async (c) => {
