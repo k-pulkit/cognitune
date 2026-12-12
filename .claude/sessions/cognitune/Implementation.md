@@ -1,21 +1,18 @@
 # Implementation (in progress) — cognitune
 
-## Phase 6 / Step 4 [build] — Agent skills in the web app
+## Phase 6 / Step 5 [build] — Agent skills in VS Code
 Repo: .
 Status: CLOSE
 
 ### SPEC
-- Settings has no project: how does it offer "this project"? (agent, mode loop) The Settings rail link carries `?project=<pid>` when a project is open; without it only "for you" shows.
-- When does the update dot show? (agent, mode loop) Only for an installed skill that is out of date; a missing skill never nags (the one-time hint covers that).
+- What does the click do? (agent, mode loop) One quick pick of the actions that apply (Install/Update/Remove per scope, plus Open Settings), calling the server's `/skills` routes: the same installer as Settings and the CLI.
+- Which command goes into the skill from VS Code? (agent, mode loop) The running binary by absolute path; under VS Code's Electron with `ELECTRON_RUN_AS_NODE=1`, so users without Node work too.
 
 ### Code
-- `src/core/types.ts` (agent): `SkillScope`, `SkillStatus`, `SkillsRead` (moved from skills.ts so the web can import them).
-- `web/src/lib/skills.ts` new (agent): `useSkills(pid?)`, `SKILL_HINT_KEY`.
-- `web/src/pages/Settings.tsx::AgentSkillsCard` (agent): rows per scope, Install/Update/Remove.
-- `web/src/components/Shell.tsx` (agent): Settings link with `?project=`, `NavItem` `dot`.
-- `web/src/components/GuidePanel.tsx::SkillHint` (agent): under a guide until closed or a skill is installed.
-- `test/ui-smoke.mjs` (agent): hint shows and closes; Install/Remove when the server's HOME is not the real one.
+- `extension/src/extension.ts` (agent): `Actions.skills` row "Agent skills", `skillState(id)`, `cognitune.skills` command; the row's state loads with cards due.
+- `extension/package.json` (agent): `cognitune.skills` command ("Install agent skills") in the Actions ··· menu after Restart/Stop server.
+- `src/core/skills.ts::cliCommand` (agent): absolute binary path, Electron prefix.
 
 ### BUILD notes
-- Code: `web/src/pages/Settings.tsx::AgentSkillsCard`, `web/src/components/GuidePanel.tsx::SkillHint`, `web/src/lib/skills.ts`, Shell `dot`.
-- Own review: smoke could write the real ~/.claude; it now installs only when the server's skill path is outside this machine's home (smoke runs the server with HOME=<temp>). Smoke exit 0 twice; 192 tests.
+- Code: `extension/src/extension.ts::skillState`, `cognitune.skills` registration, `src/core/skills.ts::cliCommand`.
+- Own review: `node "<cli>"` would fail for VS Code users with no Node (the server runs on Electron) and over WSL/SSH; fixed with the absolute execPath and the Electron prefix. Extension packaged; not installed. 192 tests.

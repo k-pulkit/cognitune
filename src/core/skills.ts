@@ -14,8 +14,13 @@ export type { SkillScope, SkillStatus };
  */
 export const SKILL_NAME = "cognitune-guide";
 
-/** The command that runs this cognitune's cli, whatever started it (npm, npx, the VS Code extension): no PATH needed. */
-export const cliCommand = () => `node "${process.argv[1]}"`;
+/**
+ * The command that runs this cognitune's cli, whatever started it (npm, npx, the VS Code extension): no PATH needed.
+ * The binary that runs this process, by absolute path: under VS Code that is its Electron binary run as Node (the
+ * user may have no Node at all), over WSL or SSH the VS Code server's own Node.
+ * shortcut: the env prefix is POSIX shell syntax, fine for Claude Code's bash; a Windows cmd agent would need `set`.
+ */
+export const cliCommand = () => `${process.versions.electron ? "ELECTRON_RUN_AS_NODE=1 " : ""}"${process.execPath}" "${process.argv[1]}"`;
 
 const VERSION_MARK = /cognitune-skill-version: (\S+)/;
 

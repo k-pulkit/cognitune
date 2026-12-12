@@ -155,6 +155,12 @@
         "title": "Restart server",
         "category": "cognitune",
         "icon": "$(debug-restart)"
+      },
+      {
+        "command": "cognitune.skills",
+        "title": "Install agent skills",
+        "category": "cognitune",
+        "icon": "$(hubot)"
       }
     ],
     "menus": {
@@ -201,6 +207,11 @@
           "command": "cognitune.stop",
           "when": "view == cognitune.actions",
           "group": "server@2"
+        },
+        {
+          "command": "cognitune.skills",
+          "when": "view == cognitune.actions",
+          "group": "server@3"
         }
       ],
       "commandPalette": [

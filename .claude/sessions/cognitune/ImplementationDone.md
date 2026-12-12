@@ -933,3 +933,25 @@ Status: done (commit 2438217)
 ### BUILD notes
 - Code: `src/core/skills.ts` (installSkill, removeSkill, skillText), routes in `src/server/app.ts` (`/skills`), `src/commands.ts::skills`, `src/core/prompts.ts::guideRules`.
 - Own review: unknown `?project=` gave a 500 from skillPath; now 404, and project scope without a project is a 400. Skill text reviewed by eye from a real install under a temp HOME; one line added explaining the shared model wording. 192 tests.
+
+## 2026-12-12
+
+## Phase 6 / Step 4 [build] — Agent skills in the web app
+Repo: .
+Status: done (commit e294f73)
+
+### SPEC
+- Settings has no project: how does it offer "this project"? (agent, mode loop) The Settings rail link carries `?project=<pid>` when a project is open; without it only "for you" shows.
+- When does the update dot show? (agent, mode loop) Only for an installed skill that is out of date; a missing skill never nags (the one-time hint covers that).
+
+### Code
+- `src/core/types.ts` (agent): `SkillScope`, `SkillStatus`, `SkillsRead` (moved from skills.ts so the web can import them).
+- `web/src/lib/skills.ts` new (agent): `useSkills(pid?)`, `SKILL_HINT_KEY`.
+- `web/src/pages/Settings.tsx::AgentSkillsCard` (agent): rows per scope, Install/Update/Remove.
+- `web/src/components/Shell.tsx` (agent): Settings link with `?project=`, `NavItem` `dot`.
+- `web/src/components/GuidePanel.tsx::SkillHint` (agent): under a guide until closed or a skill is installed.
+- `test/ui-smoke.mjs` (agent): hint shows and closes; Install/Remove when the server's HOME is not the real one.
+
+### BUILD notes
+- Code: `web/src/pages/Settings.tsx::AgentSkillsCard`, `web/src/components/GuidePanel.tsx::SkillHint`, `web/src/lib/skills.ts`, Shell `dot`.
+- Own review: smoke could write the real ~/.claude; it now installs only when the server's skill path is outside this machine's home (smoke runs the server with HOME=<temp>). Smoke exit 0 twice; 192 tests.
