@@ -197,6 +197,9 @@ await shot("9-changes");
     const notes = page.locator("[data-guide-note]");
     await notes.first().waitFor({ timeout: 30000 });
     ok(await page.locator("[data-guide-summary]").getByText("Focus on the error paths").isVisible(), "the guide shows the steer it was made with");
+    ok(await page.locator("[data-skill-hint]").isVisible(), "under the first guide: a hint that the coding agent can write guides");
+    await page.locator("[data-skill-hint]").getByRole("button", { name: "Do not show again" }).click();
+    ok(!(await page.locator("[data-skill-hint]").count()), "the hint goes away when closed");
     ok((await page.locator("[data-guide-steer]").inputValue()) === "Focus on the error paths", "the steer box keeps the saved steer for Make again");
     ok((await notes.count()) === 3, "the guide's notes sit under lines of the diff");
     // A selection over two diff rows offers to ask about those lines (new side).
@@ -656,6 +659,19 @@ ok(near(await codePx(), 14.645), "text sizes survive a reload");
 await page.locator('[data-size="Code"]').getByRole("button", { name: "Reset" }).click();
 await page.locator('[data-size="Interface"]').getByRole("button", { name: "Reset" }).click();
 await shot("24-text-sizes");
+
+// Agent skills: install and remove for "you", only when the server's home is not this machine's real one.
+const userSkill = (await (await page.request.get(`${url}/api/skills`)).json()).skills[0];
+if (!userSkill.path.startsWith((await import("node:os")).homedir())) {
+  await page.goto(`${url}/settings`);
+  const row = page.locator('[data-skill="user"]');
+  await row.getByRole("button", { name: "Install" }).click();
+  await row.getByText("installed", { exact: true }).waitFor();
+  ok(true, "settings installs the cognitune-guide skill");
+  await row.getByRole("button", { name: "Remove" }).click();
+  await row.getByText("not installed").waitFor();
+  ok(true, "settings removes it again");
+} else console.log("skip: agent skills (the server uses the real home folder)");
 
 await browser.close();
 const real = errors.filter((e) => !/favicon/.test(e));

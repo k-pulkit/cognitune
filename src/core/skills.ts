@@ -4,14 +4,15 @@ import { dirname, join } from "node:path";
 import { jsonSchema, renderShape } from "./model.js";
 import { guideRules } from "./prompts.js";
 import { guide } from "./tasks.js";
+import type { SkillScope, SkillStatus } from "./types.js";
+
+export type { SkillScope, SkillStatus };
 
 /**
  * The cognitune-guide skill: lets a coding agent write a guide itself and save it with
  * `cognitune guide import`. One file, installed for the user or for one project. Claude Code only.
  */
 export const SKILL_NAME = "cognitune-guide";
-export type SkillScope = "user" | "project";
-export interface SkillStatus { scope: SkillScope; path: string; installed: boolean; version?: string; current: boolean }
 
 /** The command that runs this cognitune's cli, whatever started it (npm, npx, the VS Code extension): no PATH needed. */
 export const cliCommand = () => `node "${process.argv[1]}"`;

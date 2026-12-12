@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Cpu, HardDrive, History } from "lucide-react";
-import type { AgentInfo, Job, Settings, StorageItem, StorageUsage } from "@core/types";
-import { get, post, put, relTime } from "@/lib/api";
+import { Bot, Check, Cpu, HardDrive, History } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import type { AgentInfo, Job, Settings, SkillStatus, StorageItem, StorageUsage } from "@core/types";
+import { del, get, post, put, relTime } from "@/lib/api";
+import { SKILL_HINT_KEY, useSkills } from "@/lib/skills";
 import { Button, ErrorNote, Segmented } from "@/components/ui";
 import { useReadingFont, useTheme } from "@/lib/theme";
 import { setSize, setZoom, stepZoom, useSizes } from "@/lib/zoom";
@@ -143,6 +145,57 @@ function StorageItems() {
   );
 }
 
+/**
+ * The cognitune-guide skill: lets Claude Code write a guide itself and save it here. For you (every project) or,
+ * opened from a project, for that project only. Remove moves it to the cognitune archive.
+ */
+function AgentSkillsCard() {
+  const qc = useQueryClient();
+  const [params] = useSearchParams();
+  const pid = params.get("project") ?? undefined;
+  const skills = useSkills(pid);
+  const act = useMutation({
+    mutationFn: ({ s, remove }: { s: SkillStatus; remove?: boolean }) => {
+      const path = `/skills/${s.scope}${pid ? `?project=${pid}` : ""}`;
+      return remove ? del<SkillStatus>(path) : put<SkillStatus>(path, {});
+    },
+    onSuccess: (_r, v) => {
+      if (!v.remove) localStorage.setItem(SKILL_HINT_KEY, "1");
+      qc.invalidateQueries({ queryKey: ["skills"] });
+    },
+  });
+  if (!skills.data) return null;
+  return (
+    <div className="card mt-6 p-5" data-agent-skills>
+      <div className="flex items-center gap-2 text-sm font-semibold"><Bot className="h-4 w-4 text-accent" /> Agent skills</div>
+      <p className="mt-1 text-xs text-muted">
+        The cognitune-guide skill lets Claude Code write a guide for code it wrote or read, with its own reasons for each line, and save it here
+        with <span className="font-mono">cognitune guide import</span>. No model call on this side. Also: <span className="font-mono">cognitune skills</span>.
+      </p>
+      <div className="mt-3 divide-y divide-line">
+        {skills.data.skills.map((s) => (
+          <div key={s.scope} className="flex items-center gap-3 py-2 text-sm" data-skill={s.scope}>
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">Claude Code · {s.scope === "user" ? "for you, every project" : "this project only"}</div>
+              <div className="truncate font-mono text-[12px] text-muted" title={s.path}>{s.path}</div>
+            </div>
+            <span className={clsx("shrink-0 whitespace-nowrap rounded-full px-1.5 text-[11.5px]", !s.installed ? "bg-raised text-muted" : s.current ? "bg-good/12 text-good" : "bg-warn/15 text-warn")}>
+              {!s.installed ? "not installed" : s.current ? "installed" : `update: ${s.version ?? "?"} → ${skills.data.version}`}
+            </span>
+            {(!s.installed || !s.current) && (
+              <Button size="sm" loading={act.isPending && act.variables?.s.scope === s.scope && !act.variables.remove} onClick={() => act.mutate({ s })}>
+                {s.installed ? "Update" : "Install"}
+              </Button>
+            )}
+            {s.installed && <Button size="sm" onClick={() => act.mutate({ s, remove: true })}>Remove</Button>}
+          </div>
+        ))}
+      </div>
+      {act.error && <ErrorNote error={act.error.message} onClose={() => act.reset()} />}
+    </div>
+  );
+}
+
 function JobsCard() {
   const jobs = useQuery({ queryKey: ["jobs"], queryFn: () => get<Job[]>("/jobs") });
   const list = (jobs.data ?? []).slice(0, 12);
@@ -250,6 +303,8 @@ export function SettingsPage() {
             <div className="text-sm text-muted">{agent.detail}</div>
           </div>
         </div>
+
+        <AgentSkillsCard />
 
         <div className="card mt-6 divide-y divide-line px-5">
           <Field label="Theme">

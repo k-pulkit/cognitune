@@ -1,12 +1,13 @@
 import { useState } from "react";
 import clsx from "clsx";
-import { AlertTriangle, BookOpen, ChevronLeft, ChevronRight, MessagesSquare, RefreshCw } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { AlertTriangle, BookOpen, Bot, ChevronLeft, ChevronRight, MessagesSquare, RefreshCw, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import type { DiffSpec, GuideNote, GuideRead } from "@core/types";
 import { useJob } from "@/lib/api";
 import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
+import { SKILL_HINT_KEY, useSkills } from "@/lib/skills";
 import { useGuideCodeLinks, WEIGHT_TONE } from "./GuideNote";
 import { Markdown } from "./Markdown";
 import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
@@ -51,8 +52,28 @@ export function GuidePanel({ view, diff, onSetFiles }: { view: GuideView; diff?:
       {/* Make again replaces only a guide for this same code; an older one is replaced by Update. */}
       {g.guide && !g.busy && !g.stale && <p className="-mt-2 text-xs text-muted">Make again replaces this guide.</p>}
       {g.guide && !g.busy && <LensButton guide={g.guide} />}
+      {g.guide && !g.busy && <SkillHint />}
       {g.error && <ErrorNote error={g.error} onClose={g.clearError} />}
     </>
+  );
+}
+
+/** Once, under a guide: the coding agent can write guides too. Gone for good when closed or a skill is installed. */
+function SkillHint() {
+  const pid = useProject().project.id;
+  const skills = useSkills(pid);
+  const [closed, setClosed] = useState(() => !!localStorage.getItem(SKILL_HINT_KEY));
+  if (closed || !skills.data || skills.data.skills.some((s) => s.installed)) return null;
+  const close = () => { localStorage.setItem(SKILL_HINT_KEY, "1"); setClosed(true); };
+  return (
+    <p className="flex items-start gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted" data-skill-hint>
+      <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+      <span className="flex-1">
+        Claude Code can write guides like this for code it just wrote, with its own reasons.{" "}
+        <Link to={`/settings?project=${pid}`} className="text-accent hover:underline" onClick={close}>Set it up in Settings</Link>
+      </span>
+      <button onClick={close} title="Do not show again" aria-label="Do not show again" className="text-muted hover:text-ink"><X className="h-3.5 w-3.5" /></button>
+    </p>
   );
 }
 

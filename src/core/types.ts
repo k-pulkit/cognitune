@@ -699,3 +699,8 @@ export interface StorageUsage {
   parts: { name: string; bytes: number; files: number }[];
   lastPrune: { at: string; removed: number; freedBytes: number } | null;
 }
+
+/** The cognitune-guide skill for coding agents (see core/skills.ts), for the user or one project. */
+export type SkillScope = "user" | "project";
+export interface SkillStatus { scope: SkillScope; path: string; installed: boolean; version?: string; current: boolean }
+export interface SkillsRead { version: string; skills: SkillStatus[] }

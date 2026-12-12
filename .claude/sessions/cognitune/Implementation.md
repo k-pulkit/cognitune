@@ -1,20 +1,21 @@
 # Implementation (in progress) — cognitune
 
-## Phase 6 / Step 3 [build] — cognitune-guide skill and installer
+## Phase 6 / Step 4 [build] — Agent skills in the web app
 Repo: .
 Status: CLOSE
 
 ### SPEC
-- Where do the note rules come from? (agent, mode loop) `guideRules()` split out of `guideSystem()` (prompts byte-identical, checked), plus `renderShape(jsonSchema(T.guide))` for the shape: no second copy to drift.
-- Which command goes in the skill? (agent, mode loop) `node "<process.argv[1]>"`: the cli that is running, whoever started it, so no PATH is needed and the VS Code extension passes nothing.
+- Settings has no project: how does it offer "this project"? (agent, mode loop) The Settings rail link carries `?project=<pid>` when a project is open; without it only "for you" shows.
+- When does the update dot show? (agent, mode loop) Only for an installed skill that is out of date; a missing skill never nags (the one-time hint covers that).
 
 ### Code
-- `src/core/prompts.ts::guideRules` (agent): rule block of `guideSystem`.
-- `src/core/skills.ts` new (agent): `skillPath`, `skillStatus`, `installSkill`, `removeSkill` (moves to `<home>/archive/skills`), `skillText`, `cliCommand`.
-- `src/server/app.ts` (agent): `GET /skills?project=`, `PUT|DELETE /skills/:scope?project=`.
-- `src/commands.ts::skills` (agent): `cognitune skills [status|install|remove] [--project]`, no server needed.
-- `test/skills.test.ts` new (agent).
+- `src/core/types.ts` (agent): `SkillScope`, `SkillStatus`, `SkillsRead` (moved from skills.ts so the web can import them).
+- `web/src/lib/skills.ts` new (agent): `useSkills(pid?)`, `SKILL_HINT_KEY`.
+- `web/src/pages/Settings.tsx::AgentSkillsCard` (agent): rows per scope, Install/Update/Remove.
+- `web/src/components/Shell.tsx` (agent): Settings link with `?project=`, `NavItem` `dot`.
+- `web/src/components/GuidePanel.tsx::SkillHint` (agent): under a guide until closed or a skill is installed.
+- `test/ui-smoke.mjs` (agent): hint shows and closes; Install/Remove when the server's HOME is not the real one.
 
 ### BUILD notes
-- Code: `src/core/skills.ts` (installSkill, removeSkill, skillText), routes in `src/server/app.ts` (`/skills`), `src/commands.ts::skills`, `src/core/prompts.ts::guideRules`.
-- Own review: unknown `?project=` gave a 500 from skillPath; now 404, and project scope without a project is a 400. Skill text reviewed by eye from a real install under a temp HOME; one line added explaining the shared model wording. 192 tests.
+- Code: `web/src/pages/Settings.tsx::AgentSkillsCard`, `web/src/components/GuidePanel.tsx::SkillHint`, `web/src/lib/skills.ts`, Shell `dot`.
+- Own review: smoke could write the real ~/.claude; it now installs only when the server's skill path is outside this machine's home (smoke runs the server with HOME=<temp>). Smoke exit 0 twice; 192 tests.

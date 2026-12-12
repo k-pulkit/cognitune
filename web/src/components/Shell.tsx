@@ -9,6 +9,7 @@ import { get } from "@/lib/api";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { useZoom } from "@/lib/zoom";
 import { useHistoryNav, useHistoryRecorder } from "@/lib/history";
+import { useSkills } from "@/lib/skills";
 import { Palette, ShortcutHelp } from "./Palette";
 import { JobsStatus } from "./Activity";
 
@@ -23,7 +24,7 @@ export function Logo({ className }: { className?: string }) {
 }
 
 /** Activity-bar button: icon only, name in the tooltip, 2px bar on the left when active. */
-function NavItem({ to, icon, label, end, badge }: { to: string; icon: React.ReactNode; label: string; end?: boolean; badge?: number }) {
+function NavItem({ to, icon, label, end, badge, dot }: { to: string; icon: React.ReactNode; label: string; end?: boolean; badge?: number; dot?: string }) {
   return (
     <NavLink
       to={to}
@@ -38,6 +39,7 @@ function NavItem({ to, icon, label, end, badge }: { to: string; icon: React.Reac
       }
     >
       {icon}
+      {dot && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-accent" title={dot} />}
       {!!badge && (
         <span className="absolute bottom-2 right-1.5 min-w-[16px] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-accent-ink">{badge > 99 ? "99+" : badge}</span>
       )}
@@ -60,6 +62,7 @@ export function Shell() {
   const due = useQuery({ queryKey: ["cards-due", pid], queryFn: () => get<Card[]>(`/projects/${pid}/cards/due`), enabled: !!pid, staleTime: 60_000 });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => get<Project[]>("/projects"), enabled: !!pid, staleTime: 60_000 });
   const root = projects.data?.find((p) => p.id === pid)?.root;
+  const skills = useSkills(pid);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -107,7 +110,8 @@ export function Shell() {
           <div className="flex-1" />
           {pid && <NavItem to="/" end icon={<FolderGit2 className="h-6 w-6" strokeWidth={1.5} />} label="Projects" />}
           <NavItem to="/help" icon={<HelpCircle className="h-6 w-6" strokeWidth={1.5} />} label="Help" />
-          <NavItem to="/settings" icon={<Settings className="h-6 w-6" strokeWidth={1.5} />} label="Settings" />
+          <NavItem to={pid ? `/settings?project=${pid}` : "/settings"} icon={<Settings className="h-6 w-6" strokeWidth={1.5} />} label="Settings"
+            dot={skills.data?.skills.some((s) => s.installed && !s.current) ? "The cognitune-guide skill has an update" : undefined} />
         </aside>
         <main className="min-w-0 flex-1">
           <Outlet />
