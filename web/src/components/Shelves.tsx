@@ -6,6 +6,7 @@ import { ChevronRight, FileWarning, FolderInput, FolderTree, Inbox, Library, Lis
 import type { GuideRead, Lens, Shelf, ShelfKind, Shelved } from "@core/types";
 import { api, del, get, patch, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
+import { KINDS } from "@/lib/kinds";
 import { Combobox } from "@/components/Combobox";
 import { Button, ErrorNote, JobProgress, Modal, Segmented, JobStatus } from "@/components/ui";
 
@@ -42,11 +43,6 @@ export function useShelves(pid: string) {
   return useQuery({ queryKey: ["shelves", pid], queryFn: () => get<Shelf[]>(`/projects/${pid}/shelves`) });
 }
 
-/** What a Library tab calls its items, for labels ("lenses", "quizzes"...). */
-const NOUN: Record<ShelfKind, [string, string]> = {
-  lenses: ["lens", "lenses"], guides: ["guide", "guides"], quizzes: ["quiz", "quizzes"], teachbacks: ["teach-back", "teach-backs"], walks: ["walkthrough", "walkthroughs"],
-  practice: ["practice", "practices"], hunts: ["bug hunt", "bug hunts"], threads: ["tutor chat", "tutor chats"],
-};
 
 type Item = Shelved & { id: string; createdAt: string };
 
@@ -72,7 +68,7 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
     () => [...items].filter((x) => !showChanged || changed[x.id]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [items, showChanged, changed],
   );
-  const [one, many] = NOUN[kind];
+  const { one, many } = KINDS[kind];
   const [moving, setMoving] = useState<T | null>(null);
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -314,7 +310,7 @@ export function ShelfDialog({ kind, item, onClose, onChanged }: { kind: ShelfKin
   const shelves = useShelves(project.id);
   const job = useJob();
   const [steer, setSteer] = useState("");
-  const [one] = NOUN[kind];
+  const { one } = KINDS[kind];
   const list = shelves.data ?? [];
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["shelves", project.id] });

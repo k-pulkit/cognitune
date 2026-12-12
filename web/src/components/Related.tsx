@@ -2,21 +2,16 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Bug, Compass, MessagesSquare, Footprints, GraduationCap, Hammer, Layers, Library, ListChecks, MessageCircleQuestion, StickyNote } from "lucide-react";
+import { Library } from "lucide-react";
 import type { RelatedItem } from "@core/types";
 import { get, relTime } from "@/lib/api";
 import { useProject } from "@/lib/project";
+import { KINDS } from "@/lib/kinds";
 import { useDismiss } from "@/lib/useDismiss";
 import { screenScale } from "@/lib/zoom";
 
-const ICON: Record<RelatedItem["kind"], typeof Compass> = {
-  guide: MessagesSquare, lens: Compass, quiz: ListChecks, walk: Footprints, practice: Hammer, hunt: Bug, teachback: GraduationCap,
-  tutor: MessageCircleQuestion, card: Layers, note: StickyNote,
-};
-const PAGE: Partial<Record<RelatedItem["kind"], string>> = {
-  guide: "guide", lens: "lens", quiz: "quiz", walk: "walk", practice: "practice", hunt: "hunt", teachback: "teach", tutor: "tutor",
-};
-const TAB: Record<RelatedItem["kind"], string> = {
+/** The Library tab of each related kind. */
+const TAB: Record<RelatedItem["kind"], keyof typeof KINDS> = {
   guide: "guides", lens: "lenses", quiz: "quizzes", walk: "walks", practice: "practice", hunt: "hunts", teachback: "teachbacks", tutor: "threads", card: "cards", note: "notes",
 };
 
@@ -45,7 +40,7 @@ export function RelatedButton({ file }: { file: string }) {
 
   const r = btn.current?.getBoundingClientRect();
   const s = screenScale(); // the box is drawn at the app's zoom (.app-zoom), r is in screen pixels
-  const href = (it: RelatedItem) => (PAGE[it.kind] ? `/p/${project.id}/${PAGE[it.kind]}/${it.id}` : libraryFor(project.id, file, TAB[it.kind]));
+  const href = (it: RelatedItem) => (KINDS[TAB[it.kind]].page ? `/p/${project.id}/${KINDS[TAB[it.kind]].page}/${it.id}` : libraryFor(project.id, file, TAB[it.kind]));
   return (
     <>
       <button
@@ -66,7 +61,7 @@ export function RelatedButton({ file }: { file: string }) {
           style={{ top: r.bottom / s + 6, left: Math.max(12, Math.min(window.innerWidth / s - 392, r.right / s - 380)) }}>
           <div className="max-h-[360px] overflow-auto py-1">
             {items.slice(0, 10).map((it) => {
-              const Icon = ICON[it.kind];
+              const Icon = KINDS[TAB[it.kind]].icon;
               return (
                 <Link key={`${it.kind}:${it.id}`} to={href(it)} onClick={() => setOpen(false)} className="flex items-start gap-2.5 px-3 py-2 hover:bg-raised">
                   <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />

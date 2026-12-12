@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X, XCircle, History } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import type { Job, JobKind, ShelfKind } from "@core/types";
+import type { Job, JobKind } from "@core/types";
 import { get, relTime, useElapsed, watchedJobs } from "@/lib/api";
 import { Spinner } from "./ui";
 import { useDismiss } from "@/lib/useDismiss";
+import { KINDS } from "@/lib/kinds";
 
 const JOB_NAME: Record<JobKind, string> = {
   lens: "lens", quiz: "quiz", grade: "grading", practice: "practice", review: "review", teachback: "teach-back", tutor: "tutor reply",
@@ -29,10 +30,6 @@ function took(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-/** The page for each kind of shelved item, for jobs that can work on any of them (re-shelving). A guide has no page of its own. */
-const KIND_PAGE: Record<ShelfKind, string | undefined> = {
-  lenses: "lens", guides: undefined, quizzes: "quiz", teachbacks: "teach", walks: "walk", practice: "practice", hunts: "hunt", threads: "tutor",
-};
 
 /** Where a job's row should go: its result, else the thing it worked on. */
 function jobLink(pid: string, j: Job): string | null {
@@ -40,7 +37,7 @@ function jobLink(pid: string, j: Job): string | null {
   if (j.kind === "shelve") {
     // Guides have no page of their own: the Library's Guides tab.
     if (j.targetKind === "guides") return `/p/${pid}/library?tab=guides`;
-    const page = j.targetKind && KIND_PAGE[j.targetKind];
+    const page = j.targetKind && KINDS[j.targetKind].page;
     return j.target && page ? `/p/${pid}/${page}/${j.target}` : null;
   }
   // A guide (made, or asked about): its result is the guide, and a question's target is the guide asked.
