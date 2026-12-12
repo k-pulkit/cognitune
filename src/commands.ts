@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
-import { installSkill, launcherPath, removeSkill, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
+import { relative, resolve, sep } from "node:path";
+import { installSkill, launcherPath, removeSkill, skillArchive, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
-import { VERSION } from "./server/app.js";
+import { defaultPort, VERSION } from "./core/meta.js";
 
 /** Subcommands of the cli that talk to a running server instead of starting one. */
 export const COMMANDS_HELP = `Commands:
@@ -23,7 +23,7 @@ export function runCommand(argv: string[], cwd = process.cwd()): Promise<number>
 }
 
 async function guideImport(args: string[], cwd: string): Promise<number> {
-  let port = Number(process.env.COGNITUNE_PORT) || 4711;
+  let port = defaultPort();
   let file = "-";
   let pick: string | undefined;
   for (let i = 0; i < args.length; i++) {
@@ -117,10 +117,10 @@ function skills(args: string[], cwd: string): number {
   else if (action === "install") {
     // Normally each server start writes the launcher; before the first start, this cli and the default port.
     const home = new Store().home;
-    if (!existsSync(launcherPath(home))) writeLauncher(home, Number(process.env.COGNITUNE_PORT) || 4711);
+    if (!existsSync(launcherPath(home))) writeLauncher(home, defaultPort());
     show(installSkill(scope, { version: VERSION, command: launcherPath(home), root }));
   }
-  else if (action === "remove") show(removeSkill(scope, { version: VERSION, archiveDir: join(new Store().home, "archive", "skills"), root }));
+  else if (action === "remove") show(removeSkill(scope, { version: VERSION, archiveDir: skillArchive(new Store().home), root }));
   else {
     console.error(`unknown skills action: ${action} (status, install or remove)`);
     return 2;

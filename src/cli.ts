@@ -11,6 +11,7 @@ import { attachLsp, stopAllLsp } from "./server/lsp.js";
 import { Store } from "./core/store.js";
 import { COMMANDS_HELP, runCommand } from "./commands.js";
 import { writeLauncher } from "./core/skills.js";
+import { defaultPort } from "./core/meta.js";
 
 const HELP = `cognitune - understand any codebase
 
@@ -30,7 +31,7 @@ and cache entries are cleaned up on their own (Settings > Storage).
 Model: the claude, codex or copilot CLI if installed (their own login), else ANTHROPIC_API_KEY.`;
 
 function parseArgs(argv: string[]) {
-  const out = { folder: "", port: Number(process.env.COGNITUNE_PORT) || 4711, host: "127.0.0.1", open: true, demo: false };
+  const out = { folder: "", port: defaultPort(), host: "127.0.0.1", open: true, demo: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h" || a === "--help") {

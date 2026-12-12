@@ -36,6 +36,9 @@ ${process.versions.electron ? "export ELECTRON_RUN_AS_NODE=1\n" : ""}exec "${pro
   return path;
 }
 
+/** Where Remove moves a skill: `<cognitune home>/archive/skills`. */
+export const skillArchive = (home: string) => join(home, "archive", "skills");
+
 const VERSION_MARK = /cognitune-skill-version: (\S+)/;
 
 /** Where the skill lives: ~/.claude/skills/ for the user, <root>/.claude/skills/ for a project. */

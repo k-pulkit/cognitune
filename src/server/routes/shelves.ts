@@ -1,12 +1,16 @@
 import { SHELF_KINDS } from "../../core/types.js";
 import type { ShelfKind } from "../../core/types.js";
 import { UserError } from "../../core/errors.js";
+import { changedItems } from "../../core/changed.js";
 
 import type { RouteCtx } from "./ctx.js";
 
 /** Shelves: rename, organize, rework, merge, and moving or re-shelving any kind of item. */
 export function shelvesRoutes(ctx: RouteCtx): void {
   const { api, store, project, startJob, offline, fail, body, clip, titleOf } = ctx;
+  /** Library items whose code changed since they were made, for the "Code changed" filter. */
+  api.get("/projects/:pid/changed", (c) => c.json(changedItems(store, project(c))));
+
   // ---- shelves: topic groups of lenses ---------------------------------------------------------
 
   api.patch("/projects/:pid/shelves/:id", async (c) => {

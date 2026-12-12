@@ -1,15 +1,10 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import type { Context } from "hono";
-import { notFound, UserError } from "../core/errors.js";
 import { LENS_KINDS } from "../core/prompts.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { type Store } from "../core/store.js";
 import type { Settings, YamlSchema } from "../core/types.js";
 import { browse } from "../core/workspace.js";
-import { changedItems } from "../core/changed.js";
-import { installSkill, launcherPath, removeSkill, skillStatus, type SkillScope } from "../core/skills.js";
 
 import { filesRoutes } from "./routes/files.js";
 import { lensesRoutes } from "./routes/lenses.js";
@@ -19,11 +14,11 @@ import { cardsRoutes } from "./routes/cards.js";
 import { guidesRoutes } from "./routes/guides.js";
 import { activitiesRoutes } from "./routes/activities.js";
 import { orientationRoutes } from "./routes/orientation.js";
+import { skillsRoutes } from "./routes/skills.js";
 import { makeCtx } from "./routes/ctx.js";
 
-/** Set at build time (tsup define); "dev" when run from source (tests, tsx). */
-declare const __COGNITUNE_VERSION__: string | undefined;
-export const VERSION = typeof __COGNITUNE_VERSION__ === "string" ? __COGNITUNE_VERSION__ : "dev";
+import { VERSION } from "../core/meta.js";
+export { VERSION };
 
 /** JSON API under /api. The CLI mounts the built web app next to it. */
 export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
@@ -52,34 +47,6 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     return c.json({ settings: s, agent: agent().info, home: store.home });
   });
 
-  // The cognitune-guide skill for coding agents, for the user or for one project (?project=<id>).
-  const skillRoot = (c: Context) => {
-    const pid = c.req.query("project");
-    if (!pid) return undefined;
-    const p = store.project(pid);
-    if (!p) throw notFound("project");
-    return p.root;
-  };
-  const skillScope = (c: Context) => {
-    const scope = c.req.param("scope") as SkillScope;
-    if (scope !== "user" && scope !== "project") throw new UserError("scope must be user or project");
-    const root = skillRoot(c);
-    if (scope === "project" && !root) throw new UserError("a project skill needs ?project=<id>");
-    return { scope, root };
-  };
-  api.get("/skills", (c) => {
-    const root = skillRoot(c);
-    return c.json({ version: VERSION, skills: [skillStatus("user", VERSION), ...(root ? [skillStatus("project", VERSION, root)] : [])] });
-  });
-  api.put("/skills/:scope", (c) => {
-    const { scope, root } = skillScope(c);
-    return c.json(installSkill(scope, { version: VERSION, command: launcherPath(store.home), root }));
-  });
-  api.delete("/skills/:scope", (c) => {
-    const { scope, root } = skillScope(c);
-    return c.json(removeSkill(scope, { version: VERSION, archiveDir: join(store.home, "archive", "skills"), root }));
-  });
-
   api.get("/browse", (c) => {
     const path = c.req.query("path") || homedir();
     if (!existsSync(path) || !statSync(path).isDirectory()) return fail(c, 404, "folder not found");
@@ -88,8 +55,6 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
 
   api.get("/jobs", (c) => c.json(jobs.history()));
   api.get("/projects/:pid/jobs", (c) => c.json(jobs.recent(project(c).id)));
-  /** Library items whose code changed since they were made, for the "Code changed" filter. */
-  api.get("/projects/:pid/changed", (c) => c.json(changedItems(store, project(c))));
   api.get("/storage", (c) => c.json(usage(store)));
   api.get("/storage/items", (c) => c.json(items(store)));
   api.post("/storage/remove", async (c) => {
@@ -141,5 +106,6 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   activitiesRoutes(ctx);
   guidesRoutes(ctx);
   orientationRoutes(ctx);
+  skillsRoutes(ctx);
   return api;
 }
