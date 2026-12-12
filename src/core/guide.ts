@@ -219,6 +219,8 @@ export function placeNotes(
     resolve: (rel: string) => string | undefined; lineText: LineText; order: string[]; max: number;
     /** Notes kept from an earlier guide (an update): their ids and lines are taken, new notes may link to them. */
     kept?: GuideNote[];
+    /** Gets one reason per dropped note, for callers that must not drop silently (an agent's import). */
+    dropped?: string[];
   },
 ): { notes: GuideNote[]; route: string[] } {
   const notes: GuideNote[] = [...(o.kept ?? [])];
@@ -237,20 +239,25 @@ export function placeNotes(
   const named = (id: string) => rename.get(id) ?? id;
   const pending: { note: GuideNote; links: unknown }[] = [];
   raw.forEach((r, i) => {
-    if (!r || typeof r !== "object" || notes.length >= o.max) return;
+    const drop = (why: string) => void o.dropped?.push(`note ${i + 1}: ${why}`);
+    if (!r || typeof r !== "object") return drop("not an object");
+    if (notes.length >= o.max) return drop(`more than ${o.max} notes`);
     const x = r as Record<string, unknown>;
-    const file = o.resolve(text(x.file, 500));
+    const rel = text(x.file, 500);
+    const file = o.resolve(rel);
     const line = int(x.line);
     const body = text(x.text, 1500);
-    if (!file || !line || !body) return;
+    if (!file) return drop(`file "${rel}" is not in the selection`);
+    if (!line) return drop("no line number");
+    if (!body) return drop("no text");
     const sides: Side[] = x.side === "old" ? ["old"] : x.side === "new" ? ["new"] : ["new", "old"];
     const side = sides.find((s) => o.lineText(file, s, line) !== undefined);
-    if (!side) return;
+    if (!side) return drop(`line ${line} of ${rel} is not shown`);
     const spot = `${file}\n${side}\n${line}`;
-    if (taken.has(spot)) return;
+    if (taken.has(spot)) return drop(`line ${line} of ${rel} already has a note`);
     let id = named(text(x.id, 40)) || `n${i + 1}`;
     if (ids.has(id)) id = `${id}-${i + 1}`;
-    if (ids.has(id)) return;
+    if (ids.has(id)) return drop(`id "${id}" is used twice`);
     taken.add(spot);
     ids.add(id);
     const note: GuideNote = {

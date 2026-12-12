@@ -14,4 +14,5 @@
 - Design topics live in [design/](design/); older known shortcuts in `docs/TECH-DEBT.md`.
 
 ## Later
-_None yet._
+- Codex and Copilot guide skills: check their instruction-file formats first.
+- An MCP tool over the guide import endpoint, if agents keep sending bad JSON.

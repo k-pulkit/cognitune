@@ -63,3 +63,9 @@
 - [2026-12-11 12:35] bugfix: Help page one section at a time with search and prev/next (content updated), back/forward moved to the status bar, reading-order rows two lines; 180 tests, smoke ok.
 - [2026-12-11 12:48] note: Release 0.11.0 (text sizes, back/forward, guide links, guides in Related, note arrows, Help rewrite) on the user's word; commit abe9050, tag v0.11.0 pushed.
 - [2026-12-11 14:44] note: Release 0.11.1 (calmer guide notes with a lifted focus card, view tools folded behind « ») on the user's word.
+- [2026-12-11 21:08] decision: (user) agent guide imports replace an older guide but carry over the reader's own notes and questions.
+- [2026-12-11 21:08] decision: (user) `cognitune guide import` stops with a clear message when no server is running.
+- [2026-12-11 21:08] decision: (user) one release at the end of Phase 6 (0.12.0).
+- [2026-12-11 21:08] plan: Phase 6 approved: agent-written guides, 6 steps (5 build, 1 quick): import endpoint, CLI, Claude skill and installer, Settings, VS Code sidebar and menu, docs.
+- [2026-12-11 21:17] decision: (agent, mode loop) a guide import with any bad note fails whole, one reason per note; no drops.
+- [2026-12-11 21:17] decision: (agent, mode loop) guide import runs without a model or job, through the same save path as model guides.

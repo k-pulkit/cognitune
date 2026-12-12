@@ -1,10 +1,10 @@
 import * as P from "../prompts.js";
 import * as T from "../tasks.js";
 import { newId } from "../store.js";
-import type { Lens, Guide, GuideNote, Project } from "../types.js";
+import type { Lens, Guide, GuideDepth, GuideNote, Project } from "../types.js";
 import { Workspace } from "../workspace.js";
 import { answerLinks, ANCHOR_MAX, carryReader, depthOf, GUIDE_THREAD_MAX, normalizeGuide, placeNotes, placeOrder, placePointers, weightOf, flagsOf, freshId } from "../guide.js";
-import { GUIDE_MIN_NOTES, GUIDE_READ_HEADER, GUIDE_READ_MAX_FILES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideMake, type GuideReq } from "../guide-source.js";
+import { GUIDE_MIN_NOTES, GUIDE_READ_HEADER, GUIDE_READ_MAX_FILES, guideKey, guideSource, linkedLens, pickedFiles, replaceGuide, type GuideImport, type GuideMake, type GuideReq } from "../guide-source.js";
 import { notFound, UserError } from "../errors.js";
 import { arr, now, str } from "../clean.js";
 
@@ -22,21 +22,12 @@ export class GuideLearn extends TutorLearn {
    * are saved, so "Make again" can offer them; they are not part of the key.
    */
   async guide(project: Project, req: GuideMake): Promise<Guide> {
-    const ws = new Workspace(project);
-    const key = guideKey(project, req);
     // An agent with read-only tools can take more files than fit in a prompt: it is sent a map and reads them.
-    const canRead = this.agent.canRead?.() ?? false;
-    const src = guideSource(ws, req, (f) => this.bundle(ws, f), canRead);
-    const { files, lineText, shownLines } = src;
-    const ticked = pickedFiles(ws, req);
-    const picked = ticked.length !== files.length ? ticked : undefined;
-    // One note per line and at least GUIDE_MIN_NOTES notes: fewer lines than that can never work.
-    if (shownLines < GUIDE_MIN_NOTES) throw new UserError(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
+    const sel = this.guideSelection(project, req, this.agent.canRead?.() ?? false);
+    const { ws, src, files, fileHashes, resolve } = sel;
+    const { lineText } = src;
     const steer = (req.steer ?? "").trim().slice(0, 2000) || undefined;
     const depth = depthOf(req.depth);
-    const fileHashes = Object.fromEntries(files.map((f) => [f, src.fileHash(f)]));
-    const byRel = new Map(files.map((f) => [ws.rel(f), f]));
-    const resolve = (rel: string) => byRel.get(rel.replace(/^\.\//, ""));
     const max = P.GUIDE_DEPTH[depth].max;
     // The guide Update was asked for: replaced even when it has to be made again whole.
     const updating = req.update && this.store.get(project.id, "guides", req.update) ? req.update : undefined;
@@ -74,8 +65,55 @@ export class GuideLearn extends TutorLearn {
         : { ...placed, title: str(raw.title, 120), summary: str(raw.summary, 1500), order: raw.order };
     }
     if (made.notes.length < GUIDE_MIN_NOTES) throw new Error("the model's notes did not match the code shown; try again");
-    // The reader's questions on the guide this one replaces come along: the Update target, else the newest
-    // guide for exactly this code (Make again).
+    return this.saveGuide(project, req, sel, made, { steer, depth, updating });
+  }
+
+  /**
+   * A guide whose notes an agent wrote (`cognitune guide import`): its reply has the guide task's shape and
+   * goes through the same checks and save as a model's, but no note may be dropped: the agent is told
+   * every bad note and sends the set again.
+   */
+  guideImport(project: Project, req: GuideImport): Guide {
+    // The agent read the files itself, so the limits are a reading agent's, not the paste limit.
+    const sel = this.guideSelection(project, req, true);
+    const parsed = T.guide(req.diff ? "diff" : "files").output.safeParse(req.reply);
+    if (!parsed.success) throw new UserError(`the guide JSON does not fit: ${parsed.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ")}`);
+    const raw = parsed.data;
+    const dropped: string[] = [];
+    const placed = placeNotes(raw.notes, raw.route, { resolve: sel.resolve, lineText: sel.src.lineText, order: sel.files, max: Infinity, dropped });
+    if (dropped.length) throw new UserError(`fix these notes and send the guide again:\n${dropped.join("\n")}`);
+    return this.saveGuide(project, req, sel, { ...placed, title: str(raw.title, 120), summary: str(raw.summary, 1500), order: raw.order }, {});
+  }
+
+  /** What a guide is made on: the selection's key, its code as shown, and its files. */
+  private guideSelection(project: Project, req: GuideReq, canRead: boolean) {
+    const ws = new Workspace(project);
+    const key = guideKey(project, req);
+    const src = guideSource(ws, req, (f) => this.bundle(ws, f), canRead);
+    const files = src.files;
+    const ticked = pickedFiles(ws, req);
+    // One note per line and at least GUIDE_MIN_NOTES notes: fewer lines than that can never work.
+    if (src.shownLines < GUIDE_MIN_NOTES) throw new UserError(`this selection is too small for a guide: it shows fewer than ${GUIDE_MIN_NOTES} lines`);
+    const byRel = new Map(files.map((f) => [ws.rel(f), f]));
+    return {
+      ws, key, src, files,
+      picked: ticked.length !== files.length ? ticked : undefined,
+      fileHashes: Object.fromEntries(files.map((f) => [f, src.fileHash(f)])),
+      resolve: (rel: string) => byRel.get(rel.replace(/^\.\//, "")),
+    };
+  }
+
+  /**
+   * Save a made guide under its selection's key. The reader's questions on the guide this one replaces come
+   * along: the Update target, else the newest guide for exactly this code (Make again).
+   */
+  private saveGuide(
+    project: Project, req: GuideReq, sel: ReturnType<GuideLearn["guideSelection"]>,
+    made: { notes: GuideNote[]; route: string[]; title: string; summary: string; order: unknown },
+    o: { steer?: string; depth?: GuideDepth; updating?: string },
+  ): Guide {
+    const { ws, key, src, files, picked, fileHashes, resolve } = sel;
+    const { updating } = o;
     const before = updating
       ? this.store.get(project.id, "guides", updating)
       : this.store.list(project.id, "guides").filter((g) => g.scope.key === key).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
@@ -84,7 +122,7 @@ export class GuideLearn extends TutorLearn {
       id: newId(), projectId: project.id, createdAt: now(),
       title: made.title || `Guide to ${files.length === 1 ? ws.rel(files[0]) : `${files.length} files`}`,
       summary: made.summary,
-      steer, depth,
+      steer: o.steer, depth: o.depth,
       scope: { ...(req.diff ? { kind: "diff" as const, diff: req.diff } : { kind: "files" as const }), files, picked, key, fileHashes },
       notes: made.notes, route: made.route,
       order: placeOrder(made.order, made.notes, made.route, { resolve, files }),

@@ -9,7 +9,7 @@ import type { RouteCtx } from "./ctx.js";
 
 /** Guides: find, make, refine, ask, make a lens, list and delete. */
 export function guidesRoutes(ctx: RouteCtx): void {
-  const { api, store, project, startJob, agent, fail, body, filesLabel, clip, titleOf } = ctx;
+  const { api, store, project, startJob, agent, offline, fail, body, filesLabel, clip, titleOf } = ctx;
   // ---- guides ----------------------------------------------------------------
 
   /** A guide as sent to the web: today's shape, with the id of the lens made from it. */
@@ -74,6 +74,15 @@ export function guidesRoutes(ctx: RouteCtx): void {
     const req = await guideReq(c);
     guideKey(p, req); // bad files or refs fail here with a 400, not later inside the job
     return startJob(c, "guide", p, (l) => l.guide(p, req), { label: `Guide · ${filesLabel(req.files)}` });
+  });
+
+  /** A guide an agent wrote itself (`cognitune guide import`): checked and saved at once, no model, no job. */
+  api.post("/projects/:pid/guides/import", async (c) => {
+    const p = project(c);
+    const { files, diff } = await guideReq(c);
+    const { reply } = await body<{ reply?: unknown }>(c);
+    const g = offline().guideImport(p, { files, diff, reply });
+    return c.json(guideView(g, undefined));
   });
 
   /**

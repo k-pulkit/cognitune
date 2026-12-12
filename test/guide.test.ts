@@ -325,6 +325,50 @@ describe("guide service", () => {
     expect(store.list(project.id, "guides").map((x) => x.id)).toEqual([guide.id]);
   });
 
+  describe("an agent's own guide (import)", () => {
+    const note = (line: number, text = `why line ${line}`) => ({ id: `n${line}`, file: "src/add.ts", line, text, weight: "core" });
+    const reply = (notes: unknown[]) => ({ title: "Add", summary: "Adds two.", notes });
+
+    it("saves a normal guide under the selection's key, with no model", () => {
+      const file = join(root, "src", "add.ts");
+      const g = new Learn(store, { name: "none", complete: async () => "" }).guideImport(project, { files: [file], reply: reply([note(1), note(2), note(3)]) });
+      expect(g.scope.key).toBe(guideKey(project, { files: [file] }));
+      expect(g.notes.map((n) => [n.line, n.anchor])).toEqual([[1, "export function add(a: number) {"], [2, "const total = a + 2;"], [3, "return total;"]]);
+      expect(g.title).toBe("Add");
+    });
+
+    it("fails whole, naming each bad note, and saves nothing", () => {
+      const file = join(root, "src", "add.ts");
+      const learn = new Learn(store, new FakeAgent());
+      const bad = reply([note(1), note(99), { ...note(2), file: "src/other.ts" }, note(3, "")]);
+      expect(() => learn.guideImport(project, { files: [file], reply: bad })).toThrow(
+        /note 2: line 99 of src\/add.ts is not shown\nnote 3: file "src\/other.ts" is not in the selection\nnote 4: no text/);
+      expect(() => learn.guideImport(project, { files: [file], reply: { notes: [] } })).toThrow(/does not fit/);
+      expect(store.list(project.id, "guides")).toEqual([]);
+    });
+
+    it("a second import replaces the first and keeps the reader's notes", () => {
+      const file = join(root, "src", "add.ts");
+      const learn = new Learn(store, new FakeAgent());
+      const first = learn.guideImport(project, { files: [file], reply: reply([note(1), note(2), note(3)]) });
+      const asked = { ...first.notes[0], id: "q1", line: 4, anchor: "}", asked: { question: "why?" } };
+      store.put(project.id, "guides", { ...first, notes: [...first.notes, asked] });
+      const second = learn.guideImport(project, { files: [file], reply: reply([note(1), note(2), note(3)]) });
+      expect(store.list(project.id, "guides").map((x) => x.id)).toEqual([second.id]);
+      expect(second.notes.find((n) => n.asked)?.line).toBe(4);
+    });
+
+    it("the route answers 400 with the reasons", async () => {
+      const file = join(root, "src", "add.ts");
+      const post = (b: unknown) => createApi(store).request(`/projects/${project.id}/guides/import`, { method: "POST", body: JSON.stringify(b), headers: { "content-type": "application/json" } });
+      const bad = await post({ files: [file], reply: reply([note(1), note(2), note(99)]) });
+      expect(bad.status).toBe(400);
+      expect(((await bad.json()) as { error: string }).error).toMatch(/note 3: line 99/);
+      const ok = await post({ files: [file], reply: reply([note(1), note(2), note(3)]) });
+      expect(((await ok.json()) as Guide).notes.length).toBe(3);
+    });
+  });
+
   it("makes a guide for plain files: every note on the new side", async () => {
     const file = join(root, "src", "add.ts");
     const guide = await new Learn(store, new FakeAgent()).guide(project, { files: [file] });

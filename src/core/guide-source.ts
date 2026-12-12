@@ -25,6 +25,11 @@ export interface GuideMake extends GuideReq {
   pin?: string;
 }
 
+/** An agent's own guide for a selection: `reply` has the shape the guide task asks a model for. */
+export interface GuideImport extends GuideReq {
+  reply: unknown;
+}
+
 /** A guide is one model call: above these sizes the notes get vague and the reply slow. */
 export const GUIDE_MAX_CHANGED_LINES = 2000;
 export const GUIDE_MAX_FILE_LINES = 4000;
