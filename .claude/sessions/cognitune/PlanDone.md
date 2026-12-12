@@ -66,3 +66,8 @@ Append-only archive of finished phases.
 - [x] Step 6 [quick]: `web/src/lib/kinds.ts` for nouns, labels, icons and routes — why quick: no behavior change. Outcome 2026-12-11: commit 20c2785; Library empty states and tile routes stay as written (different text per tab).
 - [x] Step 7 [quick]: split `Lens.tsx` into smaller files — why quick: no behavior change, biggest web file. Outcome 2026-12-11: commit ea8006d; Lens.tsx 701 -> 502, components/LensBlocks.tsx 207; LensPage itself (440 lines) not split.
 - [x] Step 8 [quick]: `docs/TECH-DEBT.md` updated: fixed, new, still open — why quick: docs only. Outcome 2026-12-11: commit 915ddcd, changelog line too.
+
+## Phase 8 — Agent guide commands
+
+- [x] Step 1 [quick]: `node:util` `parseArgs` in `cli.ts` and `commands.ts` — why quick: no behavior change, two hand-written loops. Outcome 2026-12-11: commit fb3927d.
+- [x] Step 2 [build]: `cognitune guide list`, `guide show <id>`, `guide delete <id>` and `guide import --update <id>`, with the skill text — why: agents can read, replace and remove their guides, not only add them. Outcome 2026-12-11: commit 2c6f920.

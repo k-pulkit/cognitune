@@ -92,3 +92,7 @@
 - [2026-12-11 22:54] code: Phase 7/Step 8 [quick] done: docs/TECH-DEBT.md and CHANGELOG updated; mode loop.
 - [2026-12-11 22:54] note: Phase 7 done; phase review inline (user rule: no subagents) over 973ce96^..HEAD, no bugs found; 198/198 tests, smoke 120 ok.
 - [2026-12-11 22:57] note: Release 0.12.0 (agent-written guides, agent skills, settings sections, Code changed filter, Phase 7 cleanup).
+- [2026-12-11 23:50] plan: Phase 8 approved (user: plan and build it): parseArgs cleanup, then guide list/show/delete and import --update.
+- [2026-12-11 23:51] code: Phase 8/Step 1 [quick] done: parseArgs in cli.ts and commands.ts, bad options exit 2; 198/198 tests, cli checked by hand; mode loop.
+- [2026-12-11 23:54] code: Phase 8/Step 2 [build] done: guide list/show/delete and import --update; 199/199 tests; mode loop; inline review, none found.
+- [2026-12-11 23:54] note: Phase 8 done; no cognitune guide imported (user: self-supervised project).

@@ -1024,3 +1024,29 @@ SPEC (agent, mode loop): a scratch project in the OS temp folder (never the serv
 ### BUILD notes
 - Commit 3a08893. `test/ui-smoke.mjs` block "Library \"Code changed\"".
 - Smoke: 120 ok, exit 0 (also covers the Step 4 Settings split and ShelvedList renames).
+
+## 2026-12-11
+
+## Phase 8 / Step 2 [build] — Agent guide commands
+Repo: .
+Status: BUILD
+
+### SPEC
+- Update shape? (agent, mode loop) `show` prints the import shape; the agent edits it and runs `import --update <id>`, which replaces that guide through the Update path (lens, shelf, reader notes move), even when the code changed.
+- Where does the export shape come from? (agent, mode loop) The server (`GET /guides/:id/export`, `guideReply` in core), so the shape lives next to the import checks; the cli only maps paths.
+- No holding project for list/show/delete: an error that asks for `--project` (import still opens the folder as a project).
+
+### Code
+- `src/core/guide-source.ts` new `guideReply(ws, g)` (agent): title, summary, files, diff, notes (no reader-asked notes), route, order; paths from the project root.
+- `src/core/learn/guide.ts` `guideImport` (agent): `req.update` -> 404 when missing, else `saveGuide(..., { updating })`.
+- `src/server/routes/guides.ts` (agent): import passes `update`; new `GET /projects/:pid/guides/:id/export`.
+- `src/commands.ts` (agent): `guide import|list|show|delete` share one connect + project pick; show maps paths to the run folder.
+- `src/core/skills.ts` `skillText` (agent): a short "Change or remove a guide" section.
+
+### Tests
+- guide.test: import with `update` replaces the target guide even after the code changed; unknown update id -> 404; guideReply round-trips through guideImport.
+- commands.test: list shows the guide; show prints notes relative to the run folder; import --update replaces; delete removes.
+
+### BUILD notes
+- Commit 2c6f920. `src/core/guide-source.ts` `guideReply`; `src/core/learn/guide.ts` `guideImport` update check; `src/server/routes/guides.ts` `/guides/:id/export`; `src/commands.ts` `connect`, `pickProject`, `guideCommand`; `src/core/skills.ts` "Change or remove a guide".
+- Review: an unknown `--update` id fails before anything is saved (checked after the notes, before save); `show` leaves reader-asked notes out and the update carries them back from the target; a diff's repo stays absolute through show and import. 199 tests pass.
