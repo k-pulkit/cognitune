@@ -5,10 +5,12 @@ rules for generated text, and zoom. Each entry says where the shortcut is, why i
 looks like. Bugs come first; the rest can wait until the area is touched again.
 
 Reviewed: 2026-12-01, at commit `6fb9b1e`. Updated 2026-12-11 after the Phase 4 cleanup (three code reviews; see
-[Status on 2026-12-11](#status-on-2026-12-11)).
+[Status on 2026-12-11](#status-on-2026-12-11)), and again after the agent-guide work and its cleanup (see
+[After agent guides](#after-agent-guides-2026-12-11)).
 
 ## Contents
 
+- [After agent guides (2026-12-11)](#after-agent-guides-2026-12-11)
 - [Status on 2026-12-11](#status-on-2026-12-11)
 - [Bugs](#bugs)
 - [Design debt](#design-debt)
@@ -19,6 +21,30 @@ Reviewed: 2026-12-01, at commit `6fb9b1e`. Updated 2026-12-11 after the Phase 4 
   - [Server](#server)
   - [Web app](#web-app)
 - [Test gaps](#test-gaps)
+
+## After agent guides (2026-12-11)
+
+A review of the agent-guide import, the cognitune-guide skill, the Settings sections and the Library "Code changed"
+filter, then a cleanup.
+
+### Fixed
+
+- The Library's staleness checks read and hashed a file once per item and ran `git diff` once per diff guide, in
+  both `/guides` and `/changed`: one `Workspace.snapshot()` per request now hashes each file and takes each diff once.
+- Skills routes were inline in `app.ts`: now `routes/skills.ts`; `/changed` sits with the shelves routes. One
+  `VERSION` and `defaultPort()` in `src/core/meta.ts`, one `skillArchive(home)`.
+- Removed skills were counted as "forgotten projects" and never pruned: their own Storage row, pruned by age.
+- `Settings.tsx` (565 lines) split into `SettingsStorage`, `SettingsSkills` and `SettingsNav`; `Lens.tsx` (701)
+  split, its cards and steps in `LensBlocks.tsx`. `ShelvedList` no longer calls its items `lenses` (20).
+- One web kinds table, `web/src/lib/kinds.ts` (nouns, pages, icons), for Shelves, Activity and Related.
+- The smoke test covers the Code changed filter and its Remove.
+
+### Still open, new
+
+- `LensPage` itself is about 440 lines in one component.
+- `commands.ts` and `cli.ts` parse their arguments by hand; `node:util` `parseArgs` would do both.
+- The extension keeps its own copy of the skill status type (it does not import core by design).
+- Library empty states and tile links still name each kind by hand (`Library.tsx`); their text differs per tab.
 
 ## Status on 2026-12-11
 
@@ -41,15 +67,14 @@ Reviewed: 2026-12-01, at commit `6fb9b1e`. Updated 2026-12-11 after the Phase 4 
 
 ### Still open
 
-- 5, 6, 8, 9, 10, 14-17, 19, 20, 22, 24-26, 29, 30 as written below.
-- Split `web/src/pages/Lens.tsx`, `components/ActionPanel.tsx` and `pages/Practice.tsx` (each over 450 lines, one
-  component doing several jobs).
-- One kinds table on the web for nouns, labels, icons and routes (today in Shell/Activity, Shelves, Related, Paths,
-  Review, Library).
+- 5, 6, 8, 9, 10, 14-17, 19, 22, 24-26, 29, 30 as written below (20 is fixed).
+- Split `components/ActionPanel.tsx` and `pages/Practice.tsx` (each over 450 lines, one component doing several
+  jobs). `Lens.tsx` was split in part (see above).
+- ~~One kinds table on the web~~: `web/src/lib/kinds.ts` (see above).
 - Routes: a `jobRoute` helper and a body check for the routes that pass a raw body to the service.
 - Small core helpers the review proposed: `need()`, `clip`/`requireText`, `cleanConcepts`, `chunked`.
 - `lensMoreSystem` takes a depth but does not use it: a follow-up is written the same at every depth.
-- The extension (700 lines, no test): split the server lifecycle and the panel; check by hand.
+- The extension (740 lines, no test): split the server lifecycle and the panel; check by hand.
 - Every client polls jobs; a push channel (SSE) would replace the timers.
 
 ## Bugs
