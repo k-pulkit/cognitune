@@ -91,3 +91,4 @@
 - [2026-12-11 22:53] code: Phase 7/Step 7 [quick] done: Lens leaf components to LensBlocks.tsx; 198/198 tests, smoke 120 ok (also proves Step 6); mode loop.
 - [2026-12-11 22:54] code: Phase 7/Step 8 [quick] done: docs/TECH-DEBT.md and CHANGELOG updated; mode loop.
 - [2026-12-11 22:54] note: Phase 7 done; phase review inline (user rule: no subagents) over 973ce96^..HEAD, no bugs found; 198/198 tests, smoke 120 ok.
+- [2026-12-11 22:57] note: Release 0.12.0 (agent-written guides, agent skills, settings sections, Code changed filter, Phase 7 cleanup).

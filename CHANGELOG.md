@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (2026-12-11)
 
 - **Your coding agent can write guides**: Claude Code writes the notes itself for code it just wrote, with its own
   reasons, and saves them with `cognitune guide import` (stdin JSON, the same shape the model's guides use). Every
