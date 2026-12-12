@@ -62,6 +62,14 @@ const BUNDLE_CUT = "(Not included, too large for one prompt:";
 export class Workspace {
   constructor(readonly project: Project) {}
 
+  /**
+   * A view for one read-only pass over many items (the Library's staleness checks): each file is hashed and each
+   * diff taken once. Not for jobs: a job hashes after its model call, when the code may have changed.
+   */
+  snapshot(): Workspace {
+    return new Snapshot(this.project);
+  }
+
   get roots(): string[] {
     return [this.project.root, ...this.project.contexts];
   }
@@ -360,6 +368,23 @@ export class Workspace {
 }
 
 /** Files under `root`, relative paths. Uses git when it can (respects .gitignore), else walks. */
+class Snapshot extends Workspace {
+  private readonly hashes = new Map<string, string | null>();
+  private readonly diffs = new Map<string, DiffFile[]>();
+
+  override hash(path: string): string | null {
+    if (!this.hashes.has(path)) this.hashes.set(path, super.hash(path));
+    return this.hashes.get(path)!;
+  }
+
+  override diff(spec: DiffSpec, o: { only?: string; full?: boolean } = {}): DiffFile[] {
+    const key = JSON.stringify([spec, o]);
+    let d = this.diffs.get(key);
+    if (!d) this.diffs.set(key, (d = super.diff(spec, o)));
+    return d;
+  }
+}
+
 export function listFiles(root: string): string[] {
   if (isGitRepo(root)) {
     try {

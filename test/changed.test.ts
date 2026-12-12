@@ -26,4 +26,16 @@ describe("Library items whose code changed", () => {
     writeFileSync(b, "TWO\n");
     expect(changedItems(store, p)).toEqual({ l1: [a, b], w1: [b] });
   });
+
+  it("a snapshot hashes a file once; a plain workspace reads it fresh", () => {
+    const root = mkdtempSync(join(tmpdir(), "cognitune-snap-"));
+    const a = join(root, "a.ts");
+    writeFileSync(a, "one\n");
+    const ws = new Workspace(new Store(mkdtempSync(join(tmpdir(), "cognitune-home-"))).openProject(root));
+    const snap = ws.snapshot();
+    const first = snap.hash(a);
+    writeFileSync(a, "two\n");
+    expect(snap.hash(a)).toBe(first);
+    expect(ws.hash(a)).not.toBe(first);
+  });
 });

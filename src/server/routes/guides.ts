@@ -6,6 +6,7 @@ import type { DiffSpec, Guide, GuideRead, Lens } from "../../core/types.js";
 import { UserError } from "../../core/errors.js";
 
 import type { RouteCtx } from "./ctx.js";
+import { Workspace } from "../../core/workspace.js";
 
 /** Guides: find, make, refine, ask, make a lens, list and delete. */
 export function guidesRoutes(ctx: RouteCtx): void {
@@ -18,7 +19,8 @@ export function guidesRoutes(ctx: RouteCtx): void {
   api.get("/projects/:pid/guides", (c) => {
     const p = project(c);
     const lenses = lensesByGuide(store, p.id);
-    return c.json(store.list(p.id, "guides").map((g) => ({ ...guideView(g, lenses.get(g.id)), changed: !guideCurrent(p, g) })));
+    const ws = new Workspace(p).snapshot();
+    return c.json(store.list(p.id, "guides").map((g) => ({ ...guideView(g, lenses.get(g.id)), changed: !guideCurrent(p, g, ws) })));
   });
   api.get("/projects/:pid/guides/:id", (c) => {
     const p = project(c);

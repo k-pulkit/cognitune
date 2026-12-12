@@ -58,8 +58,7 @@ export function pickedFiles(ws: Workspace, req: GuideReq): string[] {
  * fits. Two commits are named by their commit ids (a branch that moves gives a new key). The
  * working tree and the index can change under the same names, so their key holds the patch text.
  */
-export function guideKey(project: Project, req: GuideReq): string {
-  const ws = new Workspace(project);
+export function guideKey(project: Project, req: GuideReq, ws = new Workspace(project)): string {
   const files = pickedFiles(ws, req).sort();
   const rels = files.map((f) => ws.rel(f));
   if (!req.diff) return hashText(JSON.stringify(["files", rels, files.map((f) => ws.hash(f) ?? "")]));
@@ -73,16 +72,16 @@ export function guideKey(project: Project, req: GuideReq): string {
   return hashText(JSON.stringify(parts));
 }
 
-/** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
 /** Whether a guide still fits its code: the key of its selection now is the key it was made under. */
-export function guideCurrent(project: Project, g: Guide): boolean {
+export function guideCurrent(project: Project, g: Guide, ws?: Workspace): boolean {
   try {
-    return guideKey(project, { files: g.scope.picked ?? g.scope.files, diff: g.scope.kind === "diff" ? g.scope.diff : undefined }) === g.scope.key;
+    return guideKey(project, { files: g.scope.picked ?? g.scope.files, diff: g.scope.kind === "diff" ? g.scope.diff : undefined }, ws) === g.scope.key;
   } catch {
     return false; // a file or ref that is gone: the code is not what the guide was made for
   }
 }
 
+/** The saved guide for this selection, if its code has not changed since; the newest when there are several. */
 export function findGuide(store: Store, project: Project, req: GuideReq, pin?: string): GuideFound {
   const key = guideKey(project, req);
   const newest = (gs: Guide[]) => gs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];

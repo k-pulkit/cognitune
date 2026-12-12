@@ -9,7 +9,7 @@ import { Workspace } from "./workspace.js";
  * only its diff. Tutor chats and practice keep no hash and never show.
  */
 export function changedItems(store: Store, project: Project): Record<string, string[]> {
-  const ws = new Workspace(project);
+  const ws = new Workspace(project).snapshot();
   const hash = (f: string) => { try { return ws.hash(f); } catch { return undefined; } };
   const out: Record<string, string[]> = {};
   const check = (id: string, hashes: Record<string, string> | undefined) => {
@@ -22,6 +22,6 @@ export function changedItems(store: Store, project: Project): Record<string, str
   for (const x of store.list(pid, "teachbacks")) check(x.id, x.fileHashes);
   for (const x of store.list(pid, "walks")) check(x.id, { [x.file]: x.fileHash });
   for (const x of store.list(pid, "hunts")) check(x.id, { [x.file]: x.fileHash });
-  for (const g of store.list(pid, "guides")) if (!guideCurrent(project, g)) out[g.id] = g.scope.files;
+  for (const g of store.list(pid, "guides")) if (!guideCurrent(project, g, ws)) out[g.id] = g.scope.files;
   return out;
 }
