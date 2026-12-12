@@ -1,0 +1,160 @@
+{
+ "step": "P6/S1",
+ "brief": "Adds POST /projects/:pid/guides/import. An agent sends guide JSON in the guide task's shape; cognitune checks it with that task's zod schema, places notes with placeNotes (which can now report why it drops a note), fails on any drop, and saves through the save half split out of guide(). No model or job is needed.",
+ "repo": ".",
+ "next_id": 8,
+ "commits": [
+  "d289d3a"
+ ],
+ "order": [
+  {
+   "file": "src/core/guide.ts",
+   "why": "drop reasons in placeNotes"
+  },
+  {
+   "file": "src/core/learn/guide.ts",
+   "why": "guideSelection, saveGuide split, guideImport"
+  },
+  {
+   "file": "src/core/guide-source.ts",
+   "why": "GuideImport type"
+  },
+  {
+   "file": "src/server/routes/guides.ts",
+   "why": "the route"
+  },
+  {
+   "file": "test/guide.test.ts",
+   "why": "import tests"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "src/core/learn/guide.ts",
+   "line": 76,
+   "side": "new",
+   "anchor": "guideImport(project: Project, req: GuideImport): Guide {",
+   "title": "Import reuses the model guide path",
+   "weight": "core",
+   "flags": [],
+   "text": "The agent's JSON is checked with the guide task's own schema and placed with placeNotes, so an imported guide can never differ in shape from a model one. Any dropped note fails the whole import.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:26Z",
+   "kind": "core"
+  },
+  {
+   "id": "n2",
+   "file": "src/core/learn/guide.ts",
+   "line": 110,
+   "side": "new",
+   "anchor": "private saveGuide(",
+   "title": "One save path for both",
+   "weight": "core",
+   "flags": [],
+   "text": "Split out of guide() unchanged, so key, reader-note carry-over and replacing older guides behave the same for imports.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:26Z",
+   "kind": "why"
+  },
+  {
+   "id": "n3",
+   "file": "src/core/guide.ts",
+   "line": 242,
+   "side": "new",
+   "anchor": "const drop = (why: string) => void o.dropped?.push(`note ${i + 1}: ${why}`);",
+   "title": "Drops now have reasons",
+   "weight": "core",
+   "flags": [],
+   "text": "Model guides still drop silently (dropped is undefined); only the import collects the reasons to send back to the agent.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:26Z",
+   "kind": "why"
+  },
+  {
+   "id": "n4",
+   "file": "src/core/learn/guide.ts",
+   "line": 78,
+   "side": "new",
+   "anchor": "const sel = this.guideSelection(project, req, true);",
+   "title": "Reading limits, not paste limits",
+   "weight": "attention",
+   "flags": [],
+   "text": "An import passes canRead=true so the 4000-line paste limit does not apply; the 50 files / 40000 lines map limit still does.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:26Z",
+   "kind": "risk"
+  },
+  {
+   "id": "n5",
+   "file": "src/core/guide-source.ts",
+   "line": 29,
+   "side": "new",
+   "anchor": "export interface GuideImport extends GuideReq {",
+   "title": "Reply is the guide task's JSON",
+   "weight": "core",
+   "flags": [],
+   "text": "Kept as unknown here; the schema check in guideImport is the trust boundary.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:34Z",
+   "kind": "data"
+  },
+  {
+   "id": "n6",
+   "file": "src/server/routes/guides.ts",
+   "line": 80,
+   "side": "new",
+   "anchor": "api.post(\"/projects/:pid/guides/import\", async (c) => {",
+   "title": "Not a job, no agent",
+   "weight": "core",
+   "flags": [],
+   "text": "Runs on offline() Learn and answers at once; the CLI fills files from the notes, so guideReq stays as it is.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:34Z",
+   "kind": "why"
+  },
+  {
+   "id": "n7",
+   "file": "test/guide.test.ts",
+   "line": 328,
+   "side": "new",
+   "anchor": "describe(\"an agent's own guide (import)\", () => {",
+   "title": "Import tests",
+   "weight": "minor",
+   "flags": [],
+   "text": "Covers the save, every drop reason with nothing saved, a replace that keeps a reader note, and the route's 400.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:19:34Z",
+   "kind": "note"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5",
+  "n6",
+  "n7"
+ ],
+ "committed": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5",
+  "n6",
+  "n7"
+ ],
+ "checks": {
+  "d289d3a:1": "An agent imports 3 notes where note 2 sits on the same line as note 1. What does the route return, and is anything saved?"
+ },
+ "version": 1
+}

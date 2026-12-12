@@ -9,6 +9,7 @@ import type { Server } from "node:http";
 import { createApi } from "./server/app.js";
 import { attachLsp, stopAllLsp } from "./server/lsp.js";
 import { Store } from "./core/store.js";
+import { COMMANDS_HELP, runCommand } from "./commands.js";
 
 const HELP = `cognitune - understand any codebase
 
@@ -20,6 +21,8 @@ Usage: cognitune [folder] [options]
   --no-open        Do not open the browser
   --demo           Try it with a small sample repo and canned answers (no model, temp data)
   -h, --help       Show this help
+
+${COMMANDS_HELP}
 
 Data lives in ~/.cognitune (COGNITUNE_HOME). Your folders are never written. Old archive
 and cache entries are cleaned up on their own (Settings > Storage).
@@ -74,6 +77,9 @@ function demoDir(): string | null {
   for (const d of [join(here, "..", "demo", "sample"), join(here, "demo", "sample")]) if (existsSync(d)) return d;
   return null;
 }
+
+const command = runCommand(process.argv.slice(2));
+if (command) process.exit(await command);
 
 const opts = parseArgs(process.argv.slice(2));
 if (opts.demo) {

@@ -1,0 +1,110 @@
+{
+ "version": 1,
+ "step": "P6/S2",
+ "brief": "Adds `cognitune guide import [file|-] [--port n]` in a new src/commands.ts. It reads the agent's JSON, opens the current folder as a project, posts to the import route and prints the guide link; bad notes and a missing server exit 1 with a clear line.",
+ "repo": ".",
+ "next_id": 6,
+ "commits": [],
+ "order": [
+  {
+   "file": "src/commands.ts",
+   "why": "the command"
+  },
+  {
+   "file": "src/cli.ts",
+   "why": "the hook"
+  },
+  {
+   "file": "test/commands.test.ts",
+   "why": "tests"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "src/commands.ts",
+   "line": 12,
+   "side": "new",
+   "anchor": "if (argv[0] === \"guide\" && argv[1] === \"import\") return guideImport(argv.slice(2), cwd);",
+   "title": "Commands run before the server",
+   "weight": "core",
+   "flags": [],
+   "text": "cli.ts calls this first and exits with its code, so a command never starts a server or opens the store. Step 3 adds skills here.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:21:58Z",
+   "kind": "core"
+  },
+  {
+   "id": "n2",
+   "file": "src/commands.ts",
+   "line": 33,
+   "side": "new",
+   "anchor": "const files = [...new Set(named.filter((f): f is string => typeof f === \"string\"))].map((f) => resolve(cwd, f));",
+   "title": "Paths go absolute",
+   "weight": "core",
+   "flags": [],
+   "text": "The server resolves paths against its own folder, not the agent's, so relative note files would miss.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:21:58Z",
+   "kind": "why"
+  },
+  {
+   "id": "n3",
+   "file": "src/commands.ts",
+   "line": 48,
+   "side": "new",
+   "anchor": "// fetch throws a TypeError when it cannot reach the port at all; the server's own errors are plain Errors.",
+   "title": "TypeError means unreachable",
+   "weight": "attention",
+   "flags": [],
+   "text": "fetch's cause code differs by platform (ECONNREFUSED, AggregateError), so any TypeError counts as no server.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:21:58Z",
+   "kind": "risk"
+  },
+  {
+   "id": "n4",
+   "file": "src/cli.ts",
+   "line": 81,
+   "side": "new",
+   "anchor": "const command = runCommand(process.argv.slice(2));",
+   "title": "Command hook",
+   "weight": "minor",
+   "flags": [],
+   "text": "One branch before parseArgs; HELP lists the commands.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:21:58Z",
+   "kind": "note"
+  },
+  {
+   "id": "n5",
+   "file": "test/commands.test.ts",
+   "line": 51,
+   "side": "new",
+   "anchor": "expect(r.code).toBe(0);",
+   "title": "Real server on a free port",
+   "weight": "minor",
+   "flags": [],
+   "text": "Covers the link, a bad note's exit 1, and the no-server hint.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-12T02:21:58Z",
+   "kind": "note"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5"
+ ],
+ "committed": [],
+ "checks": {
+  "staged": "An agent runs the import from a subfolder of the repo the user opened in cognitune. Which project does the guide land in?"
+ }
+}

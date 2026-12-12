@@ -69,3 +69,4 @@
 - [2026-12-11 21:08] plan: Phase 6 approved: agent-written guides, 6 steps (5 build, 1 quick): import endpoint, CLI, Claude skill and installer, Settings, VS Code sidebar and menu, docs.
 - [2026-12-11 21:17] decision: (agent, mode loop) a guide import with any bad note fails whole, one reason per note; no drops.
 - [2026-12-11 21:17] decision: (agent, mode loop) guide import runs without a model or job, through the same save path as model guides.
+- [2026-12-11 21:19] code: Phase 6/Step 1 [build] done: guide import endpoint on the shared guide save path, commit d289d3a; 184 tests; mode loop; own review 1 fixed (paste limit).

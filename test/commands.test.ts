@@ -1,0 +1,83 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { runCommand } from "../src/commands.js";
+import { Store } from "../src/core/store.js";
+import { createApi } from "../src/server/app.js";
+
+describe("cognitune guide import", () => {
+  const root = mkdtempSync(join(tmpdir(), "cognitune-cmd-"));
+  const store = new Store(mkdtempSync(join(tmpdir(), "cognitune-home-")));
+  let server: ReturnType<typeof serve>;
+  let port = 0;
+  writeFileSync(join(root, "add.ts"), "export function add(a: number) {\n  const total = a + 2;\n  return total;\n}\n");
+  const note = (line: number) => ({ id: `n${line}`, file: "add.ts", line, text: `why line ${line}` });
+  const json = (notes: unknown[]) => {
+    const f = join(root, "guide.json");
+    writeFileSync(f, JSON.stringify({ title: "Add", summary: "Adds two.", notes }));
+    return f;
+  };
+  /** Runs the command and returns its exit code with what it printed. */
+  const run = async (args: string[]) => {
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const code = await runCommand(["guide", "import", ...args], root);
+      return { code, out: out.mock.calls.join("\n"), err: err.mock.calls.join("\n") };
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+    }
+  };
+
+  beforeAll(async () => {
+    const app = new Hono().route("/api", createApi(store));
+    await new Promise<void>((done) => {
+      server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => { port = info.port; done(); });
+    });
+  });
+  afterAll(() => { server.close(); });
+
+  it("is not a command for other argv", () => {
+    expect(runCommand(["."])).toBeUndefined();
+  });
+
+  it("saves the guide for the current folder and prints its link", async () => {
+    const r = await run([json([note(1), note(2), note(3)]), "--port", String(port)]);
+    expect(r.code).toBe(0);
+    const [p] = store.projects();
+    const [g] = store.list(p.id, "guides");
+    expect(r.out).toBe(`http://127.0.0.1:${port}/p/${p.id}/guide/${g.id}`);
+    expect(g.scope.files).toEqual([join(root, "add.ts")]);
+  });
+
+  it("from a subfolder, uses the open project that holds it", async () => {
+    mkdirSync(join(root, "sub"), { recursive: true });
+    writeFileSync(join(root, "sub", "b.ts"), "one\ntwo\nthree\n");
+    const f = join(root, "sub", "g.json");
+    writeFileSync(f, JSON.stringify({ title: "B", summary: "B.", notes: [1, 2, 3].map((l) => ({ id: `n${l}`, file: "b.ts", line: l, text: "t" })) }));
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(await runCommand(["guide", "import", f, "--port", String(port)], join(root, "sub"))).toBe(0);
+    } finally {
+      out.mockRestore();
+    }
+    expect(store.projects().map((p) => p.root)).toEqual([root]);
+  });
+
+  it("prints each bad note and exits 1", async () => {
+    const r = await run([json([note(1), note(2), note(99)]), "--port", String(port)]);
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/note 3: line 99 of add.ts is not shown/);
+  });
+
+  it("says how to start cognitune when nothing listens", async () => {
+    const r = await run([json([note(1), note(2), note(3)]), "--port", "1"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/cognitune is not running on port 1/);
+  });
+});
