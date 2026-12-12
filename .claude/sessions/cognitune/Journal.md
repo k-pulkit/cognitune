@@ -80,3 +80,14 @@
 - [2026-12-11 21:48] bugfix: guide import from a real agent run: retry dropped WSL connections, launcher rewritten each server start (no stale paths or port), skill imports from a saved file, two holding projects need --project, head ""/STAGED defined; 194 tests.
 - [2026-12-11 21:56] bugfix: agent diff guides in a workspace project (diff.repo from the agent's git repo), rejected notes named from the agent's folder, project choice listed by display name; 195 tests.
 - [2026-12-11 22:39] bugfix: Settings in sections with a bookmark nav and sticky Save, Agent skills card folded to one line with a matrix under Details, Library Code changed filter for every kind (one changedItems check, guideCurrent shared); 196 tests, smoke ok.
+- [2026-12-11 22:43] plan: Phase 7 approved: 8 steps (3 build, 5 quick) to clean up debt from the agent-guide work and the oldest web files.
+- [2026-12-11 22:43] decision: (user) all steps in; agent picks D2: extension split, fake agent and SSE stay out of Phase 7.
+- [2026-12-11 22:44] code: Phase 7/Step 1 [build] done: Workspace snapshot for staleness checks; 197/197 tests; mode loop; inline review, none found.
+- [2026-12-11 22:46] code: Phase 7/Step 2 [quick] done: routes/skills.ts, core/meta.ts (VERSION, defaultPort), skillArchive; 197/197 tests, build ok; mode loop.
+- [2026-12-11 22:47] code: Phase 7/Step 3 [build] done: removed skills own Storage row, pruned by age; 198/198 tests; mode loop; inline review, none found.
+- [2026-12-11 22:48] code: Phase 7/Step 4 [quick] done: Settings.tsx 565 -> 290 lines plus three components, ShelvedList renames; build ok, smoke in Step 5; mode loop.
+- [2026-12-11 22:50] code: Phase 7/Step 5 [build] done: smoke check for Code changed; smoke 120 ok; mode loop; inline review, none found.
+- [2026-12-11 22:51] code: Phase 7/Step 6 [quick] done: web/src/lib/kinds.ts replaces NOUN, KIND_PAGE and Related ICON/PAGE; build ok, smoke after Step 7; mode loop.
+- [2026-12-11 22:53] code: Phase 7/Step 7 [quick] done: Lens leaf components to LensBlocks.tsx; 198/198 tests, smoke 120 ok (also proves Step 6); mode loop.
+- [2026-12-11 22:54] code: Phase 7/Step 8 [quick] done: docs/TECH-DEBT.md and CHANGELOG updated; mode loop.
+- [2026-12-11 22:54] note: Phase 7 done; phase review inline (user rule: no subagents) over 973ce96^..HEAD, no bugs found; 198/198 tests, smoke 120 ok.

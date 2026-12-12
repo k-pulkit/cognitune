@@ -16,3 +16,4 @@
 ## Later
 - Codex and Copilot guide skills: check their instruction-file formats first.
 - An MCP tool over the guide import endpoint, if agents keep sending bad JSON.
+- Next cleanup: `ActionPanel.tsx`, `Practice.tsx`, `LensPage`, the extension split (list in `design/cleanup.md`, "Left for later").

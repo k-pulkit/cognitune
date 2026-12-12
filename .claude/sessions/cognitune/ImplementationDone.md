@@ -974,3 +974,53 @@ Status: done (commit 421354a)
 ### BUILD notes
 - Code: `extension/src/extension.ts::skillState`, `cognitune.skills` registration, `src/core/skills.ts::cliCommand`.
 - Own review: `node "<cli>"` would fail for VS Code users with no Node (the server runs on Electron) and over WSL/SSH; fixed with the absolute execPath and the Electron prefix. Extension packaged; not installed. 192 tests.
+
+## 2026-12-11
+
+## Phase 7 / Step 1 [build] — One staleness check for the Library
+Repo: .
+Status: BUILD
+
+### SPEC
+- Cache where? (agent, mode loop) A `Workspace.snapshot()` view that remembers `hash` and `diff` results for one read-only pass; plain `Workspace` keeps reading fresh (jobs hash after a model call).
+- Who uses it? (agent, mode loop) `changedItems` and the `/guides` list; `guideKey`/`guideCurrent` take an optional `ws`.
+
+### Approach
+`changedItems` and the guides list each make one snapshot and pass it down, so a file is read and hashed once per request and a diff spec runs `git diff` once.
+
+### Code
+- `src/core/workspace.ts` `snapshot()` (agent): returns a Workspace subclass instance whose `hash(path)` and `diff(spec, opts)` memoize by key.
+- `src/core/guide-source.ts:61` `guideKey(project, req, ws?)`, `guideCurrent(project, g, ws?)` (agent): use the given ws; move `findGuide`'s doc back above it.
+- `src/core/changed.ts` (agent): one `ws.snapshot()`, passed to `guideCurrent`.
+- `src/server/routes/guides.ts:18` (agent): one snapshot for the list.
+
+### Edge cases
+A file deleted: `hash` caches null, still "changed". A diff error: not cached (throws each time), guide counts as changed as today.
+
+### Tests
+- snapshot reads a file once for two hashes; plain Workspace re-reads after an edit.
+- changed.test stays green.
+
+### BUILD notes
+- Commit 973ce96. `src/core/workspace.ts` `snapshot()` and class `Snapshot`; `src/core/guide-source.ts:61` `guideKey(..., ws)`, `guideCurrent(..., ws)`; `src/core/changed.ts`; `src/server/routes/guides.ts:22`.
+- Review: diff errors are not cached (throw each time, guide counts changed as before); snapshot returns the cached array, callers only filter it. 197 tests pass.
+
+## 2026-12-11
+
+## Phase 7 / Step 3 [build] — Removed skills in Storage
+Repo: .
+SPEC (agent, mode loop): one `HOME_ARCHIVES` table (`projects` -> forgotten projects, `skills` -> removed skills) read by usage, prune, items and the remove shapes; `removeSkill` touches the moved folder so the keep time starts at removal.
+
+### BUILD notes
+- Commit e83a49b. `src/core/storage.ts` `HOME_ARCHIVES`; `src/core/skills.ts` `removeSkill` utimes; test `test/skills.test.ts` "removed skills".
+- Review: before, `<home>/archive` was walked whole under "forgotten projects" (skills counted there, never pruned). 198 tests pass.
+
+## 2026-12-11
+
+## Phase 7 / Step 5 [build] — Smoke check for Code changed
+Repo: .
+SPEC (agent, mode loop): a scratch project in the OS temp folder (never the served repo), a lens through the API, the file edited, then the Library filter and Remove in the browser.
+
+### BUILD notes
+- Commit 3a08893. `test/ui-smoke.mjs` block "Library \"Code changed\"".
+- Smoke: 120 ok, exit 0 (also covers the Step 4 Settings split and ShelvedList renames).

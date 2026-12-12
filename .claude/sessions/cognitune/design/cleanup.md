@@ -68,6 +68,11 @@ The lens depth numbers live in three tables (`DEPTH`, `SCREENS` in prompts.ts, `
 
 ## Left for later
 
+Phase 7 (2026-12-11) fixed the Library staleness cost, the routes and constants, removed skills in Storage, and
+split `Settings.tsx` and `Lens.tsx` (see `docs/TECH-DEBT.md`, "After agent guides"). Still open:
+
 - The fake agent reads facts from prompt text (TECH-DEBT 19): move to request metadata task by task.
-- The extension (700 lines, no automated test): split server lifecycle and panel; needs manual checks.
+- The extension (740 lines, no automated test): split server lifecycle and panel; needs manual checks.
 - Push updates (SSE) instead of polling.
+- `ActionPanel.tsx` and `Practice.tsx` (over 450 lines each); `LensPage` itself (about 440 lines).
+- `commands.ts` and `cli.ts` parse arguments by hand (`node:util` `parseArgs`).

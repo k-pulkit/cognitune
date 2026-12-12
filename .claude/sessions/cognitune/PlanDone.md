@@ -55,3 +55,14 @@ Append-only archive of finished phases.
 - [x] Step 4 [build]: web: an "Agent skills" section in Settings (status, Install/Update/Remove, scope), an update dot when the installed skill is older, and a one-time hint after the first guide — why: new screen parts on the installer. design: [agent-guides § Install points](design/agent-guides.md#install-points) Outcome 2026-12-12: commit e294f73, smoke ok.
 - [x] Step 5 [build]: VS Code: an "Agent skills" row in the Actions pane (status, quick pick for agent and scope), "Install agent skills" in the pane's menu next to Restart server, and the bundled cli.js path written into the skill — why: extension wiring plus the path. design: [agent-guides § Install points](design/agent-guides.md#install-points) Outcome 2026-12-12: commit 421354a, vsix builds.
 - [x] Step 6 [quick]: docs: README section, a Help page section, CHANGELOG entry — why quick: docs only. Outcome 2026-12-12: commit 3f9029a.
+
+## Phase 7 — Cleanup after agent guides
+
+- [x] Step 1 [build]: one staleness check for the Library — why: two copies and a hash per item per load; a per-call hash cache, and `/guides` reads `changedItems`. Outcome 2026-12-11: commit 973ce96, Workspace.snapshot()
+- [x] Step 2 [quick]: skills and changed routes to `routes/skills.ts`; one `DEFAULT_PORT` and `skillArchive(home)`; `parseArgs` in `commands.ts`; misplaced doc fixed — why quick: no behavior change. Outcome 2026-12-11: commit d32412c; parseArgs dropped (cli.ts parses by hand too).
+- [x] Step 3 [build]: Storage shows archived skills as their own row and prune clears them by age — why: counted as forgotten projects, never pruned. Outcome 2026-12-11: commit e83a49b.
+- [x] Step 4 [quick]: split `Settings.tsx` into `components/settings/`; `ShelvedList` names items `items`, changed filter as `useChanged` — why quick: no behavior change. Outcome 2026-12-11: commit 456a6b9; flat components/Settings*.tsx (the folder has no subfolders); useChanged hook skipped (one user).
+- [x] Step 5 [build]: smoke check for Code changed: make a lens, edit its file, filter, remove — why: no UI check today. Outcome 2026-12-11: commit 3a08893, smoke 120 ok.
+- [x] Step 6 [quick]: `web/src/lib/kinds.ts` for nouns, labels, icons and routes — why quick: no behavior change. Outcome 2026-12-11: commit 20c2785; Library empty states and tile routes stay as written (different text per tab).
+- [x] Step 7 [quick]: split `Lens.tsx` into smaller files — why quick: no behavior change, biggest web file. Outcome 2026-12-11: commit ea8006d; Lens.tsx 701 -> 502, components/LensBlocks.tsx 207; LensPage itself (440 lines) not split.
+- [x] Step 8 [quick]: `docs/TECH-DEBT.md` updated: fixed, new, still open — why quick: docs only. Outcome 2026-12-11: commit 915ddcd, changelog line too.
