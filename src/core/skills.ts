@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { jsonSchema, renderShape } from "./model.js";
@@ -22,6 +22,9 @@ export const SKILL_NAME = "cognitune-guide";
  */
 export const cliCommand = () => `${process.versions.electron ? "ELECTRON_RUN_AS_NODE=1 " : ""}"${process.execPath}" "${process.argv[1]}"`;
 
+/** The port `cognitune guide import` tries when given none; a server elsewhere writes its port into the skill. */
+const DEFAULT_PORT = 4711;
+
 const VERSION_MARK = /cognitune-skill-version: (\S+)/;
 
 /** Where the skill lives: ~/.claude/skills/ for the user, <root>/.claude/skills/ for a project. */
@@ -38,10 +41,10 @@ export function skillStatus(scope: SkillScope, version: string, root?: string): 
 }
 
 /** Writes (or overwrites, as an update) the skill. `command` runs this cognitune's cli, e.g. `node "/x/cli.js"`. */
-export function installSkill(scope: SkillScope, o: { version: string; command: string; root?: string }): SkillStatus {
+export function installSkill(scope: SkillScope, o: { version: string; command: string; root?: string; port?: number }): SkillStatus {
   const path = skillPath(scope, o.root);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, skillText(o.version, o.command));
+  writeFileSync(path, skillText(o.version, o.port && o.port !== DEFAULT_PORT ? `${o.command} guide import --port ${o.port}` : `${o.command} guide import`));
   return skillStatus(scope, o.version, o.root);
 }
 
@@ -50,13 +53,21 @@ export function removeSkill(scope: SkillScope, o: { version: string; archiveDir:
   const dir = dirname(skillPath(scope, o.root));
   if (existsSync(dir)) {
     mkdirSync(o.archiveDir, { recursive: true });
-    renameSync(dir, join(o.archiveDir, `${SKILL_NAME}-${scope}-${Date.now()}`));
+    const to = join(o.archiveDir, `${SKILL_NAME}-${scope}-${Date.now()}`);
+    try {
+      renameSync(dir, to);
+    } catch (e) {
+      // A project on another drive than the cognitune home (WSL /mnt/c): copy, then take the original away.
+      if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+      cpSync(dir, to, { recursive: true });
+      rmSync(dir, { recursive: true });
+    }
   }
   return skillStatus(scope, o.version, o.root);
 }
 
 /** The SKILL.md: when and how, the guide rules the model gets, and the JSON shape from the guide task's schema. */
-export function skillText(version: string, command: string): string {
+export function skillText(version: string, importCommand: string): string {
   return `---
 name: ${SKILL_NAME}
 description: Write a cognitune reading guide for code you wrote, changed or were asked to explain - short notes under the lines that matter - and save it into cognitune with one command. Use after finishing a change, or when asked to "guide", "leave notes in cognitune" or "explain this in cognitune".
@@ -79,7 +90,7 @@ against the code and shows the guide inside the code in its Explore and Changes 
 3. Write the JSON (shape below) and run, from the project folder:
 
    \`\`\`
-   ${command} guide import - <<'EOF'
+   ${importCommand} - <<'EOF'
    { "title": "...", "summary": "...", "notes": [ ... ] }
    EOF
    \`\`\`

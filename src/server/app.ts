@@ -72,7 +72,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   });
   api.put("/skills/:scope", (c) => {
     const { scope, root } = skillScope(c);
-    return c.json(installSkill(scope, { version: VERSION, command: cliCommand(), root }));
+    return c.json(installSkill(scope, { version: VERSION, command: cliCommand(), root, port: Number(new URL(c.req.url).port) || undefined }));
   });
   api.delete("/skills/:scope", (c) => {
     const { scope, root } = skillScope(c);

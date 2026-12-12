@@ -8,7 +8,7 @@ import { createApi } from "../src/server/app.js";
 
 describe("cognitune-guide skill", () => {
   it("text: the command, the version mark, the model's guide rules and the reply shape", () => {
-    const t = skillText("1.2.3", 'node "/x/cli.js"');
+    const t = skillText("1.2.3", 'node "/x/cli.js" guide import');
     expect(t).toMatch(/^---\nname: cognitune-guide\n/);
     expect(t).toContain("cognitune-skill-version: 1.2.3");
     expect(t).toContain('node "/x/cli.js" guide import -');
@@ -27,6 +27,10 @@ describe("cognitune-guide skill", () => {
     expect(removeSkill("project", { version: "1.1.0", archiveDir, root }).installed).toBe(false);
     const [moved] = readdirSync(archiveDir);
     expect(readFileSync(join(archiveDir, moved, "SKILL.md"), "utf8")).toContain("cognitune-skill-version: 1.1.0");
+    installSkill("project", { version: "1.1.0", command: "cognitune", root, port: 4800 });
+    expect(readFileSync(skillPath("project", root), "utf8")).toContain("cognitune guide import --port 4800 -");
+    installSkill("project", { version: "1.1.0", command: "cognitune", root, port: 4711 });
+    expect(readFileSync(skillPath("project", root), "utf8")).toContain("cognitune guide import -");
   });
 
   it("routes: status, install and remove for a project; a bad scope is a 400", async () => {
