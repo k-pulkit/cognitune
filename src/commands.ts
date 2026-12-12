@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { installSkill, launcherPath, removeSkill, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
@@ -69,7 +70,7 @@ async function guideImport(args: string[], cwd: string): Promise<number> {
       // A folder inside two open projects (a workspace and a repo in it) could go to either: the agent asks the user.
       const holders = open.filter(holds);
       if (holders.length > 1) {
-        console.error(`more than one open project holds this folder; ask the user which, then add --project <id>:\n${holders.map((p) => `  ${p.id}  ${p.root}`).join("\n")}`);
+        console.error(`more than one open project holds this folder. Ask the user which, by the names they see in cognitune, then add --project <id>:\n${holders.map((p) => `  "${p.name}"  ${p.root}  (id ${p.id})`).join("\n")}`);
         return 2;
       }
       project = holders[0] ?? (await call<P>("/projects", { root: cwd }));
@@ -82,12 +83,28 @@ async function guideImport(args: string[], cwd: string): Promise<number> {
     const order = Array.isArray(reply.order) ? reply.order.map((o) => (o && typeof o === "object" ? { ...o, file: rel(o.file) } : o)) : reply.order;
     const named = Array.isArray(reply.files) ? reply.files.map(rel) : notes.map((n) => n?.file);
     const files = [...new Set(named.filter((f): f is string => typeof f === "string"))].map((f) => resolve(root, f));
-    const guide = await call<{ id: string }>(`/projects/${project.id}/guides/import`, { files, diff: reply.diff, reply: { ...reply, notes, order } });
+    // A diff is taken in a git repo: the one named (from this folder), else the one that holds this folder, so a
+    // project rooted above its repos (a workspace) works too.
+    const d = reply.diff && typeof reply.diff === "object" ? (reply.diff as { repo?: unknown }) : undefined;
+    const diff = d && { ...d, repo: typeof d.repo === "string" && d.repo ? resolve(cwd, d.repo) : gitRoot(cwd) };
+    // The server names files from the project root; the agent wrote them from this folder, so say them that way.
+    const back = relative(root, cwd);
+    const guide = await call<{ id: string }>(`/projects/${project.id}/guides/import`, { files, diff, reply: { ...reply, notes, order } })
+      .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
     console.log(`saved in project ${project.name} (${root})\n${base}/p/${project.id}/guide/${guide.id}`);
     return 0;
   } catch (e) {
     console.error((e as Error).message);
     return 1;
+  }
+}
+
+/** The top folder of the git repo that holds `dir`, or undefined outside one (the server then says so). */
+function gitRoot(dir: string): string | undefined {
+  try {
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined;
+  } catch {
+    return undefined;
   }
 }
 

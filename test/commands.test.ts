@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,11 +78,38 @@ describe("cognitune guide import", () => {
     const r = await run([f, "--port", String(port)].concat([]), sub);
     expect(r.code).toBe(2);
     expect(r.err).toContain("more than one open project holds this folder");
-    expect(r.err).toContain(`${inner.id}  ${sub}`);
+    expect(r.err).toContain(`"${inner.name}"  ${sub}  (id ${inner.id})`);
     const ok = await run([f, "--port", String(port), "--project", inner.id], sub);
     expect(ok.code).toBe(0);
     expect(ok.out).toContain(`saved in project ${inner.name} (${sub})`);
     expect(store.list(inner.id, "guides").length).toBe(before + 1);
+  });
+
+  it("a diff guide in a project rooted above its git repo: the diff is taken in the repo that holds the folder", async () => {
+    const outer = mkdtempSync(join(tmpdir(), "cognitune-ws-"));
+    const repo = join(outer, "repo");
+    mkdirSync(repo);
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: repo, stdio: "ignore" });
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "t@t");
+    git("config", "user.name", "t");
+    writeFileSync(join(repo, "c.ts"), "a\nb\nc\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "first");
+    writeFileSync(join(repo, "c.ts"), "a\nB\nc\nd\n");
+    const ws = store.openProject(outer);
+    const f = join(repo, "g.json");
+    writeFileSync(f, JSON.stringify({ title: "C", summary: "C.", diff: { base: "HEAD", head: "" }, notes: [1, 2, 4].map((l) => ({ id: `n${l}`, file: "c.ts", line: l, text: "t" })) }));
+    const bad = JSON.parse(readFileSync(f, "utf8"));
+    bad.notes[2].line = 99; // not a row of the diff
+    writeFileSync(join(repo, "bad.json"), JSON.stringify(bad));
+    const no = await run([join(repo, "bad.json"), "--port", String(port), "--project", ws.id], repo);
+    expect(no.err).toContain("note 3: line 99 of c.ts is not shown"); // named from this folder, not "repo/c.ts"
+    const r = await run([f, "--port", String(port), "--project", ws.id], repo);
+    expect(r.err).toBe("");
+    expect(r.code).toBe(0);
+    const [g] = store.list(ws.id, "guides");
+    expect(g.scope).toMatchObject({ kind: "diff", diff: { repo, base: "HEAD", head: "" } });
   });
 
   it("prints each bad note and exits 1", async () => {

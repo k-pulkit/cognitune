@@ -13,7 +13,9 @@
 - **Agent imports hold up**: the skill saves the guide to a file before importing, so a failed import can be
   run again; it calls `~/.cognitune/bin/cognitune`, a launcher each server start rewrites with its own binary and
   port, so VS Code and cognitune updates or another port do not break it; a dropped WSL connection is retried; a
-  folder inside two open projects asks which one (`--project`), and the output names the project it saved in.
+  folder inside two open projects asks which one by the names you see (`--project`), and the output names the
+  project it saved in. A diff guide works in a project rooted above its repo (a workspace): the diff is taken in
+  the git repo that holds the agent's folder, and rejected notes name files the way the agent wrote them.
 - **Library lists newest first** in every shelf and in each code area.
 
 ## 0.11.1 (2026-12-11)

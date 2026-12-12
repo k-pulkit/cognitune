@@ -92,12 +92,13 @@ against the code and shows the guide inside the code in its Explore and Changes 
 
 ## Steps
 
-1. Pick the files: the ones you changed, or the ones the user named. Paths are relative to the
-   folder you run the command in.
+1. Pick the files: the ones you changed, or the ones the user named. Write every path relative to the
+   folder you run the command in, whatever project \`--project\` names: cognitune maps them to it.
 2. Read each file with line numbers. A note's \`line\` is the number in the file as it is now.
    For a change, add a \`diff\`: \`{"base": "HEAD", "head": ""}\` is the working tree (staged and unstaged
    changes) against the last commit; \`"head": "STAGED"\` is only what is staged (what \`git commit\` takes);
-   commit ids for both guide a commit range. Every file must be in that diff. Then \`line\` is the new
+   commit ids for both guide a commit range. The diff is taken in the git repo that holds the folder you
+   run the command in (or \`"repo"\`, a folder path, inside the diff). Every file must be in that diff. Then \`line\` is the new
    file's number; give \`"side": "old"\` with the old number only for a deleted line.
 3. Write the JSON (shape below) to a file and keep it, for example \`/tmp/cognitune-guide-<topic>.json\`.
 4. Find out which cognitune project it goes into: ask the user unless they said, or unless only one
@@ -108,7 +109,8 @@ against the code and shows the guide inside the code in its Explore and Changes 
    \`\`\`
 
 5. It prints the project it saved into and a link: give both to the user. Other answers:
-   - "more than one open project holds this folder": it lists them; ask the user which, add \`--project\`.
+   - "more than one open project holds this folder": it lists them; ask the user which, naming each by its
+     quoted name and folder (what they see in cognitune), not its id; then add \`--project <id>\`.
    - "fix these notes": fix each named note in the file and run the same command again.
    - "cognitune is not running": ask the user to start it, then run the same command again.
 

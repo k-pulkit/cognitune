@@ -285,7 +285,7 @@ export class Workspace {
    */
   diffIdentity(spec: DiffSpec): { repo: string; base: string; head: string; fixed: boolean } {
     const root = this.repo(spec.repo);
-    if (!root) throw new UserError("not a git repository");
+    if (!root) throw new UserError(`${spec.repo ?? this.project.root} is not a git repository: a diff needs the repo folder (diff.repo), or make a guide without a diff`);
     const id = (ref: string) => {
       const r = this.resolveRef(root, ref);
       return r === EMPTY_TREE ? r : git(root, ["rev-parse", "--verify", `${r}^{commit}`]).trim();
