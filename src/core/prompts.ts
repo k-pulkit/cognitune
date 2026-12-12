@@ -496,7 +496,12 @@ see" below means any line of a listed file up to its listed line count. Spread t
 a file may get none.`
       : `some files. Each line is shown with its number before "|".`;
   return `You write a reading guide for ${what}
-The guide is a set of short notes. Each note sits under ONE line the reader can see, like a review comment, and
+${guideRules(scope, depth)}`;
+}
+
+/** How to write a guide's notes, whoever writes them: the model, or a coding agent through the cognitune-guide skill. */
+export function guideRules(scope: "diff" | "files", depth: GuideDepth = "standard"): string {
+  return `The guide is a set of short notes. Each note sits under ONE line the reader can see, like a review comment, and
 explains that line and the few lines around it. The reader sees the code; do not repeat it.
 - Put a note only where it helps: the line that makes the decision, a non-obvious condition, a value used elsewhere.
   No notes on imports, formatting or lines that explain themselves.

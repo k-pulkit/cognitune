@@ -1,15 +1,22 @@
 import { readFileSync } from "node:fs";
-import { relative, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
+import { cliCommand, installSkill, removeSkill, skillStatus, type SkillStatus } from "./core/skills.js";
+import { Store } from "./core/store.js";
+import { VERSION } from "./server/app.js";
 
 /** Subcommands of the cli that talk to a running server instead of starting one. */
 export const COMMANDS_HELP = `Commands:
   cognitune guide import [file|-] [--port <n>]
                    Save a guide your coding agent wrote (JSON, stdin by default) for the
-                   current folder; prints its link. A running cognitune is needed.`;
+                   current folder; prints its link. A running cognitune is needed.
+  cognitune skills [status|install|remove] [--project]
+                   The cognitune-guide skill for Claude Code, for you (~/.claude/skills) or with
+                   --project for the current folder. Remove moves it to the cognitune archive.`;
 
 /** Runs a subcommand and resolves to its exit code, or undefined when argv is not one. */
 export function runCommand(argv: string[], cwd = process.cwd()): Promise<number> | undefined {
   if (argv[0] === "guide" && argv[1] === "import") return guideImport(argv.slice(2), cwd);
+  if (argv[0] === "skills") return Promise.resolve(skills(argv.slice(1), cwd));
   return undefined;
 }
 
@@ -54,4 +61,19 @@ async function guideImport(args: string[], cwd: string): Promise<number> {
     console.error(e instanceof TypeError ? `cognitune is not running on port ${port}; start it with \`cognitune\` or from VS Code` : (e as Error).message);
     return 1;
   }
+}
+
+function skills(args: string[], cwd: string): number {
+  const action = args.find((a) => !a.startsWith("-")) ?? "status";
+  const scope = args.includes("--project") ? "project" : "user";
+  const root = scope === "project" ? cwd : undefined;
+  const show = (s: SkillStatus) => console.log(`${s.scope}: ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.path}`);
+  if (action === "status") show(skillStatus(scope, VERSION, root));
+  else if (action === "install") show(installSkill(scope, { version: VERSION, command: cliCommand(), root }));
+  else if (action === "remove") show(removeSkill(scope, { version: VERSION, archiveDir: join(new Store().home, "archive", "skills"), root }));
+  else {
+    console.error(`unknown skills action: ${action} (status, install or remove)`);
+    return 2;
+  }
+  return 0;
 }

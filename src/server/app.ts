@@ -1,10 +1,14 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
+import type { Context } from "hono";
+import { notFound, UserError } from "../core/errors.js";
 import { LENS_KINDS } from "../core/prompts.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { type Store } from "../core/store.js";
 import type { Settings, YamlSchema } from "../core/types.js";
 import { browse } from "../core/workspace.js";
+import { cliCommand, installSkill, removeSkill, skillStatus, type SkillScope } from "../core/skills.js";
 
 import { filesRoutes } from "./routes/files.js";
 import { lensesRoutes } from "./routes/lenses.js";
@@ -45,6 +49,34 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const s = store.saveSettings(await body<Partial<Settings>>(c));
     resetAgent(); // re-pick the adapter with the new settings
     return c.json({ settings: s, agent: agent().info, home: store.home });
+  });
+
+  // The cognitune-guide skill for coding agents, for the user or for one project (?project=<id>).
+  const skillRoot = (c: Context) => {
+    const pid = c.req.query("project");
+    if (!pid) return undefined;
+    const p = store.project(pid);
+    if (!p) throw notFound("project");
+    return p.root;
+  };
+  const skillScope = (c: Context) => {
+    const scope = c.req.param("scope") as SkillScope;
+    if (scope !== "user" && scope !== "project") throw new UserError("scope must be user or project");
+    const root = skillRoot(c);
+    if (scope === "project" && !root) throw new UserError("a project skill needs ?project=<id>");
+    return { scope, root };
+  };
+  api.get("/skills", (c) => {
+    const root = skillRoot(c);
+    return c.json({ version: VERSION, skills: [skillStatus("user", VERSION), ...(root ? [skillStatus("project", VERSION, root)] : [])] });
+  });
+  api.put("/skills/:scope", (c) => {
+    const { scope, root } = skillScope(c);
+    return c.json(installSkill(scope, { version: VERSION, command: cliCommand(), root }));
+  });
+  api.delete("/skills/:scope", (c) => {
+    const { scope, root } = skillScope(c);
+    return c.json(removeSkill(scope, { version: VERSION, archiveDir: join(store.home, "archive", "skills"), root }));
   });
 
   api.get("/browse", (c) => {

@@ -1,10 +1,11 @@
 {
- "version": 1,
  "step": "P6/S2",
  "brief": "Adds `cognitune guide import [file|-] [--port n]` in a new src/commands.ts. It reads the agent's JSON, opens the current folder as a project, posts to the import route and prints the guide link; bad notes and a missing server exit 1 with a clear line.",
  "repo": ".",
  "next_id": 6,
- "commits": [],
+ "commits": [
+  "fedc237"
+ ],
  "order": [
   {
    "file": "src/commands.ts",
@@ -103,8 +104,15 @@
   "n4",
   "n5"
  ],
- "committed": [],
+ "committed": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5"
+ ],
  "checks": {
-  "staged": "An agent runs the import from a subfolder of the repo the user opened in cognitune. Which project does the guide land in?"
- }
+  "fedc237:1": "An agent runs the import from a subfolder of the repo the user opened in cognitune. Which project does the guide land in?"
+ },
+ "version": 1
 }

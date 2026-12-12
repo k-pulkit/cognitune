@@ -1,0 +1,48 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { installSkill, removeSkill, skillPath, skillStatus, skillText } from "../src/core/skills.js";
+import { Store } from "../src/core/store.js";
+import { createApi } from "../src/server/app.js";
+
+describe("cognitune-guide skill", () => {
+  it("text: the command, the version mark, the model's guide rules and the reply shape", () => {
+    const t = skillText("1.2.3", 'node "/x/cli.js"');
+    expect(t).toMatch(/^---\nname: cognitune-guide\n/);
+    expect(t).toContain("cognitune-skill-version: 1.2.3");
+    expect(t).toContain('node "/x/cli.js" guide import -');
+    expect(t).toContain("The guide is a set of short notes");
+    expect(t).toContain('"notes": [');
+  });
+
+  it("install, out of date after an upgrade, update, remove to the archive", () => {
+    const root = mkdtempSync(join(tmpdir(), "cognitune-skill-"));
+    const archiveDir = join(root, "archive");
+    expect(skillStatus("project", "1.0.0", root)).toMatchObject({ installed: false, current: false });
+    expect(installSkill("project", { version: "1.0.0", command: "cognitune", root })).toMatchObject({ installed: true, version: "1.0.0", current: true });
+    expect(skillPath("project", root)).toBe(join(root, ".claude", "skills", "cognitune-guide", "SKILL.md"));
+    expect(skillStatus("project", "1.1.0", root)).toMatchObject({ installed: true, version: "1.0.0", current: false });
+    expect(installSkill("project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
+    expect(removeSkill("project", { version: "1.1.0", archiveDir, root }).installed).toBe(false);
+    const [moved] = readdirSync(archiveDir);
+    expect(readFileSync(join(archiveDir, moved, "SKILL.md"), "utf8")).toContain("cognitune-skill-version: 1.1.0");
+  });
+
+  it("routes: status, install and remove for a project; a bad scope is a 400", async () => {
+    const root = mkdtempSync(join(tmpdir(), "cognitune-skill-"));
+    writeFileSync(join(root, "a.ts"), "x\n");
+    const store = new Store(mkdtempSync(join(tmpdir(), "cognitune-home-")));
+    const p = store.openProject(root);
+    const api = createApi(store);
+    const call = async (method: string, path: string) => (await api.request(path, { method })).json() as Promise<Record<string, unknown>>;
+    const status = await call("GET", `/skills?project=${p.id}`);
+    expect((status.skills as { scope: string }[]).map((s) => s.scope)).toEqual(["user", "project"]);
+    expect(await call("PUT", `/skills/project?project=${p.id}`)).toMatchObject({ installed: true, current: true });
+    expect(existsSync(skillPath("project", root))).toBe(true);
+    expect(await call("DELETE", `/skills/project?project=${p.id}`)).toMatchObject({ installed: false });
+    expect(readdirSync(join(store.home, "archive", "skills"))).toHaveLength(1);
+    expect((await api.request("/skills/nope", { method: "PUT" })).status).toBe(400);
+    expect((await api.request("/skills/project", { method: "PUT" })).status).toBe(400);
+  });
+});
