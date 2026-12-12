@@ -73,3 +73,4 @@
 - [2026-12-11 21:23] code: Phase 6/Step 2 [build] done: `cognitune guide import` in src/commands.ts, commit fedc237; 189 tests; mode loop; own review 1 fixed (subfolder project and paths).
 - [2026-12-11 21:26] code: Phase 6/Step 3 [build] done: cognitune-guide skill (rules from the guide prompt), installer, /skills routes, `cognitune skills`, commit 2438217; 192 tests; mode loop; own review 1 fixed (unknown project 500).
 - [2026-12-11 21:31] code: Phase 6/Step 4 [build] done: Agent skills card in Settings, update dot, one-time hint, commit e294f73; 192 tests, smoke ok; mode loop; own review 1 fixed (smoke real-home guard).
+- [2026-12-11 21:33] code: Phase 6/Step 5 [build] done: VS Code Agent skills row, quick pick and menu item, absolute-binary skill command, commit 421354a; 192 tests, vsix builds; mode loop; own review 1 fixed (no-Node command).

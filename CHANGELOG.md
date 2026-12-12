@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Your coding agent can write guides**: Claude Code writes the notes itself for code it just wrote, with its own
+  reasons, and saves them with `cognitune guide import` (stdin JSON, the same shape the model's guides use). Every
+  note is checked against the code; a note on a line that is not there comes back with the reason, and nothing is
+  saved until all fit. No model call on cognitune's side.
+- **Agent skills**: install the `cognitune-guide` skill for you or for one project from Settings, from the new
+  Agent skills row (and the ··· menu) in the VS Code sidebar, or with `cognitune skills install [--project]`. It
+  needs no Node install and shows an update dot when cognitune is newer. A one-time hint under your first guide
+  points to it.
+
 ## 0.11.1 (2026-12-11)
 
 - **Guide notes look calmer**: each note is a flat tinted card with a weight dot, without the colored left bar. The
