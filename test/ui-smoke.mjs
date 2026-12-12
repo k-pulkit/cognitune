@@ -4,8 +4,8 @@
 //   node test/ui-smoke.mjs [--url http://127.0.0.1:4799] [--shots DIR] [--dark]
 //
 // Needs a Chromium: CHROME=/path/to/chrome, else the newest one in ~/.cache/ms-playwright.
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
@@ -617,6 +617,34 @@ await shot("23-storage");
   await page.getByRole("button", { name: /Find your way around/ }).first().click();
   ok((await page.locator("[data-help-section]").getAttribute("data-help-section")) === "navigate", "help: search finds a section and opens it");
   await shot("25-help");
+}
+// Library "Code changed": a lens on a scratch project, its file edited, the filter shows it and Remove takes it away.
+{
+  const dir = mkdtempSync(join(tmpdir(), "cognitune-smoke-changed-"));
+  const file = join(dir, "calc.ts");
+  writeFileSync(file, "export const add = (a: number, b: number) => a + b;\n");
+  const api = async (path, body) => (await page.request.post(`${url}/api${path}`, { data: body })).json();
+  const sp = await api("/projects", { root: dir });
+  const [kind] = await (await page.request.get(`${url}/api/lens-kinds`)).json();
+  let job = await api(`/projects/${sp.id}/lenses`, { files: [file], kind: kind.id ?? kind });
+  for (let i = 0; i < 60 && job.status === "running"; i++) {
+    await page.waitForTimeout(500);
+    job = await (await page.request.get(`${url}/api/jobs/${job.id}`)).json();
+  }
+  ok(job.status === "done", "code changed: a lens made on a scratch project");
+  await page.goto(`${url}/p/${sp.id}/library?tab=lenses`);
+  await page.locator(".group\\/tile").first().waitFor();
+  ok((await page.locator("[data-changed-filter]").count()) === 0, "code changed: no filter while the code is as it was");
+  writeFileSync(file, "export const add = (a: number, b: number) => b + a;\n");
+  await page.reload();
+  const filter = page.locator("[data-changed-filter]");
+  await filter.waitFor();
+  ok((await filter.textContent())?.includes("1"), "code changed: the filter counts the lens whose file changed");
+  await filter.click();
+  await page.locator("[data-changed]").getByRole("button", { name: "Remove this lens" }).click();
+  await filter.waitFor({ state: "detached" });
+  const left = await (await page.request.get(`${url}/api/projects/${sp.id}/lenses`)).json();
+  ok(left.length === 0, "code changed: Remove takes the lens away");
 }
 // Back and forward: pages and the files opened on them.
 {
