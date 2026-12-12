@@ -24,6 +24,9 @@
   quizzes, teach-backs, walkthroughs, bug hunts) gets a "Code changed" button. It shows only those, marked, with
   a remove button on each; open one to refresh or update it.
 - **Library lists newest first** in every shelf and in each code area.
+- **Faster Library with many items**: the "Code changed" marks read and hash each file once per page load, and
+  take each diff once. Removed agent skills get their own row in Settings > Storage and are cleaned up after the
+  archive keep time like other archived items.
 
 ## 0.11.1 (2026-12-11)
 
