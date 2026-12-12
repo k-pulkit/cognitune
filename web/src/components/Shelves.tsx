@@ -68,7 +68,7 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
   const changedCount = items.filter((x) => changed[x.id]).length;
   const showChanged = onlyChanged && changedCount > 0;
   // Newest first in every shelf and code area: both views group this one list.
-  const lenses = useMemo(
+  const shown = useMemo(
     () => [...items].filter((x) => !showChanged || changed[x.id]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [items, showChanged, changed],
   );
@@ -90,7 +90,7 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
 
   const list = shelves.data ?? [];
   const ids = useMemo(() => new Set(list.map((s) => s.id)), [list]);
-  const unshelvedCount = lenses.filter((l) => !l.shelf || !ids.has(l.shelf)).length;
+  const unshelvedCount = shown.filter((l) => !l.shelf || !ids.has(l.shelf)).length;
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["shelves", project.id] });
     void qc.invalidateQueries({ queryKey: [kind, project.id] });
@@ -107,23 +107,23 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
   const groups = useMemo(() => {
     if (view === "area") {
       const by = new Map<string, T[]>();
-      for (const l of lenses) {
+      for (const l of shown) {
         const a = areaOf(filesOf(l).filter((f): f is string => !!f), rel);
         by.set(a, [...(by.get(a) ?? []), l]);
       }
       return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([a, ls]) => ({
-        key: `area:${a}`, name: a || "Across the project", about: a ? "" : `${many[0].toUpperCase()}${many.slice(1)} whose files sit in different top-level folders.`, lenses: ls, shelf: undefined as Shelf | undefined,
+        key: `area:${a}`, name: a || "Across the project", about: a ? "" : `${many[0].toUpperCase()}${many.slice(1)} whose files sit in different top-level folders.`, items: ls, shelf: undefined as Shelf | undefined,
       }));
     }
-    const out = [] as { key: string; name: string; about: string; lenses: T[]; shelf?: Shelf }[];
-    const loose = lenses.filter((l) => !l.shelf || !ids.has(l.shelf));
-    if (loose.length) out.push({ key: UNSHELVED, name: "Unshelved", about: `New ${many} land here. Organize puts them on shelves.`, lenses: loose });
+    const out = [] as { key: string; name: string; about: string; items: T[]; shelf?: Shelf }[];
+    const loose = shown.filter((l) => !l.shelf || !ids.has(l.shelf));
+    if (loose.length) out.push({ key: UNSHELVED, name: "Unshelved", about: `New ${many} land here. Organize puts them on shelves.`, items: loose });
     for (const s of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
-      const on = lenses.filter((l) => l.shelf === s.id);
-      if (on.length) out.push({ key: s.id, name: s.name, about: s.about, lenses: on, shelf: s });
+      const on = shown.filter((l) => l.shelf === s.id);
+      if (on.length) out.push({ key: s.id, name: s.name, about: s.about, items: on, shelf: s });
     }
     return out;
-  }, [view, lenses, list, ids, rel, filesOf, many]);
+  }, [view, shown, list, ids, rel, filesOf, many]);
 
   const toggle = (key: string) => {
     const next = folded.includes(key) ? folded.filter((k) => k !== key) : [...folded, key];
@@ -184,7 +184,7 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
                   <ChevronRight className={clsx("h-4 w-4 shrink-0 text-muted transition", open && "rotate-90")} />
                   {view === "area" ? <FolderTree className="h-4 w-4 shrink-0 text-muted" /> : g.key === UNSHELVED ? <Inbox className="h-4 w-4 shrink-0 text-warn" /> : <Library className="h-4 w-4 shrink-0 text-accent" />}
                   <span className={clsx("truncate font-semibold", view === "area" && "font-mono text-[14px]")}>{g.name}</span>
-                  <span className="shrink-0 text-[13px] text-muted">{g.lenses.length}</span>
+                  <span className="shrink-0 text-[13px] text-muted">{g.items.length}</span>
                 </button>
                 {g.about && <span className="hidden min-w-0 truncate text-[13px] text-muted md:inline">· {g.about}</span>}
                 {s && (
@@ -212,7 +212,7 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
               {(busyShelf === s?.id && organize.busy && organize.job) && <div className="mt-3"><JobProgress kind="shelve" elapsed={organize.elapsed} /></div>}
               {open && (
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  {g.lenses.map((l) => (
+                  {g.items.map((l) => (
                     <div key={l.id} className="group/tile relative" data-changed={changed[l.id] ? "" : undefined}>
                       {render(l)}
                       {changed[l.id] && (
