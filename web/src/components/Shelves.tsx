@@ -48,7 +48,7 @@ const NOUN: Record<ShelfKind, [string, string]> = {
   practice: ["practice", "practices"], hunts: ["bug hunt", "bug hunts"], threads: ["tutor chat", "tutor chats"],
 };
 
-type Item = Shelved & { id: string };
+type Item = Shelved & { id: string; createdAt: string };
 
 /**
  * A Library tab, grouped: by topic shelves (the agent names them; Organize places only unshelved items), or by
@@ -61,7 +61,8 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
   render: (x: T) => ReactNode;
   filesOf: (x: T) => (string | undefined)[];
 }) {
-  const lenses = items;
+  // Newest first in every shelf and code area: both views group this one list.
+  const lenses = useMemo(() => [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [items]);
   const [one, many] = NOUN[kind];
   const [moving, setMoving] = useState<T | null>(null);
   const { project, rel } = useProject();

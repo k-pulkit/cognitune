@@ -76,3 +76,4 @@
 - [2026-12-11 21:33] code: Phase 6/Step 5 [build] done: VS Code Agent skills row, quick pick and menu item, absolute-binary skill command, commit 421354a; 192 tests, vsix builds; mode loop; own review 1 fixed (no-Node command).
 - [2026-12-11 21:34] code: Phase 6/Step 6 [quick] done: README row, Help step, CHANGELOG Unreleased entry, commit 3f9029a; web tsc ok; mode loop.
 - [2026-12-11 21:35] code: Phase 6 review (inline, user asked for no subagents): 2 fixed, remove across drives (EXDEV) and the server's port in the skill, commit 02da2c0; 192 tests.
+- [2026-12-11 21:38] bugfix: Library items sort newest first in every shelf and code area (one sort in ShelvedList); smoke ok.

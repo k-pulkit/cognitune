@@ -10,6 +10,7 @@
   Agent skills row (and the ··· menu) in the VS Code sidebar, or with `cognitune skills install [--project]`. It
   needs no Node install and shows an update dot when cognitune is newer. A one-time hint under your first guide
   points to it.
+- **Library lists newest first** in every shelf and in each code area.
 
 ## 0.11.1 (2026-12-11)
 
