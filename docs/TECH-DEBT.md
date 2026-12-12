@@ -42,7 +42,7 @@ filter, then a cleanup.
 ### Still open, new
 
 - `LensPage` itself is about 440 lines in one component.
-- `commands.ts` and `cli.ts` parse their arguments by hand; `node:util` `parseArgs` would do both.
+- ~~`commands.ts` and `cli.ts` parse their arguments by hand~~: both use `node:util` `parseArgs` (0.12.1).
 - The extension keeps its own copy of the skill status type (it does not import core by design).
 - Library empty states and tile links still name each kind by hand (`Library.tsx`); their text differs per tab.
 

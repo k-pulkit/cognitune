@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.1 (2026-12-11)
 
 - **Agents can change and remove their guides**: `cognitune guide list` shows the project's guides,
   `guide show <id>` prints one in the shape `guide import` takes, `guide import --update <id>` replaces that guide

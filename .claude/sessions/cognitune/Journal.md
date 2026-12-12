@@ -96,3 +96,4 @@
 - [2026-12-11 23:51] code: Phase 8/Step 1 [quick] done: parseArgs in cli.ts and commands.ts, bad options exit 2; 198/198 tests, cli checked by hand; mode loop.
 - [2026-12-11 23:54] code: Phase 8/Step 2 [build] done: guide list/show/delete and import --update; 199/199 tests; mode loop; inline review, none found.
 - [2026-12-11 23:54] note: Phase 8 done; no cognitune guide imported (user: self-supervised project).
+- [2026-12-11 23:58] note: Release 0.12.1 (guide list/show/delete, import --update, parseArgs); tech-debt entry for argument parsing marked done.

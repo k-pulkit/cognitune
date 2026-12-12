@@ -75,4 +75,4 @@ split `Settings.tsx` and `Lens.tsx` (see `docs/TECH-DEBT.md`, "After agent guide
 - The extension (740 lines, no automated test): split server lifecycle and panel; needs manual checks.
 - Push updates (SSE) instead of polling.
 - `ActionPanel.tsx` and `Practice.tsx` (over 450 lines each); `LensPage` itself (about 440 lines).
-- `commands.ts` and `cli.ts` parse arguments by hand (`node:util` `parseArgs`).
+- ~~`commands.ts` and `cli.ts` parse arguments by hand~~: `node:util` `parseArgs` since Phase 8 (0.12.1).
