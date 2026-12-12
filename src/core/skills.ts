@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { jsonSchema, renderShape } from "./model.js";
@@ -76,6 +76,9 @@ export function removeSkill(scope: SkillScope, o: { version: string; archiveDir:
       cpSync(dir, to, { recursive: true });
       rmSync(dir, { recursive: true });
     }
+    // A move keeps the old time; Storage prunes the archive by it, so the keep time starts now.
+    const t = new Date();
+    utimesSync(to, t, t);
   }
   return skillStatus(scope, o.version, o.root);
 }

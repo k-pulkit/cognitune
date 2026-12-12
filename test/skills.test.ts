@@ -2,7 +2,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installSkill, launcherPath, removeSkill, skillPath, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
+import { installSkill, launcherPath, removeSkill, skillArchive, skillPath, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
+import { items, prune, usage } from "../src/core/storage.js";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
 
@@ -55,5 +56,18 @@ describe("cognitune-guide skill", () => {
     expect(readdirSync(join(store.home, "archive", "skills"))).toHaveLength(1);
     expect((await api.request("/skills/nope", { method: "PUT" })).status).toBe(400);
     expect((await api.request("/skills/project", { method: "PUT" })).status).toBe(400);
+  });
+
+  it("removed skills: their own Storage row and item, pruned once past the keep time", () => {
+    const store = new Store(mkdtempSync(join(tmpdir(), "cognitune-home-")));
+    const root = mkdtempSync(join(tmpdir(), "cognitune-proj-"));
+    installSkill("project", { version: "1.0.0", command: "c", root });
+    removeSkill("project", { version: "1.0.0", archiveDir: skillArchive(store.home), root });
+    expect(usage(store).parts.map((x) => x.name)).toEqual(["removed skills"]);
+    expect(items(store).map((x) => x.group)).toEqual(["removed skills"]);
+    prune(store);
+    expect(readdirSync(skillArchive(store.home))).toHaveLength(1); // just moved: the keep time starts now
+    prune(store, Date.now() + (store.settings()["storage.archiveDays"] + 1) * 86_400_000);
+    expect(readdirSync(skillArchive(store.home))).toHaveLength(0);
   });
 });

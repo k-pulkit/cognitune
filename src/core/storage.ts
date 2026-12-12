@@ -18,6 +18,9 @@ import type { StorageItem, StorageUsage } from "./types.js";
  */
 
 const DAY = 86_400_000;
+
+/** Folders under `<home>/archive` with one entry per thing moved there, and their name in Settings > Storage. */
+const HOME_ARCHIVES = [["projects", "forgotten projects"], ["skills", "removed skills"]] as const;
 export const CARD_REVIEW_CAP = 50;
 export const THREAD_MESSAGE_CAP = 200;
 
@@ -60,7 +63,7 @@ export function usage(store: Store): StorageUsage {
     }
   }
   add("cache", walk(join(home, "cache")));
-  add("forgotten projects", walk(join(home, "archive")));
+  for (const [dir, name] of HOME_ARCHIVES) add(name, walk(join(home, "archive", dir)));
   for (const [name, w] of byName) if (w.files) parts.push({ name, ...w });
   parts.sort((a, b) => b.bytes - a.bytes);
   const total = walk(home);
@@ -97,10 +100,11 @@ export function prune(store: Store, now = Date.now()): { removed: number; freedB
         walk(join(projects, pid, "archive"), (p, size, mtime) => mtime < cutoff && drop(p, size));
       }
     }
-    const forgotten = join(home, "archive", "projects");
-    if (existsSync(forgotten)) {
-      for (const name of readdirSync(forgotten)) {
-        const p = join(forgotten, name);
+    for (const [dir] of HOME_ARCHIVES) {
+      const archived = join(home, "archive", dir);
+      if (!existsSync(archived)) continue;
+      for (const name of readdirSync(archived)) {
+        const p = join(archived, name);
         if (statSync(p).mtimeMs < cutoff) drop(p, walk(p).bytes, true);
       }
     }
@@ -172,7 +176,7 @@ export class ReplyCache {
 const SHAPES = [
   new RegExp(`^projects/[a-z0-9-]+/(archive/)?(${COLLECTIONS.join("|")})/[A-Za-z0-9_.-]+\\.json$`),
   /^cache\/[a-f0-9]+\.json$/,
-  /^archive\/projects\/[A-Za-z0-9_.-]+$/,
+  /^archive\/(projects|skills)\/[A-Za-z0-9_.-]+$/,
 ];
 
 function labelOf(v: unknown, fallback: string): string {
@@ -208,12 +212,12 @@ export function items(store: Store): StorageItem[] {
     }
   }
   addDir(join(home, "cache"), "reply cache");
-  const forgotten = join(home, "archive", "projects");
-  if (existsSync(forgotten)) {
-    for (const f of readdirSync(forgotten)) {
-      const p = join(forgotten, f);
-      const st = statSync(p);
-      out.push({ id: `archive/projects/${f}`, group: "forgotten projects", label: f, bytes: walk(p).bytes, at: st.mtime.toISOString() });
+  for (const [dir, group] of HOME_ARCHIVES) {
+    const archived = join(home, "archive", dir);
+    if (!existsSync(archived)) continue;
+    for (const f of readdirSync(archived)) {
+      const p = join(archived, f);
+      out.push({ id: `archive/${dir}/${f}`, group, label: f, bytes: walk(p).bytes, at: statSync(p).mtime.toISOString() });
     }
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
