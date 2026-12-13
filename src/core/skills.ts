@@ -22,7 +22,7 @@ export const launcherPath = (home: string) => join(home, "bin", "cognitune");
  * working after a VS Code update (a new server binary path), a cognitune update (a new extension folder) or a
  * port change. It runs the binary that runs this process, so no Node or PATH is needed: under VS Code that is
  * its Electron binary run as Node, over WSL or SSH the VS Code server's own Node.
- * shortcut: a POSIX sh script, fine for Claude Code's bash; a Windows cmd agent would need a .cmd twin.
+ * shortcut: a POSIX sh script, fine for the agents' bash (Claude Code, Codex, Copilot); a Windows cmd agent would need a .cmd twin.
  */
 export function writeLauncher(home: string, port: number): string {
   const path = launcherPath(home);

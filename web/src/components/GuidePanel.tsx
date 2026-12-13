@@ -69,7 +69,7 @@ function SkillHint() {
     <p className="flex items-start gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted" data-skill-hint>
       <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
       <span className="flex-1">
-        Claude Code can write guides like this for code it just wrote, with its own reasons.{" "}
+        Your coding agent (Claude Code, Codex, Copilot) can write guides like this for code it just wrote, with its own reasons.{" "}
         <Link to={`/settings?project=${pid}`} className="text-accent hover:underline" onClick={close}>Set it up in Settings</Link>
       </span>
       <button onClick={close} title="Do not show again" aria-label="Do not show again" className="text-muted hover:text-ink"><X className="h-3.5 w-3.5" /></button>
