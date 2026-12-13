@@ -14,6 +14,5 @@
 - Design topics live in [design/](design/); older known shortcuts in `docs/TECH-DEBT.md`.
 
 ## Later
-- Codex and Copilot guide skills: check their instruction-file formats first.
-- An MCP tool over the guide import endpoint, if agents keep sending bad JSON.
+- An MCP tool over the guide import endpoint, only for agents with no shell or no skills, or if agents keep sending bad JSON (user, 2026-12-13: not needed now).
 - Next cleanup: `ActionPanel.tsx`, `Practice.tsx`, `LensPage`, the extension split (list in `design/cleanup.md`, "Left for later").

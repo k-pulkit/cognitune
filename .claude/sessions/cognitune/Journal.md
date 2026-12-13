@@ -97,3 +97,7 @@
 - [2026-12-11 23:54] code: Phase 8/Step 2 [build] done: guide list/show/delete and import --update; 199/199 tests; mode loop; inline review, none found.
 - [2026-12-11 23:54] note: Phase 8 done; no cognitune guide imported (user: self-supervised project).
 - [2026-12-11 23:58] note: Release 0.12.1 (guide list/show/delete, import --update, parseArgs); tech-debt entry for argument parsing marked done.
+- [2026-12-13 16:39] plan: Phase 9 planned: 1 build, 1 quick step, guide skill for Codex and Copilot (user: skills only, no MCP).
+- [2026-12-13 16:39] decision: (user) no MCP server: every target agent loads skills and has a shell; kept in Later.
+- [2026-12-13 16:39] code: Phase 9/Step 1 [build] done: skill installed to .claude and .agents, status over both, one archive entry; 199/199 tests, smoke ok; mode loop; inline review, none found.
+- [2026-12-13 16:39] code: Phase 9/Step 2 [quick] done: Claude/Codex/Copilot wording in UI, Help, README, CHANGELOG; 199/199 tests; mode loop.

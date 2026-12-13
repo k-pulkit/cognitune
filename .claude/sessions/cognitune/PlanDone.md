@@ -71,3 +71,8 @@ Append-only archive of finished phases.
 
 - [x] Step 1 [quick]: `node:util` `parseArgs` in `cli.ts` and `commands.ts` — why quick: no behavior change, two hand-written loops. Outcome 2026-12-11: commit fb3927d.
 - [x] Step 2 [build]: `cognitune guide list`, `guide show <id>`, `guide delete <id>` and `guide import --update <id>`, with the skill text — why: agents can read, replace and remove their guides, not only add them. Outcome 2026-12-11: commit 2c6f920.
+
+## Phase 9 — Guide skill for Codex and Copilot
+
+- [x] Step 1 [build]: one install writes the skill to `.claude/skills` and `.agents/skills` (Codex and Copilot read the second), user and project scope; status is current only when every copy is; remove archives both as one item; Settings, sidebar and `skills status` show it for all three agents — why: file writes outside the repo, status logic. design: [agent-guides § Skill and installer](design/agent-guides.md#skill-and-installer) Outcome 2026-12-13: commit beced18, 199 tests, smoke ok.
+- [x] Step 2 [quick]: agent-neutral wording in the skill text, Settings, sidebar, Help, README and CHANGELOG — why quick: text only. Outcome 2026-12-13: commit 852174e, build ok, 199 tests.

@@ -7,7 +7,7 @@ Status: planned 2026-12-12. Plan: Phase 6.
 The coding agent that just wrote or read some code writes the guide notes itself and hands them to
 cognitune, which checks them and saves a normal guide.
 
-- **Who it's for:** someone working with Claude Code (later Codex, Copilot) who wants the agent's
+- **Who it's for:** someone working with Claude Code, Codex or Copilot who wants the agent's
   "why" for each line in cognitune, without a second model call.
 - **How we'll know it worked:** after a step, the agent runs one command, and the guide opens in
   Explore or Changes with every note on the right line; a bad note comes back as a clear error.
@@ -40,7 +40,7 @@ cognitune, which checks them and saves a normal guide.
 - The skill stamps the cognitune version and the exact command (the bundled `cli.js` path when
   installed from VS Code).
 - One installer in the core: status, install/update, remove (moves the folder to the cognitune
-  archive). Scope: user (`~/.claude/skills/`) or project (`<root>/.claude/skills/`). Claude only.
+  archive). Scope: user (`~/`) or project (`<root>/`); each install writes `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex, Copilot), and status is current only when both copies are.
 
 ## Install points
 

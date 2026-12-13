@@ -1050,3 +1050,35 @@ Status: BUILD
 ### BUILD notes
 - Commit 2c6f920. `src/core/guide-source.ts` `guideReply`; `src/core/learn/guide.ts` `guideImport` update check; `src/server/routes/guides.ts` `/guides/:id/export`; `src/commands.ts` `connect`, `pickProject`, `guideCommand`; `src/core/skills.ts` "Change or remove a guide".
 - Review: an unknown `--update` id fails before anything is saved (checked after the notes, before save); `show` leaves reader-asked notes out and the update carries them back from the target; a diff's repo stays absolute through show and import. 199 tests pass.
+
+## 2026-12-13
+## Phase 9 / Step 1 [build] — Skill in .claude and .agents
+Repo: .
+Status: CLOSE
+
+### SPEC
+- One install or two? One install writes both folders: Codex reads `~/.agents/skills` and `.agents/skills`, Copilot reads `~/.agents/skills` and `.github|.claude|.agents/skills`. (agent, mode loop)
+- An old install with only the `.claude` copy: shown as out of date, so Update adds the `.agents` copy. (agent, mode loop)
+- Remove: both folders move into one archive entry, so Storage shows one item. (agent, mode loop)
+
+### Approach
+`skillPaths(scope, root)` lists both SKILL.md paths; `skillPath` stays the first. Status reads every copy: installed if any exists, current only if all exist at this version. Install writes all; remove moves each folder into `<archive>/cognitune-guide-<scope>-<ms>/<claude|agents>`.
+
+### Code
+- `src/core/types.ts:705` `SkillStatus` (agent): add `paths: string[]`.
+- `src/core/skills.ts` `skillPaths`, `skillStatus`, `installSkill`, `removeSkill` (agent): as above.
+- `src/commands.ts` `skills()` (agent): print every path.
+- `web/src/components/SettingsSkills.tsx` (agent): Codex and Copilot rows share the install cells (rowSpan), CLI found column stays.
+- `extension/src/extension.ts:54,646` (agent): row tooltip and pick title name all agents.
+
+### Edge cases
+- Only `.claude` copy present → installed, not current. Only `.agents` copy → same.
+- Project on another drive (EXDEV) → copy then remove, per folder, as before.
+
+### Tests
+- install writes both paths; deleting one copy → not current; update restores it; remove → one archive entry holding both.
+
+### BUILD notes
+- Commits beced18 (install to both folders), 852174e (wording).
+- `src/core/skills.ts` `skillPaths`, `skillStatus`, `installSkill`, `removeSkill`; `web/src/components/SettingsSkills.tsx` rows share the install cells.
+- Inline review: none found. Known: Copilot reads both `.claude/skills` and `.agents/skills` in a project, so a project install gives it two copies of the same skill.
