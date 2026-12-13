@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installSkill, launcherPath, removeSkill, skillArchive, skillPath, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
+import { installSkill, launcherPath, removeSkill, skillArchive, skillPath, skillPaths, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
 import { items, prune, usage } from "../src/core/storage.js";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
@@ -22,12 +22,18 @@ describe("cognitune-guide skill", () => {
     const archiveDir = join(root, "archive");
     expect(skillStatus("project", "1.0.0", root)).toMatchObject({ installed: false, current: false });
     expect(installSkill("project", { version: "1.0.0", command: "cognitune", root })).toMatchObject({ installed: true, version: "1.0.0", current: true });
-    expect(skillPath("project", root)).toBe(join(root, ".claude", "skills", "cognitune-guide", "SKILL.md"));
+    expect(skillPaths("project", root)).toEqual([".claude", ".agents"].map((f) => join(root, f, "skills", "cognitune-guide", "SKILL.md")));
+    expect(skillPaths("project", root).every((p) => existsSync(p))).toBe(true);
     expect(skillStatus("project", "1.1.0", root)).toMatchObject({ installed: true, version: "1.0.0", current: false });
     expect(installSkill("project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
+    // An install from before the .agents copy: installed, but out of date until Update adds it.
+    renameSync(dirname(skillPaths("project", root)[1]), join(root, "gone"));
+    expect(skillStatus("project", "1.1.0", root)).toMatchObject({ installed: true, current: false });
+    expect(installSkill("project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
     expect(removeSkill("project", { version: "1.1.0", archiveDir, root }).installed).toBe(false);
-    const [moved] = readdirSync(archiveDir);
-    expect(readFileSync(join(archiveDir, moved, "SKILL.md"), "utf8")).toContain("cognitune-skill-version: 1.1.0");
+    const [moved, ...more] = readdirSync(archiveDir);
+    expect(more).toEqual([]);
+    for (const f of ["claude", "agents"]) expect(readFileSync(join(archiveDir, moved, f, "SKILL.md"), "utf8")).toContain("cognitune-skill-version: 1.1.0");
   });
 
   it("launcher: runs this cli with the server's port as the default, rewritten on each start", () => {

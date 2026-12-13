@@ -702,5 +702,5 @@ export interface StorageUsage {
 
 /** The cognitune-guide skill for coding agents (see core/skills.ts), for the user or one project. */
 export type SkillScope = "user" | "project";
-export interface SkillStatus { scope: SkillScope; path: string; installed: boolean; version?: string; current: boolean }
+export interface SkillStatus { scope: SkillScope; path: string; paths: string[]; installed: boolean; version?: string; current: boolean }
 export interface SkillsRead { version: string; skills: SkillStatus[] }

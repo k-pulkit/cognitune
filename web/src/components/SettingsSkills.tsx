@@ -9,7 +9,8 @@ import { SKILL_HINT_KEY, useSkills } from "@/lib/skills";
 import { Button, ErrorNote } from "@/components/ui";
 
 /**
- * The cognitune-guide skill: lets Claude Code write a guide itself and save it here. For you (every project) or,
+ * The cognitune-guide skill: lets a coding agent (Claude Code, Codex, Copilot) write a guide itself and save it here.
+ * One install writes a copy in each folder those agents read. For you (every project) or,
  * opened from a project, for that project only. Remove moves it to the cognitune archive.
  */
 export function AgentSkillsCard({ available }: { available: Record<string, boolean> }) {
@@ -41,10 +42,10 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
   const toggle = () => { const v = shown ? "0" : "1"; localStorage.setItem(SKILLS_OPEN_KEY, v); setOpen(v); };
   const busy = (s: SkillStatus, remove = false) => act.isPending && act.variables?.s.scope === s.scope && !!act.variables.remove === remove;
   const summary = stale.length
-    ? `Claude Code: the skill is out of date (${stale[0].version ?? "?"}, now ${version}).`
+    ? `The guide skill is out of date (${stale[0].version ?? "?"}, now ${version}).`
     : any
-      ? `Claude Code writes guides: installed ${user.installed ? "for you" : "for this project"}.`
-      : "Let Claude Code write guides for code it wrote, with its own reasons, and save them here.";
+      ? `Your coding agent writes guides: installed ${user.installed ? "for you" : "for this project"}.`
+      : "Let your coding agent write guides for code it wrote, with its own reasons, and save them here.";
   const main = stale[0] ?? (!any ? user : undefined);
   const cell = (s: SkillStatus | undefined) => !s ? <span className="text-muted">open from a project</span> : (
     <span className="inline-flex items-center gap-2" data-skill={s.scope}>
@@ -54,7 +55,7 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
       {s.installed && <Button size="sm" variant="ghost" loading={busy(s, true)} onClick={() => act.mutate({ s, remove: true })}>Remove</Button>}
     </span>
   );
-  const others = (["codex", "copilot"] as const).filter((a) => available[a]);
+  const agents = [["claude", "Claude Code"], ["codex", "Codex"], ["copilot", "Copilot"]] as const;
   return (
     <div className="card p-5" data-agent-skills>
       <div className="flex items-center gap-3">
@@ -77,24 +78,21 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
               </tr>
             </thead>
             <tbody>
-              <tr className="border-t border-line">
-                <td className="py-2.5 font-medium">Claude Code</td>
-                <td className="py-2.5"><Found on={available.claude} /></td>
-                <td className="py-2.5">{cell(user)}</td>
-                <td className="py-2.5">{cell(project)}</td>
-              </tr>
-              {others.map((a) => (
-                <tr key={a} className="border-t border-line text-muted">
-                  <td className="py-2.5 font-medium text-ink">{a === "codex" ? "Codex" : "Copilot"}</td>
-                  <td className="py-2.5"><Found on /></td>
-                  <td className="py-2.5" colSpan={2}>No skill for this agent yet</td>
+              {agents.map(([a, name], i) => (
+                <tr key={a} className="border-t border-line">
+                  <td className="py-2.5 font-medium">{name}</td>
+                  <td className="py-2.5"><Found on={available[a]} /></td>
+                  {/* One install serves all three: the cells span the rows. */}
+                  {i === 0 && <td className="py-2.5" rowSpan={agents.length}>{cell(user)}</td>}
+                  {i === 0 && <td className="py-2.5" rowSpan={agents.length}>{cell(project)}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="mt-3 text-xs text-muted">
             The skill tells the agent how to write notes and saves them with <span className="font-mono">cognitune guide import</span>; cognitune checks each
-            note against the code. No model call on this side. Remove moves it to the cognitune archive. Also: <span className="font-mono">cognitune skills</span>.
+            note against the code. No model call on this side. One install writes it to <span className="font-mono">.claude/skills</span> (Claude Code)
+            and <span className="font-mono">.agents/skills</span> (Codex, Copilot). Remove moves both to the cognitune archive. Also: <span className="font-mono">cognitune skills</span>.
           </p>
         </>
       )}

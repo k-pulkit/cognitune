@@ -167,7 +167,7 @@ function skills(args: string[], cwd: string): number {
   const action = positionals[0] ?? "status";
   const scope = v.project ? "project" : "user";
   const root = scope === "project" ? cwd : undefined;
-  const show = (s: SkillStatus) => console.log(`${s.scope}: ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.path}`);
+  const show = (s: SkillStatus) => console.log(`${s.scope}: ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.paths.join("  ")}`);
   if (action === "status") show(skillStatus(scope, VERSION, root));
   else if (action === "install") {
     // Normally each server start writes the launcher; before the first start, this cli and the default port.

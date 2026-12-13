@@ -51,7 +51,7 @@ class Actions implements vscode.TreeDataProvider<vscode.TreeItem> {
       row("Open this file in cognitune", "eye", "cognitune.lensFile", undefined, "Every lens and activity for the open file"),
       row("Quiz me on uncommitted changes", "git-compare", "cognitune.quizChanges", undefined, "The diff of your working tree, ready for a lens or a quiz"),
       row("Review cards", "mortar-board", "cognitune.review", this.due ? `${this.due} due` : this.due === 0 ? "none due" : undefined, "Spaced review of what you learned"),
-      row("Agent skills", "hubot", "cognitune.skills", this.skills, "The cognitune-guide skill: Claude Code writes guides for its own code and saves them here"),
+      row("Agent skills", "hubot", "cognitune.skills", this.skills, "The cognitune-guide skill: your coding agent (Claude Code, Codex, Copilot) writes guides for its own code and saves them here"),
     ];
   }
 }
@@ -632,7 +632,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     await quietDue();
   });
 
-  // Install, update or remove the skill that lets Claude Code write guides (the same installer as Settings).
+  // Install, update or remove the skill that lets coding agents write guides (the same installer as Settings).
   reg("cognitune.skills", command(ctx, async (id) => {
     const { skills } = await skillState(id);
     const where = (s: Skill) => (s.scope === "user" ? "for you (every project)" : "for this project only");
@@ -643,7 +643,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       ]),
       { label: "Open Settings", description: "Agent skills" },
     ];
-    const pick = await vscode.window.showQuickPick(items, { placeHolder: "cognitune-guide skill for Claude Code" });
+    const pick = await vscode.window.showQuickPick(items, { placeHolder: "cognitune-guide skill for Claude Code, Codex and Copilot" });
     if (!pick) return undefined;
     if (!("s" in pick)) return `/settings?project=${id}`;
     await fetchJson(`/api/skills/${pick.s.scope}?project=${id}`, { method: pick.remove ? "DELETE" : "PUT" });

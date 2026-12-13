@@ -10,7 +10,7 @@ export type { SkillScope, SkillStatus };
 
 /**
  * The cognitune-guide skill: lets a coding agent write a guide itself and save it with
- * `cognitune guide import`. One file, installed for the user or for one project. Claude Code only.
+ * `cognitune guide import`. Installed for the user or for one project, in the folders Claude Code, Codex and Copilot read.
  */
 export const SKILL_NAME = "cognitune-guide";
 
@@ -41,44 +41,57 @@ export const skillArchive = (home: string) => join(home, "archive", "skills");
 
 const VERSION_MARK = /cognitune-skill-version: (\S+)/;
 
-/** Where the skill lives: ~/.claude/skills/ for the user, <root>/.claude/skills/ for a project. */
-export const skillPath = (scope: SkillScope, root?: string) => {
+/**
+ * Where the skill lives, one copy per folder agents read: `.claude/skills` (Claude Code) and `.agents/skills`
+ * (Codex, Copilot), under the home folder for the user or under <root> for a project.
+ */
+const FOLDERS = [".claude", ".agents"] as const;
+
+export const skillPaths = (scope: SkillScope, root?: string) => {
   if (scope === "project" && !root) throw new Error("a project scope needs the project folder");
-  return join(scope === "user" ? homedir() : root!, ".claude", "skills", SKILL_NAME, "SKILL.md");
+  return FOLDERS.map((f) => join(scope === "user" ? homedir() : root!, f, "skills", SKILL_NAME, "SKILL.md"));
 };
 
+/** The first copy: the one shown as the skill's path. */
+export const skillPath = (scope: SkillScope, root?: string) => skillPaths(scope, root)[0];
+
+/** Installed if any copy is there; current only if every copy is there at this version (an Update adds a missing one). */
 export function skillStatus(scope: SkillScope, version: string, root?: string): SkillStatus {
-  const path = skillPath(scope, root);
-  if (!existsSync(path)) return { scope, path, installed: false, current: false };
-  const found = VERSION_MARK.exec(readFileSync(path, "utf8"))?.[1];
-  return { scope, path, installed: true, version: found, current: found === version };
+  const paths = skillPaths(scope, root);
+  const found = paths.filter((p) => existsSync(p)).map((p) => VERSION_MARK.exec(readFileSync(p, "utf8"))?.[1]);
+  if (!found.length) return { scope, path: paths[0], paths, installed: false, current: false };
+  return { scope, path: paths[0], paths, installed: true, version: found.find((v) => v !== version) ?? found[0], current: found.length === paths.length && found.every((v) => v === version) };
 }
 
 /** Writes (or overwrites, as an update) the skill. `command` runs cognitune's cli: the launcher. */
 export function installSkill(scope: SkillScope, o: { version: string; command: string; root?: string }): SkillStatus {
-  const path = skillPath(scope, o.root);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, skillText(o.version, o.command));
+  for (const path of skillPaths(scope, o.root)) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, skillText(o.version, o.command));
+  }
   return skillStatus(scope, o.version, o.root);
 }
 
-/** Moves the skill's folder into `archiveDir` instead of deleting it. */
+/** Moves every copy's folder into one entry under `archiveDir` (`<entry>/claude`, `<entry>/agents`) instead of deleting it. */
 export function removeSkill(scope: SkillScope, o: { version: string; archiveDir: string; root?: string }): SkillStatus {
-  const dir = dirname(skillPath(scope, o.root));
-  if (existsSync(dir)) {
-    mkdirSync(o.archiveDir, { recursive: true });
-    const to = join(o.archiveDir, `${SKILL_NAME}-${scope}-${Date.now()}`);
-    try {
-      renameSync(dir, to);
-    } catch (e) {
-      // A project on another drive than the cognitune home (WSL /mnt/c): copy, then take the original away.
-      if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
-      cpSync(dir, to, { recursive: true });
-      rmSync(dir, { recursive: true });
+  const moves = skillPaths(scope, o.root).map((p, i) => [dirname(p), FOLDERS[i].slice(1)] as const).filter(([d]) => existsSync(d));
+  if (moves.length) {
+    const entry = join(o.archiveDir, `${SKILL_NAME}-${scope}-${Date.now()}`);
+    mkdirSync(entry, { recursive: true });
+    for (const [dir, name] of moves) {
+      const to = join(entry, name);
+      try {
+        renameSync(dir, to);
+      } catch (e) {
+        // A project on another drive than the cognitune home (WSL /mnt/c): copy, then take the original away.
+        if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+        cpSync(dir, to, { recursive: true });
+        rmSync(dir, { recursive: true });
+      }
     }
     // A move keeps the old time; Storage prunes the archive by it, so the keep time starts now.
     const t = new Date();
-    utimesSync(to, t, t);
+    utimesSync(entry, t, t);
   }
   return skillStatus(scope, o.version, o.root);
 }
