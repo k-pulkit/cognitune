@@ -101,3 +101,5 @@
 - [2026-12-13 16:39] decision: (user) no MCP server: every target agent loads skills and has a shell; kept in Later.
 - [2026-12-13 16:39] code: Phase 9/Step 1 [build] done: skill installed to .claude and .agents, status over both, one archive entry; 199/199 tests, smoke ok; mode loop; inline review, none found.
 - [2026-12-13 16:39] code: Phase 9/Step 2 [quick] done: Claude/Codex/Copilot wording in UI, Help, README, CHANGELOG; 199/199 tests; mode loop.
+- [2026-12-13 16:46] note: Live test in a scratch project: Codex and Copilot both found the skill in ~/.agents/skills and imported a guide; Copilot needs approval (or --add-dir ~/.cognitune/bin) to run the launcher.
+- [2026-12-13 16:46] note: Release 0.12.2 (guide skill for Codex and Copilot).

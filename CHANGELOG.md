@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.12.2 (2026-12-13)
 
 - **Codex and Copilot can write guides too**: installing the cognitune-guide skill now also writes it to
   `.agents/skills` (for you or for the project), where Codex and Copilot look for skills. A skill installed
   before shows as out of date: Update adds the new copy. Remove moves both copies to the archive.
+  Copilot asks once before it runs the cognitune command, which lives outside the project: approve it, or
+  start Copilot with `--add-dir ~/.cognitune/bin`.
 
 ## 0.12.1 (2026-12-11)
 
