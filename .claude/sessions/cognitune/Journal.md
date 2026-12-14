@@ -103,3 +103,5 @@
 - [2026-12-13 16:39] code: Phase 9/Step 2 [quick] done: Claude/Codex/Copilot wording in UI, Help, README, CHANGELOG; 199/199 tests; mode loop.
 - [2026-12-13 16:46] note: Live test in a scratch project: Codex and Copilot both found the skill in ~/.agents/skills and imported a guide; Copilot needs approval (or --add-dir ~/.cognitune/bin) to run the launcher.
 - [2026-12-13 16:46] note: Release 0.12.2 (guide skill for Codex and Copilot).
+- [2026-12-13 19:20] note: README rewritten for guides (commit 0d023aa, pushed from another clone, outside the loop): Guide and agent-guide rows, Changes/Practice/Library text, Around the app, guide and skills CLI lines. It linked guide.png, library.png and skills.png, which were not in the repo.
+- [2026-12-13 20:05] note: README screenshots from the demo (cognitune-demo-clean, lastError change uncommitted): guide.png (agent-written guide imported, Explore on queue.ts), changes.png redone with the guide's notes in the diff, library.png (6 lenses by Claude Code, 2 shelves from Organize, Code changed filter), skills.png (Agent skills card, installed for you; scratch HOME).
