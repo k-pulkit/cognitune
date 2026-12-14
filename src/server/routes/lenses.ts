@@ -1,6 +1,7 @@
 import type { DiffSpec } from "../../core/types.js";
 import { Workspace } from "../../core/workspace.js";
 import { lensMarkdown } from "../export.js";
+import { lensExport, lensImport } from "../../core/agent-import.js";
 
 import { relatedTo } from "../../core/related.js";
 import { download, slug, type RouteCtx } from "./ctx.js";
@@ -19,6 +20,19 @@ export function lensesRoutes(ctx: RouteCtx): void {
     const ws = new Workspace(p);
     const changed = l.fileHashes ? l.files.filter((f) => ws.hash(f) !== l.fileHashes![f]) : [];
     return c.json({ ...l, changed });
+  });
+  /** A lens a coding agent wrote from its own explanation (`cognitune lens import`): checked and saved at once, no model. */
+  api.post("/projects/:pid/lenses/import", async (c) => {
+    const p = project(c);
+    const b = await body<{ reply?: unknown; files?: string[]; update?: string }>(c);
+    return c.json(lensImport(store, p, { reply: b.reply, files: Array.isArray(b.files) ? b.files : undefined, update: b.update || undefined }));
+  });
+  /** One lens in the shape import takes, to edit and send back with `--update` (`cognitune lens show`). */
+  api.get("/projects/:pid/lenses/:id/source", (c) => {
+    const p = project(c);
+    const l = store.get(p.id, "lenses", c.req.param("id"));
+    if (!l) return fail(c, 404, "lens not found");
+    return c.json(lensExport(p, l));
   });
   api.post("/projects/:pid/lenses", async (c) => {
     const p = project(c);

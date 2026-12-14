@@ -166,6 +166,7 @@ export function LensPage() {
         </Link>
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <Badge tone="accent">{l.kind} lens</Badge>
+          {l.by === "agent" && <span className="text-[13px] text-muted" data-lens-by="agent" title="Written by your coding agent and saved with cognitune lens import">by your agent</span>}
           {l.depth && l.depth !== "standard" && <Badge>{l.depth}</Badge>}
           {l.diff && <Badge tone="warn">change {l.diff.base}..{l.diff.head === "STAGED" ? "staged" : l.diff.head || "working tree"}</Badge>}
           <span className="text-[13px] text-muted">{relTime(l.createdAt)}</span>

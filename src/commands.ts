@@ -16,6 +16,11 @@ export const COMMANDS_HELP = `Commands:
                    The project's guides; one guide as import takes it (to edit and send back
                    with --update); delete moves a guide and its lens to the archive.
                    These need a running cognitune.
+  cognitune lens import [file|-] [--update <id>] [--project <id|folder>] [--port <n>]
+                   Save a lens your coding agent wrote from an explanation it gave (JSON, stdin by
+                   default); every cited file and line is checked. --update replaces that lens.
+  cognitune lens list | show <id> | delete <id>  [--project <id|folder>] [--port <n>]
+                   The project's lenses; one lens as import takes it; delete moves it to the archive.
   cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
                    The skills that let Claude Code, Codex and Copilot write guides, lenses and
                    cards into cognitune, for you (~/.claude/skills, ~/.agents/skills) or with
@@ -35,6 +40,7 @@ export function runCommand(argv: string[], cwd = process.cwd()): Promise<number>
     }
   };
   if (argv[0] === "guide" && ["import", "list", "show", "delete"].includes(argv[1])) return run(() => guideCommand(argv[1], argv.slice(2), cwd));
+  if (argv[0] === "lens" && ["import", "list", "show", "delete"].includes(argv[1])) return run(() => lensCommand(argv[1], argv.slice(2), cwd));
   if (argv[0] === "skills") return run(() => skills(argv.slice(1), cwd));
   return undefined;
 }
@@ -148,6 +154,75 @@ async function guideCommand(sub: string | undefined, args: string[], cwd: string
       // The server names files from the project root; the agent wrote them from this folder, so say them that way.
       .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
     console.log(`${v.update ? `replaced guide ${v.update}, ` : ""}saved in project ${project.name} (${root})\nhttp://127.0.0.1:${port}/p/${project.id}/guide/${guide.id}`);
+    return 0;
+  } catch (e) {
+    console.error((e as Error).message);
+    return 1;
+  }
+}
+
+/** Reads an import's JSON: a file, or stdin for none or "-". Undefined (and says so) when it is not JSON. */
+function readJson(cwd: string, arg: string | undefined): Record<string, unknown> | undefined {
+  try {
+    const v = JSON.parse(readFileSync(!arg || arg === "-" ? 0 : resolve(cwd, arg), "utf8"));
+    if (v && typeof v === "object" && !Array.isArray(v)) return v;
+  } catch {
+    /* below */
+  }
+  console.error("the input is not a JSON object");
+  return undefined;
+}
+
+/** `cognitune lens import|list|show|delete`: lenses a coding agent wrote from its own explanations. */
+async function lensCommand(sub: string, args: string[], cwd: string): Promise<number> {
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" }, update: { type: "string" } } });
+  const port = v.port ? Number(v.port) : defaultPort();
+  const arg = positionals[0];
+  if ((sub === "show" || sub === "delete") && !arg) {
+    console.error(`cognitune lens ${sub} <id>: which lens? \`cognitune lens list\` shows the ids`);
+    return 2;
+  }
+  const reply = sub === "import" ? readJson(cwd, arg) : {};
+  if (!reply) return 2;
+  const call = connect(port);
+  try {
+    const project = await pickProject(call, cwd, v.project, sub === "import");
+    if (typeof project === "number") return project;
+    const root = project.root;
+    const at = `/projects/${project.id}/lenses`;
+    const back = relative(root, cwd);
+    // Paths in the JSON are from the run folder; the server takes them from the project root.
+    const move = (f: unknown, to: (s: string) => string) => (typeof f === "string" && f ? to(f) : f);
+    const fromHere = (f: string) => relative(root, resolve(cwd, f));
+    const toHere = (f: string) => relative(cwd, resolve(root, f));
+    const files = (o: Record<string, unknown>, to: (s: string) => string) => ({
+      ...o,
+      ...(Array.isArray(o.files) ? { files: o.files.map((f) => move(f, to)) } : {}),
+      ...Object.fromEntries((["deepDives", "concepts", "nextSteps"] as const).filter((k) => Array.isArray(o[k])).map((k) => [
+        k, (o[k] as unknown[]).map((x) => (x && typeof x === "object" ? { ...x, file: move((x as { file?: unknown }).file, to) } : x)),
+      ])),
+    });
+    if (sub === "list") {
+      const ls = await call<{ id: string; title: string; createdAt: string; files: string[]; by?: string }[]>(at);
+      if (!ls.length) console.log(`no lenses in project ${project.name} (${root})`);
+      for (const l of ls.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+        console.log(`${l.id}  ${l.title}${l.by === "agent" ? "  (by an agent)" : ""}  ${l.files.map((f) => relative(cwd, f)).join(", ")}`);
+      }
+      return 0;
+    }
+    if (sub === "show") {
+      console.log(JSON.stringify(files(await call<Record<string, unknown>>(`${at}/${arg}/source`), toHere), null, 2));
+      return 0;
+    }
+    if (sub === "delete") {
+      await call(`${at}/${arg}`, { method: "DELETE" });
+      console.log(`lens ${arg} moved to the cognitune archive`);
+      return 0;
+    }
+    const sent = files(reply, fromHere);
+    const lens = await call<{ id: string }>(`${at}/import`, { body: { reply: sent, files: sent.files, update: v.update } })
+      .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
+    console.log(`${v.update ? `replaced lens ${v.update}, ` : ""}saved in project ${project.name} (${root})\nhttp://127.0.0.1:${port}/p/${project.id}/lens/${lens.id}`);
     return 0;
   } catch (e) {
     console.error((e as Error).message);

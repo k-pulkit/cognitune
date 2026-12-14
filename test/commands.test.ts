@@ -152,6 +152,48 @@ describe("cognitune guide import", () => {
     expect((await cmd(["show"])).code).toBe(2);
   });
 
+  it("lens import, list, show, --update and delete: paths from a subfolder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cognitune-cmd3-"));
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "src", "q.ts"), "one\ntwo\nthree\nfour\n");
+    const here = join(dir, "src");
+    const cmd = async (args: string[]) => {
+      const out = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const code = await runCommand(["lens", ...args, "--port", String(port), "--project", dir], here);
+        return { code, out: out.mock.calls.join("\n"), err: err.mock.calls.join("\n") };
+      } finally {
+        out.mockRestore();
+        err.mockRestore();
+      }
+    };
+    const f = join(here, "l.json");
+    const lens = { question: "Why?", title: "Q", tldr: "It reads four lines in order.", summary: "S.", deepDives: [{ title: "Reads", file: "q.ts", startLine: 1, endLine: 3, body: "b" }] };
+    writeFileSync(f, JSON.stringify(lens));
+    const saved = await cmd(["import", f]);
+    expect(saved.code).toBe(0);
+    const p = store.projects().find((x) => x.root === dir)!;
+    const [l] = store.list(p.id, "lenses");
+    expect(saved.out).toContain(`/p/${p.id}/lens/${l.id}`);
+    expect(l.deepDives[0].file).toBe(join(dir, "src", "q.ts"));
+    expect((await cmd(["list"])).out).toContain(`${l.id}  Q  (by an agent)  q.ts`);
+    const shown = JSON.parse((await cmd(["show", l.id])).out);
+    expect(shown).toMatchObject({ files: ["q.ts"], deepDives: [{ file: "q.ts", startLine: 1 }] });
+    writeFileSync(f, JSON.stringify({ ...shown, deepDives: [{ ...shown.deepDives[0], endLine: 9 }] }));
+    const bad = await cmd(["import", f, "--update", l.id]);
+    expect(bad.code).toBe(1);
+    expect(bad.err).toContain("deepDives[0]: line 9 is not in q.ts (4 lines)");
+    writeFileSync(f, JSON.stringify({ ...shown, title: "Q2" }));
+    expect((await cmd(["import", f, "--update", l.id])).out).toContain(`replaced lens ${l.id}`);
+    const [l2] = store.list(p.id, "lenses");
+    expect(l2.title).toBe("Q2");
+    expect((await cmd(["delete", l2.id])).code).toBe(0);
+    expect(store.list(p.id, "lenses")).toEqual([]);
+    writeFileSync(f, "not json");
+    expect((await cmd(["import", f])).code).toBe(2);
+  });
+
   it("prints each bad note and exits 1", async () => {
     const r = await run([json([note(1), note(2), note(99)]), "--port", String(port)]);
     expect(r.code).toBe(1);

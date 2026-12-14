@@ -124,6 +124,8 @@ export interface Lens {
   trace?: Trace;
   /** Questions asked after reading, each answered on top of the lens (oldest first). */
   followUps?: LensFollowUp[];
+  /** "agent": written by a coding agent and saved with `cognitune lens import`, not made by cognitune's model. */
+  by?: "agent";
   /** Markdown: the decision, for a "can we / should we / which" question; often a small When | Do table. */
   verdict?: string;
   /** True and useful facts that do not answer the question; shown folded at the end. */
