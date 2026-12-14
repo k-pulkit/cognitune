@@ -126,3 +126,4 @@
 - [2026-12-13 21:50] bugfix: (user report) Agent skills Install/Remove looked like Codex's only (a row-spanning cell centred on Codex); status now on every row, buttons in an 'All three agents' row; smoke 126/126 on a scratch home; commit 2c71d9b.
 - [2026-12-13 21:53] note: (user report) Copilot list updated to its picker: added fusion and 5 retiring models; all 18 ids accepted by copilot --model; Fusion High/Max have no id (no catalog via --auto-tier); commit 98d0a1a.
 - [2026-12-13 22:03] note: Release 0.12.5 (Phases 10-11: model pickers, backend tabs, Codex/Copilot plan models, Codex structured replies; skills table and Copilot list fixes).
+- [2026-12-13 22:07] bugfix: Release 0.12.5 run and CI failed on 5 unhandled EPIPE errors (Linux: runCli wrote stdin to fake CLIs that exit at once); runCli ignores stdin EPIPE, test reproduces it on macOS; commit 73effb8; nothing of 0.12.5 was published.
