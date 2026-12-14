@@ -14,6 +14,5 @@
 - Design topics live in [design/](design/); older known shortcuts in `docs/TECH-DEBT.md`.
 
 ## Later
-- Test fixes (user, 2026-12-13: later): the flaky smoke check "activity: a guide question opens its guide" (fails about one run in two, local and CI); 4 unit tests that fail on macOS because temp paths come back as `/private/var` (`test/agents.test.ts`, `test/commands.test.ts`).
 - An MCP tool over the guide import endpoint, only for agents with no shell or no skills, or if agents keep sending bad JSON (user, 2026-12-13: not needed now).
 - Next cleanup: `ActionPanel.tsx`, `Practice.tsx`, `LensPage`, the extension split (list in `design/cleanup.md`, "Left for later").

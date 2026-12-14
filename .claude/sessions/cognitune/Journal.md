@@ -129,3 +129,6 @@
 - [2026-12-13 22:07] bugfix: Release 0.12.5 run and CI failed on 5 unhandled EPIPE errors (Linux: runCli wrote stdin to fake CLIs that exit at once); runCli ignores stdin EPIPE, test reproduces it on macOS; commit 73effb8; nothing of 0.12.5 was published.
 - [2026-12-13 22:37] note: Release 0.12.6 (0.12.5's changes, never published, plus the runCli EPIPE fix).
 - [2026-12-13 22:46] note: 0.12.6 published: release run 49206772722 ok (npm latest 0.12.6, VS Code Marketplace, Open VSX job, GitHub release with cognitune.vsix); CI on main green.
+- [2026-12-13 22:47] plan: Phase 12 approved (user: "Fix the tests"): 3 quick steps for the macOS-only unit tests, the flaky guide-question smoke check and the skill-hint check; moved from Session.md Later.
+- [2026-12-13 22:49] code: Phase 12/Step 1 [quick] done: macOS-only test failures fixed (3 test paths, 1 real symlink bug in guard/rel and guide import); unit 222/222; mode loop.
+- [2026-12-13 22:55] code: Phase 12/Steps 2-3 [quick] done: smoke waits for a guide note, follows the skill install state, selects adjacent diff lines; 4 smoke runs green (126, and 122 on the real home); mode loop.
