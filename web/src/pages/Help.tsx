@@ -380,6 +380,7 @@ const GROUPS: Group[] = [
         steps: [
           "Planning model (default claude-opus-5-5) plans lenses, quizzes, walks, practice, bug hunts and paths; the model above (default claude-sonnet-5-5) writes them. Plan first can be turned off for one-shot answers.",
           "Model: choose the agent (Auto, Claude Code CLI, Codex CLI, GitHub Copilot CLI, an Anthropic API key, or Demo). Auto uses the first one installed.",
+          "Each model field lists what its backend accepts: Codex's own list, the API key's models, Claude Code's aliases, suggestions for Copilot. You can still type any name; one outside the list gets a hint. Refresh fetches the list again, and Test (Copilot) sends one tiny request to check a name.",
           "Interface size zooms the whole app. Code size and Notes and reading size set those texts in pixels at 100%. In VS Code, code starts at your editor's font size.",
           "Reading font: sans (default) or serif for lens pages.",
           "Cards, progress and notes: switches for turning wrong answers into cards, how fast files fade, and whether notes go to the model.",

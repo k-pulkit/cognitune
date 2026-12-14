@@ -249,7 +249,8 @@ stores a key**. Pick one in Settings; *Auto* takes the first one it finds, in th
 | **Anthropic API** | Messages API; the picked files go in the prompt | `ANTHROPIC_API_KEY` in the environment |
 
 Each CLI runs with the project folder as its working directory. Model per provider is optional
-(empty = the CLI's default). `COGNITUNE_AGENT=fake` gives canned answers, to try the UI without a model.
+(empty = the CLI's default). Settings lists the models each backend accepts (Codex's own list, the API's models,
+Claude Code's aliases, Copilot suggestions with a Test button); any other name can still be typed. `COGNITUNE_AGENT=fake` gives canned answers, to try the UI without a model.
 
 Step-by-step setup: [SETUP.md](SETUP.md).
 

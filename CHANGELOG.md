@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Model pickers**: each model field in Settings > Model lists what its backend accepts: Codex's own list
+  (`codex debug models`), the API key's models, Claude Code's aliases, and suggestions for Copilot, which has no
+  list command. Any other name can still be typed, with a hint when it is not in the list. Refresh fetches a list
+  again; Test sends one tiny Copilot request to check a name and shows Copilot's own error.
+
 ## 0.12.4 (2026-12-13)
 
 - **Every repo shows in a folder of repos**: opening a folder that is not a git repo but holds several now lists
