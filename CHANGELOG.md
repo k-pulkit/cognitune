@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.3 (2026-12-13)
+
+- **README**: the Guide, your agent's guide, Library and Around the app rows, the `guide` and `skills` commands,
+  and new screenshots of a guide in Explore, a guide inside the diff in Changes, the Library's shelves and
+  Settings > Agent skills.
+
 ## 0.12.2 (2026-12-13)
 
 - **Codex and Copilot can write guides too**: installing the cognitune-guide skill now also writes it to
