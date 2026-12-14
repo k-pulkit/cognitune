@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "step": "P10/S3",
+ "brief": "Step 3 turns the four model fields in Settings into pickers fed by Step 2's API. Each field keeps free typing, shows where its list came from, flags a name outside the list, and has a refresh; Copilot also gets a Test button. The Claude fields follow the selected mode (aliases for Claude Code, the API's list for the key).",
+ "repo": ".",
+ "next_id": 5,
+ "commits": [],
+ "order": [
+  {
+   "file": "web/src/components/SettingsModels.tsx",
+   "why": "the picker"
+  },
+  {
+   "file": "web/src/pages/Settings.tsx",
+   "why": "wiring"
+  },
+  {
+   "file": "test/ui-smoke.mjs",
+   "why": "checks"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "web/src/components/SettingsModels.tsx",
+   "line": 24,
+   "side": "new",
+   "anchor": "const q = useQuery({ queryKey: key, queryFn: () => get<ModelList>(`/agent/models?provider=${p.provider}`), staleTime: In",
+   "title": "Fetched once per page open",
+   "weight": "core",
+   "flags": [],
+   "text": "staleTime Infinity: the server already keeps lists until restart; the refresh button is the only re-fetch.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:09:50Z",
+   "kind": "decision"
+  },
+  {
+   "id": "n2",
+   "file": "web/src/components/SettingsModels.tsx",
+   "line": 31,
+   "side": "new",
+   "anchor": "const unknown = !!value && !!list?.models.length && !list.models.some((m) => m.id === value);",
+   "title": "Free text wins over the list",
+   "weight": "core",
+   "flags": [],
+   "text": "A name outside the list only gets a hint, never a block: Copilot's list is a guess and CLIs add models between releases.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:09:50Z",
+   "kind": "core"
+  },
+  {
+   "id": "n3",
+   "file": "web/src/pages/Settings.tsx",
+   "line": 122,
+   "side": "new",
+   "anchor": "const claudeList = draft[\"agent.mode\"] === \"sdk\" ? \"sdk\" : \"claude\";",
+   "title": "One model setting, two backends",
+   "weight": "core",
+   "flags": [],
+   "text": "agent.model serves Claude Code and the API key, so the list follows the selected mode.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:09:50Z",
+   "kind": "why"
+  },
+  {
+   "id": "n4",
+   "file": "test/ui-smoke.mjs",
+   "line": 672,
+   "side": "new",
+   "anchor": "{",
+   "title": "Restores the field",
+   "weight": "minor",
+   "flags": [
+    "test"
+   ],
+   "text": "The check types a bogus model then puts the old value back, so later checks see unchanged settings.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:09:50Z",
+   "kind": "note"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2",
+  "n3",
+  "n4"
+ ],
+ "committed": [],
+ "checks": {
+  "staged": "What does the Claude model field list when the mode is the Anthropic API key?"
+ }
+}

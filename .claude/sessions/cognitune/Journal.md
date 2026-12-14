@@ -111,3 +111,8 @@
 - [2026-12-13 20:55] decision: (user) keep ef467f0 (Copilot model suggestions in Settings, from another session); Step 3 builds the Copilot picker on top of it.
 - [2026-12-13 20:58] code: Phase 10/Step 1 [build] done: repos inside a non-git folder listed by their own git, .claude/worktrees skipped, cut trees say so; 3/3 new tests, suite unchanged (4 macOS-only failures pre-exist); mode loop; bug check: none.
 - [2026-12-13 21:05] note: Release 0.12.4 (tree fix for folders of repos, Copilot model suggestions from ef467f0).
+- [2026-12-13 21:10] decision: (user: "ok build") design/model-picker.md written without a draft review: listing per backend, Test call, Settings datalists; test fixes parked in Session.md Later.
+- [2026-12-13 21:20] code: Phase 10/Step 2 [build] done: GET /api/agent/models and POST /api/agent/models/test per backend; 7/7 new tests, suite unchanged (4 macOS-only failures pre-exist); mode loop; bug check: none.
+- [2026-12-13 21:35] code: Phase 10/Step 3 [build] done: Settings model pickers per backend with refresh, hint and Copilot Test; smoke 121/121, unit suite unchanged; mode loop; bug check: none.
+- [2026-12-13 21:40] code: Phase 10/Step 4 [quick] done: Help, README and CHANGELOG (Unreleased) lines for the model pickers; typecheck clean; mode loop; bug check: none.
+- [2026-12-13 21:45] note: Phase 10 review done inline (no subagent, mode loop) over v0.12.4..HEAD: no bug found; no personal paths in the diff; the local build of a71a174..2ef6581 is installed in VS Code (still labelled 0.12.4).

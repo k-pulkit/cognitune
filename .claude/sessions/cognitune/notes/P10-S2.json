@@ -1,0 +1,174 @@
+{
+ "step": "P10/S2",
+ "brief": "Step 2 adds an API that tells Settings which models each backend accepts. Codex's list comes from `codex debug models`, the API key's from Anthropic's model list, Claude Code gets its aliases and Copilot a suggested list; lists are cached until restart and never fail the request. A Test route sends one tiny call through the real adapter with a typed model and returns the backend's own error. Read `listModels` first, then `testModel`, then the two routes.",
+ "repo": ".",
+ "next_id": 9,
+ "commits": [],
+ "order": [
+  {
+   "file": "src/core/agent/models.ts",
+   "why": "listing, cache and Test"
+  },
+  {
+   "file": "src/core/agent/index.ts",
+   "why": "adapterFor"
+  },
+  {
+   "file": "src/server/app.ts",
+   "why": "the two routes"
+  },
+  {
+   "file": "src/core/types.ts",
+   "why": "ModelList shape"
+  },
+  {
+   "file": "test/models.test.ts",
+   "why": "fake CLIs"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "src/core/agent/models.ts",
+   "line": 36,
+   "side": "new",
+   "anchor": "export function parseCodexCatalog(text: string): ModelOption[] {",
+   "title": "Parses a debug command's output",
+   "weight": "attention",
+   "flags": [
+    "api"
+   ],
+   "text": "`codex debug models` is not a stable interface; any shape we don't expect throws here and becomes an error on the list, so Settings falls back to typing.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:45Z",
+   "kind": "risk"
+  },
+  {
+   "id": "n2",
+   "file": "src/core/agent/models.ts",
+   "line": 47,
+   "side": "new",
+   "anchor": "const cache = new Map<string, ModelList>();",
+   "title": "Lists live until restart",
+   "weight": "core",
+   "flags": [],
+   "text": "User's pick: no timer. Keyed by provider and command, so changing the Codex command in Settings fetches again.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:45Z",
+   "kind": "decision"
+  },
+  {
+   "id": "n3",
+   "file": "src/core/agent/models.ts",
+   "line": 81,
+   "side": "new",
+   "anchor": "export async function listModels(provider: ModelProvider, s: Settings, o: { refresh?: boolean } = {}): Promise<ModelList",
+   "title": "Never throws",
+   "weight": "core",
+   "flags": [
+    "error"
+   ],
+   "text": "Every failure (missing CLI, no key, junk output) comes back as `error` on a 200, so Settings never breaks because a list could not be fetched.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:45Z",
+   "kind": "core"
+  },
+  {
+   "id": "n4",
+   "file": "src/core/agent/models.ts",
+   "line": 92,
+   "side": "new",
+   "anchor": "export async function testModel(provider: ModelProvider, s: Settings, model: string): Promise<{ ok: true } | { ok: false",
+   "title": "Test goes through the real adapter",
+   "weight": "core",
+   "flags": [],
+   "text": "Same flags and login as a real call, so 'ok' means the model works for cognitune, not only that the name exists.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:45Z",
+   "kind": "core"
+  },
+  {
+   "id": "n5",
+   "file": "src/core/agent/index.ts",
+   "line": 52,
+   "side": "new",
+   "anchor": "export function adapterFor(id: Provider, s: Settings, model?: string, timeoutMs = s[\"agent.timeoutSec\"] * 1000): Agent {",
+   "title": "One factory for real and Test calls",
+   "weight": "core",
+   "flags": [],
+   "text": "providers() and testModel build adapters the same way; a model override also drops the plan model so the test uses only that model.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:45Z",
+   "kind": "why"
+  },
+  {
+   "id": "n6",
+   "file": "test/models.test.ts",
+   "line": 47,
+   "side": "new",
+   "anchor": "const cmd = script(\"codex-ok\", `[ \"$1 $2\" = \"debug models\" ] || exit 2\\necho x >> ${count}\\ncat <<'J'\\n${CATALOG}\\nJ`);",
+   "title": "Cache checked by a counter file",
+   "weight": "minor",
+   "flags": [
+    "test"
+   ],
+   "text": "The fake codex appends a line per run: one line after two calls, two after a refresh.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:45Z",
+   "kind": "note"
+  },
+  {
+   "id": "n7",
+   "file": "src/server/app.ts",
+   "line": 54,
+   "side": "new",
+   "anchor": "api.get(\"/agent/models\", async (c) => {",
+   "title": "Unknown provider is a 400",
+   "weight": "minor",
+   "flags": [
+    "api"
+   ],
+   "text": "Only a bad request fails; a backend that cannot list its models still answers 200 with `error`.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:53Z",
+   "kind": "note"
+  },
+  {
+   "id": "n8",
+   "file": "src/core/types.ts",
+   "line": 1,
+   "side": "new",
+   "anchor": "/** Shared shapes between the server and the web app. Plain data only, no functions. */",
+   "title": "ModelList shape for the web app",
+   "weight": "core",
+   "flags": [],
+   "text": "`source` tells Settings what to say under a field (from codex, from the API, aliases, suggested); `error` means fall back to typing.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T02:06:53Z",
+   "kind": "data"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5",
+  "n6",
+  "n7",
+  "n8"
+ ],
+ "committed": [],
+ "checks": {
+  "staged": "What does GET /api/agent/models return when the Codex command is not installed?"
+ },
+ "version": 1
+}

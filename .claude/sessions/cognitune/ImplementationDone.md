@@ -1124,3 +1124,84 @@ function gitFiles(dir: string): string[] | null;
 - Tests: test/listFiles.test.ts 3/3. Full suite: 198 pass, the same 4 macOS-only failures as before this step (/private/var temp paths in agents.test.ts and commands.test.ts); typecheck clean.
 - Bug check (reread): no new issue. Seen, not changed: an untracked nested repo inside a git root still lists as one `dir/` entry from git (old behaviour); none on the user's Dev folder.
 - Commit 003d00d: `src/core/workspace.ts:393` `gitFiles`, `:409` nested-repo branch, `:126` `cut`; `web/src/components/FileTree.tsx:137`.
+
+## 2026-12-13 — Phase 10 / Step 2 [build] — Models API per backend
+Repo: .
+Status: REVIEW, last batch committed
+
+### SPEC
+1. Where does the Copilot list live, now that ef467f0 put it in `Settings.tsx`? → in core (`src/core/agent/models.ts`), returned by the route; Settings reads it from there in Step 3. (agent, mode loop)
+2. `codex debug models` prints something unexpected (a new shape, an error, nothing): fail the request or return an empty list? → empty list with `error`, status 200. (agent, mode loop)
+3. Test call: a fixed prompt through the normal adapter, or a separate CLI call? → the normal adapter with the model swapped in, so flags and login match real use. (agent, mode loop)
+
+### Approach
+`listModels` picks the source by provider (design § Listing), caches the result per `provider + command` in a module-level map, and never throws: every failure becomes `error` on the list. `testModel` builds the provider's adapter with the given model through `adapterFor`, shared with `providers()`, sends one tiny request with a 60 s limit, and maps a throw to `{ ok: false, error }`. Two routes in `src/server/app.ts` read the current settings from the store.
+
+### Code
+- `src/core/agent/models.ts` new (agent): `COPILOT_MODELS`, `CLAUDE_ALIASES`, `listModels`, `testModel`, `parseCodexCatalog`, `clearModelCache` (tests).
+- `src/core/agent/index.ts:52` (agent): export `adapterFor(provider, settings, model?)`, used by `providers()` and `testModel`; export `Provider`.
+- `src/server/app.ts:43` (agent): `GET /agent/models`, `POST /agent/models/test`; unknown provider or empty model → 400.
+- `src/core/types.ts` (agent): `ModelOption`, `ModelList`, `ModelProvider` for the web app.
+```ts
+export async function listModels(provider: Provider, s: Settings, o?: { refresh?: boolean }): Promise<ModelList>;
+export async function testModel(provider: Provider, s: Settings, model: string): Promise<{ ok: true } | { ok: false; error: string }>;
+export function parseCodexCatalog(text: string): ModelOption[]; // throws on an unknown shape
+```
+
+### Edge cases
+- Codex command not installed → spawn error → `error`, `models: []`.
+- Codex catalog with no `visibility: "list"` entries → empty list, no error.
+- `sdk` without a key → `error`, `models: []`.
+- Test with an empty model → 400.
+- Two Settings tabs asking at once → the command runs once each at worst; acceptable.
+
+### Tests
+- `parseCodexCatalog` on a sample → listed slugs only, priority order; on `"{}"` or junk → throws.
+- `listModels("codex")` with `agent.codexCommand` set to a test script printing a catalog → models, `source: "cli"`; a script that exits 1 → `models: []`, `error` set.
+- A second call does not run the script again (it appends to a counter file); `refresh` does.
+- `listModels("claude")` and `("copilot")` → fixed lists; `("sdk")` with no key → `error`.
+- `testModel("copilot")` with a script that prints `Model "x" is not available` and exits 1 → `ok: false` with that text; a script printing OK → `ok: true`.
+- Route: `GET /api/agent/models?provider=nope` → 400.
+
+### BUILD notes
+- `adapterFor` replaces the four inline `new ...Agent(...)` calls in `providers()`; with a `model` it drops the plan model, so a Test call uses exactly that model.
+- Real check: `listModels("codex")` on the installed Codex CLI → 9 listed models (gpt-6.3-astra first); `testModel("copilot", "not-a-model")` → `ok: false`, Copilot's own "is not available".
+- Tests: test/models.test.ts 7/7; full suite 205 pass, the same 4 macOS-only failures; typecheck clean.
+- Bug check (reread): no issue found. `COPILOT_MODELS` now exists twice (core and `Settings.tsx`) until Step 3 removes the Settings copy.
+- Commit a71a174: `src/core/agent/models.ts:81` `listModels`, `:92` `testModel`, `:36` `parseCodexCatalog`; `src/core/agent/index.ts:52` `adapterFor`; `src/server/app.ts:54` routes.
+
+## 2026-12-13 — Phase 10 / Step 3 [build] — Settings model pickers
+Repo: .
+Status: REVIEW, last batch committed
+
+### SPEC
+1. `agent.model` is shared by Claude Code and the API: which list feeds it? → the API's list when the mode is `sdk`, else Claude Code's aliases; same rule for the plan model. (agent, mode loop)
+2. When is a list fetched? → when Settings opens (one query per backend, kept by the server until restart); the refresh button forces a new fetch. A changed command is listed after Save. (agent, mode loop)
+3. Where does Test show? → Copilot only, as the design says; the result is one line under the field. (agent, mode loop)
+
+### Approach
+A `ModelInput` component wraps the existing text input: a `<datalist>` from `GET /api/agent/models?provider=`, and one muted line under it with the source, a "not in the list" hint, any fetch error, a refresh button and (Copilot) Test. `Settings.tsx` swaps its four model inputs for it and drops its own `COPILOT_MODELS` copy (now in core).
+
+### Code
+- `web/src/components/SettingsModels.tsx` new (agent): `ModelInput({ provider, value, onChange, placeholder, test? })`.
+- `web/src/pages/Settings.tsx:35` (agent): remove `COPILOT_MODELS`; `:173`, `:177`, `:188`, `:194` use `ModelInput`.
+```ts
+function ModelInput(p: { provider: ModelProvider; value: string; onChange(v: string): void; placeholder: string; test?: boolean }): JSX.Element;
+```
+
+### Edge cases
+- Fetch error → the error line, free typing still works.
+- Empty value → no "not in the list" hint.
+- Empty list with no error (Codex with nothing listed) → source line only.
+- Test with an empty field → button disabled.
+
+### Tests
+- Smoke (test/ui-smoke.mjs): Settings shows the Claude aliases in the model datalist, and a typed unknown name shows "not in the list".
+- Unit coverage of the API is in Step 2.
+
+### BUILD notes
+- `ModelInput` uses react-query with `staleTime: Infinity`; the server cache is the source of truth, refresh writes the new list into the query.
+- Real check (screenshot, real backends): Claude fields show "6 models, Claude Code aliases"; layout holds with the command input beside it (`items-start`).
+- Tests: smoke 121/121 (3 new checks); unit suite unchanged (4 macOS-only failures); typecheck clean.
+- Bug check (reread): no issue found. The Copilot hint text changed to point at Test.
+- Commit 8580abc: `web/src/components/SettingsModels.tsx:20` `ModelInput`; `web/src/pages/Settings.tsx:122` `claudeList`.
