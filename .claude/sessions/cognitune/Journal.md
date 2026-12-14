@@ -132,3 +132,11 @@
 - [2026-12-13 22:47] plan: Phase 12 approved (user: "Fix the tests"): 3 quick steps for the macOS-only unit tests, the flaky guide-question smoke check and the skill-hint check; moved from Session.md Later.
 - [2026-12-13 22:49] code: Phase 12/Step 1 [quick] done: macOS-only test failures fixed (3 test paths, 1 real symlink bug in guard/rel and guide import); unit 222/222; mode loop.
 - [2026-12-13 22:55] code: Phase 12/Steps 2-3 [quick] done: smoke waits for a guide note, follows the skill install state, selects adjacent diff lines; 4 smoke runs green (126, and 122 on the real home); mode loop.
+- [2026-12-13 23:06] plan: Phase 13 approved (user: "your picks"): 6 steps (4 build, 2 quick), separate cognitune-guide, cognitune-lens and cognitune-cards skills (user), lens and cards imports.
+- [2026-12-13 23:06] decision: (agent, delegated) Settings installs each skill on its own plus an "Install all"; an imported card matching one you have (same front and file) is skipped and reported; every lens cites project code (no file-less lens).
+- [2026-12-13 23:08] code: Phase 13/Step 1 [build] done: installer takes a skill name, ?skill= and --skill, Settings row per skill; unit 222/222; mode loop.
+- [2026-12-13 23:10] code: Phase 13/Step 2 [build] done: lens import route and cli, citations checked; unit 227/227; mode loop.
+- [2026-12-13 23:11] code: Phase 13/Step 3 [build] done: cognitune-lens skill text with the model's lens rules and shape; unit 229/229; mode loop.
+- [2026-12-13 23:13] code: Phase 13/Step 4 [build] done: cards import route, cli and cognitune-cards skill; unit 234/234; mode loop.
+- [2026-12-13 23:23] code: Phase 13/Steps 5-6 [quick] done: guide skill reading order follows the flow, docs, VS Code picker names each skill; unit 234/234, smoke 130/130 x2 and 125/125 real home; mode loop.
+- [2026-12-13 23:23] note: Skills tested by Haiku, Codex and Copilot against a test server: all 9 imports saved (one refused line, fixed on retry); skill text clarified from their feedback.
