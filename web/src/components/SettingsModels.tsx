@@ -176,10 +176,10 @@ interface Backend {
 }
 
 const BACKENDS: Backend[] = [
-  { id: "claude", label: "Claude Code", about: "claude -p with read-only tools, your Claude Code login.", command: "agent.claudeCommand", model: "agent.model", plan: "agent.planModel", shared: "Shared with the API key backend." },
-  { id: "codex", label: "Codex", about: "codex exec in the read-only sandbox, your codex login. Models come from the CLI's own list.", command: "agent.codexCommand", model: "agent.codexModel", plan: "agent.codexPlanModel" },
-  { id: "copilot", label: "Copilot", about: "copilot -p with only the read tool, your GitHub login. Copilot cannot list its models: pick a suggestion or type an id, then Test it.", command: "agent.copilotCommand", model: "agent.copilotModel", plan: "agent.copilotPlanModel", test: true },
-  { id: "sdk", label: "API key", about: "The Messages API with ANTHROPIC_API_KEY from the environment.", model: "agent.model", plan: "agent.planModel", shared: "Shared with the Claude Code backend." },
+  { id: "claude", label: "Claude Code", about: "claude -p with read-only tools, your Claude Code login. Enforces reply shapes.", command: "agent.claudeCommand", model: "agent.model", plan: "agent.planModel", shared: "Shared with the API key backend." },
+  { id: "codex", label: "Codex", about: "codex exec in the read-only sandbox, your codex login. Models come from the CLI's own list. Enforces reply shapes (strict schemas).", command: "agent.codexCommand", model: "agent.codexModel", plan: "agent.codexPlanModel" },
+  { id: "copilot", label: "Copilot", about: "copilot -p with only the read tool, your GitHub login. Copilot cannot list its models: pick a suggestion or type an id, then Test it. Replies are checked after they arrive.", command: "agent.copilotCommand", model: "agent.copilotModel", plan: "agent.copilotPlanModel", test: true },
+  { id: "sdk", label: "API key", about: "The Messages API with ANTHROPIC_API_KEY from the environment. Replies are checked after they arrive.", model: "agent.model", plan: "agent.planModel", shared: "Shared with the Claude Code backend." },
 ];
 
 /** Which tab opens first: the backend in use, or for Auto the first one found. */

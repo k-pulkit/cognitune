@@ -6,6 +6,12 @@
   (`codex debug models`), the API key's models, Claude Code's aliases, and suggestions for Copilot, which has no
   list command. Any other name can still be typed, with a hint when it is not in the list. Refresh fetches a list
   again; Test sends one tiny Copilot request to check a name and shows Copilot's own error.
+- **A tab per backend**: Settings > Model shows each backend's command, writer model and planning model in its
+  own tab, opening on the one in use. Plan first, Structured replies and Timeout sit under All backends.
+- **Planning models for Codex and Copilot**: plan calls go to `agent.codexPlanModel` / `agent.copilotPlanModel`
+  when set (empty = the writer plans too).
+- **Codex structured replies**: with Structured replies on, Codex returns each reply in its required shape
+  (`codex exec --output-schema`, the schema made strict). A schema Codex refuses falls back to a checked reply.
 
 ## 0.12.4 (2026-12-13)
 

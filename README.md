@@ -250,7 +250,9 @@ stores a key**. Pick one in Settings; *Auto* takes the first one it finds, in th
 
 Each CLI runs with the project folder as its working directory. Model per provider is optional
 (empty = the CLI's default). Settings lists the models each backend accepts (Codex's own list, the API's models,
-Claude Code's aliases, Copilot suggestions with a Test button); any other name can still be typed. `COGNITUNE_AGENT=fake` gives canned answers, to try the UI without a model.
+Claude Code's aliases, Copilot suggestions with a Test button); any other name can still be typed. Each
+backend has its own planning model. Claude Code and Codex enforce each reply's JSON shape; Copilot and the API
+key replies are checked after they arrive. `COGNITUNE_AGENT=fake` gives canned answers, to try the UI without a model.
 
 Step-by-step setup: [SETUP.md](SETUP.md).
 
