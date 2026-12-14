@@ -111,6 +111,8 @@ export function SettingsPage() {
       qc.setQueryData(["settings"], r);
       qc.invalidateQueries({ queryKey: ["health"] });
       qc.invalidateQueries({ queryKey: ["lsp"] }); // language servers turned on or off, or a new command
+      // A backend's command may have changed: its model list comes from that command (the server caches per command).
+      qc.invalidateQueries({ queryKey: ["models"] });
       setDraft(r.settings);
     },
   });

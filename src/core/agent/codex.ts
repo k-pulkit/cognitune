@@ -26,14 +26,19 @@ export class CodexCliAgent implements Agent {
   /** `exec --output-schema` makes Codex return the reply's JSON shape. Checked once, from `exec --help`. */
   canEnforceSchemas(): boolean {
     if (this.schemas === undefined) {
+      // A failed or slow --help says nothing about the flag, so it is asked again, but at most once a minute: the
+      // probe blocks, and asking on every call would stall each request behind it.
+      if (Date.now() - this.probedAt < 60_000) return false;
+      this.probedAt = Date.now();
       try {
         this.schemas = execFileSync(this.command, ["exec", "--help"], { encoding: "utf8", timeout: 10_000 }).includes("--output-schema");
       } catch {
-        return false; // a slow or failed --help says nothing about the flag: ask again next time
+        return false;
       }
     }
     return this.schemas;
   }
+  private probedAt = 0;
 
   constructor(
     private readonly command: string,

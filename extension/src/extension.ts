@@ -638,7 +638,10 @@ export function activate(ctx: vscode.ExtensionContext) {
     const where = (s: Skill) => (s.scope === "user" ? "for you (every project)" : "for this project only");
     const missing = skills.filter((s) => s.scope === "user" && (!s.installed || !s.current));
     const items = [
-      ...(missing.length > 1 ? [{ label: "Install all for you (every project)", description: missing.map((s) => s.name).join(", "), list: missing, remove: false }] : []),
+      ...(missing.length > 1 ? [{
+        label: missing.some((s) => s.installed) ? "Install or update all for you (every project)" : "Install all for you (every project)",
+        description: missing.map((s) => s.name).join(", "), list: missing, remove: false,
+      }] : []),
       ...skills.flatMap((s) => [
         ...(!s.installed || !s.current ? [{ label: `${s.installed ? "Update" : "Install"} ${s.name} ${where(s)}`, list: [s], remove: false }] : []),
         ...(s.installed ? [{ label: `Remove ${s.name} ${where(s)}`, description: "moved to the cognitune archive", list: [s], remove: true }] : []),
@@ -648,8 +651,12 @@ export function activate(ctx: vscode.ExtensionContext) {
     const pick = await vscode.window.showQuickPick(items, { placeHolder: "Skills for Claude Code, Codex and Copilot: guides, lenses, cards" });
     if (!pick) return undefined;
     if (!pick.list) return `/settings?project=${id}`;
-    for (const s of pick.list) await fetchJson(`/api/skills/${s.scope}?skill=${s.name}&project=${id}`, { method: pick.remove ? "DELETE" : "PUT" });
-    await skillState(id);
+    try {
+      for (const s of pick.list) await fetchJson(`/api/skills/${s.scope}?skill=${s.name}&project=${id}`, { method: pick.remove ? "DELETE" : "PUT" });
+    } finally {
+      // Also after a failed request: the ones before it did change, and the sidebar row should say so.
+      await skillState(id).catch(() => undefined);
+    }
     const names = pick.list.length === 1 ? `skill ${pick.list[0].name}` : `${pick.list.length} skills`;
     void vscode.window.setStatusBarMessage(`cognitune: ${names} ${pick.remove ? "removed" : "installed"} ${where(pick.list[0])}`, 4000);
     return undefined;
