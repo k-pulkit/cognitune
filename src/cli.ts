@@ -12,6 +12,8 @@ import { attachLsp, stopAllLsp } from "./server/lsp.js";
 import { Store } from "./core/store.js";
 import { COMMANDS_HELP, runCommand } from "./commands.js";
 import { writeLauncher } from "./core/skills.js";
+import { registerServer } from "./core/servers.js";
+import { VERSION } from "./core/meta.js";
 import { defaultPort } from "./core/meta.js";
 
 const HELP = `cognitune - understand any codebase
@@ -144,6 +146,8 @@ const server = serve({ fetch: app.fetch, port: opts.port, hostname: opts.host },
   // The agent skill calls this launcher: it now runs this cli on this port.
   try {
     writeLauncher(store.home, info.port);
+    // Listed while it runs, so an agent's cli finds this server even when the launcher points at a stopped one.
+    registerServer(store.home, info.port, VERSION);
   } catch (e) {
     console.error(`could not write the agent launcher: ${(e as Error).message}`);
   }

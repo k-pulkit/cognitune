@@ -158,7 +158,9 @@ against the code and shows the guide inside the code in its Explore and Changes 
    - "more than one open project holds this folder": it lists them; ask the user which, naming each by its
      quoted name and folder (what they see in cognitune), not its id; then add \`--project <id>\`.
    - "fix these notes": fix each named note in the file and run the same command again.
-   - "cognitune is not running": ask the user to start it, then run the same command again.
+   - "cognitune is not running": see "Which cognitune" below.
+
+${whichCognitune(command)}
 
 ## Change or remove a guide
 
@@ -249,7 +251,9 @@ cognitune checks every file and line you cite; it calls no model of its own.
    - "fix these and send the lens again": fix each named line or file and run the same command again.
    - "more than one open project holds this folder": ask the user which, by the quoted names it lists,
      then add \`--project <id>\`.
-   - "cognitune is not running": ask the user to start it, then run the same command again.
+   - "cognitune is not running": see "Which cognitune" below.
+
+${whichCognitune(command)}
 
 ## Change or remove a lens
 
@@ -335,8 +339,30 @@ sticks. You write the cards; cognitune checks any file and line you cite and cal
    - "fix these and send the cards again": fix each named card and run the same command again; nothing was saved.
    - "more than one open project holds this folder": ask the user which, by the quoted names it lists,
      then add \`--project <id>\`.
-   - "cognitune is not running": ask the user to start it, then run the same command again.
+   - "cognitune is not running": see "Which cognitune" below.
 
 The user edits or removes cards in cognitune's Review page.
+
+${whichCognitune(command)}
+`;
+}
+
+/**
+ * How the command finds the running cognitune, for every skill. Agents left to themselves curl ports, read lsof or
+ * guess; the cli already finds the server, and `status` says which ones run.
+ */
+function whichCognitune(command: string): string {
+  return `## Which cognitune
+
+The command finds the running cognitune itself: the one started last, else another running one that has
+this folder open. Do not look for its port yourself (no curl, lsof or guessed ports), and do not call its
+HTTP API: use the command.
+
+- "cognitune is not running": run \`"${command}" status\`. It lists the running cognitune servers with their
+  port and open projects. If one has this project open, run the same command again with \`--port <n>\`.
+  If none runs, ask the user to start cognitune (from VS Code, or \`cognitune\` in the project folder),
+  then run the same command again.
+- Always run the command from the project folder (or give \`--project\`): that is how it picks the server
+  and the project.
 `;
 }

@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { mapCardPaths, mapLensPaths } from "./core/agent-import.js";
+import { liveServers } from "./core/servers.js";
 import { installSkill, launcherPath, removeSkill, skillArchive, skillDef, SKILLS, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
 import { defaultPort, VERSION } from "./core/meta.js";
@@ -25,6 +26,9 @@ export const COMMANDS_HELP = `Commands:
   cognitune cards import [file|-] [--project <id|folder>] [--port <n>]
                    Save review cards your coding agent wrote ({"cards": [{front, back, file?,
                    line?}]}); cited lines are checked, a card you already have is skipped.
+  cognitune status
+                   The running cognitune servers: port, open projects, and which one the
+                   commands here use (the launcher's, else one that has this folder open).
   cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
                    The skills that let Claude Code, Codex and Copilot write guides, lenses and
                    cards into cognitune, for you (~/.claude/skills, ~/.agents/skills) or with
@@ -47,6 +51,7 @@ export function runCommand(argv: string[], cwd = process.cwd()): Promise<number>
   if (argv[0] === "lens" && ["import", "list", "show", "delete"].includes(argv[1])) return run(() => lensCommand(argv[1], argv.slice(2), cwd));
   if (argv[0] === "cards" && argv[1] === "import") return run(() => cardsCommand(argv.slice(2), cwd));
   if (argv[0] === "skills") return run(() => skills(argv.slice(1), cwd));
+  if (argv[0] === "status") return run(() => status(cwd));
   return undefined;
 }
 
@@ -70,13 +75,44 @@ function connect(port: number): Call {
       } catch (e) {
         if (Date.now() + 400 < until) { await new Promise((ok) => setTimeout(ok, 400)); continue; }
         const why = (e as { cause?: { code?: string; message?: string } }).cause;
-        throw new Error(`cognitune is not running on port ${port} (${why?.code ?? why?.message ?? (e as Error).message}); start it with \`cognitune\` or from VS Code, then run this again`);
+        throw new Error(`cognitune is not running on port ${port} (${why?.code ?? why?.message ?? (e as Error).message}), and no other cognitune answers. Ask the user to start it (from VS Code, or \`cognitune\` in the project folder), then run this again. Do not look for another port yourself: \`cognitune status\` lists the running ones.`);
       }
       const data = (await r.json().catch(() => ({}))) as T & { error?: string };
       if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
       return data;
     }
   };
+}
+
+/** Does a cognitune answer on this port? One quick try, no retries: for choosing among several. */
+async function answers(port: number): Promise<P[] | undefined> {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/projects`, { signal: AbortSignal.timeout(1500) });
+    return r.ok ? ((await r.json()) as P[]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const holds = (p: P, dir: string) => dir === p.root || dir.startsWith(p.root.endsWith(sep) ? p.root : p.root + sep);
+
+/**
+ * Which running cognitune a command talks to. `--port` decides. Otherwise the launcher's port (the server started
+ * last) when it answers; when it does not, or other servers run too, the one that has this folder (or --project)
+ * open, else the newest that answers. With none running, the launcher's port: its error says how to start one.
+ */
+async function findServer(cwd: string, port: string | undefined, pick: string | undefined): Promise<number> {
+  if (port) return Number(port);
+  const first = defaultPort();
+  const others = liveServers(new Store().home).map((e) => e.port).filter((p) => p !== first);
+  if (!others.length) return first;
+  const up: { port: number; projects: P[] }[] = [];
+  for (const p of [first, ...others]) {
+    const projects = await answers(p);
+    if (projects) up.push({ port: p, projects });
+  }
+  const wanted = (p: P) => (pick ? p.id === pick || p.root === resolve(cwd, pick) : holds(p, cwd));
+  return (up.find((u) => u.projects.some(wanted)) ?? up[0])?.port ?? first;
 }
 
 /**
@@ -86,9 +122,8 @@ function connect(port: number): Call {
 async function pickProject(call: Call, cwd: string, pick: string | undefined, open: boolean): Promise<P | number> {
   const all = await call<P[]>("/projects");
   if (pick) return all.find((p) => p.id === pick || p.root === resolve(cwd, pick)) ?? (await call<P>("/projects", { body: { root: resolve(cwd, pick) } }));
-  const holds = (p: P) => cwd === p.root || cwd.startsWith(p.root.endsWith(sep) ? p.root : p.root + sep);
   // A folder inside two open projects (a workspace and a repo in it) could go to either: the agent asks the user.
-  const holders = all.filter(holds);
+  const holders = all.filter((p) => holds(p, cwd));
   if (holders.length > 1) {
     console.error(`more than one open project holds this folder. Ask the user which, by the names they see in cognitune, then add --project <id>:\n${holders.map((p) => `  "${p.name}"  ${p.root}  (id ${p.id})`).join("\n")}`);
     return 2;
@@ -127,7 +162,6 @@ async function onProject(kind: string, sub: string, args: string[], cwd: string,
   const { values: v, positionals } = parseArgs({
     args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" }, update: { type: "string" } },
   });
-  const port = v.port ? Number(v.port) : defaultPort();
   const arg = positionals[0];
   if ((sub === "show" || sub === "delete") && !arg) {
     console.error(`cognitune ${kind} ${sub} <id>: which ${kind}? \`cognitune ${kind} list\` shows the ids`);
@@ -135,6 +169,7 @@ async function onProject(kind: string, sub: string, args: string[], cwd: string,
   }
   const json = sub === "import" ? readJson(cwd, arg) : {};
   if (!json) return 2;
+  const port = await findServer(cwd, v.port, v.project);
   const call = connect(port);
   try {
     const project = await pickProject(call, cwd, v.project, sub === "import");
@@ -238,6 +273,27 @@ const cardsCommand = (args: string[], cwd: string) => onProject("cards", "import
   if (r.added.length) console.log(`http://127.0.0.1:${c.port}/p/${c.project.id}/review`);
   return 0;
 });
+
+/** `cognitune status`: the running servers, their ports and open projects, and which one this folder would use. */
+async function status(cwd: string): Promise<number> {
+  const first = defaultPort();
+  const ports = [...new Set([first, ...liveServers(new Store().home).map((e) => e.port)])];
+  const found: string[] = [];
+  for (const p of ports) {
+    const projects = await answers(p);
+    if (!projects) continue;
+    const here = projects.filter((x) => holds(x, cwd));
+    found.push(`port ${p}${p === first ? " (the launcher's)" : ""}: ${projects.length} open project${projects.length === 1 ? "" : "s"}${here.length ? `, this folder in ${here.map((x) => `"${x.name}"`).join(", ")}` : ""}`);
+    for (const x of projects) found.push(`  "${x.name}"  ${x.root}  (id ${x.id})`);
+  }
+  if (!found.length) {
+    console.log(`no cognitune is running (tried port ${ports.join(", ")}). Start it from VS Code, or run \`cognitune\` in the project folder.`);
+    return 1;
+  }
+  console.log(found.join("\n"));
+  console.log(`\nThe commands here use port ${await findServer(cwd, undefined, undefined)}; add --port <n> for another.`);
+  return 0;
+}
 
 /** The top folder of the git repo that holds `dir`, or undefined outside one (the server then says so). */
 function gitRoot(dir: string): string | undefined {

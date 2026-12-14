@@ -16,6 +16,7 @@ describe("cognitune-guide skill", () => {
     expect(t).toContain("The guide is a set of short notes");
     expect(t).toContain('"notes": [');
     expect(t).toContain("## When the code spans files");
+    expect(t).toContain('"/h/bin/cognitune" status');
   });
 
   it("lens skill text: when, the command, the model's lens rules and the reply shape", () => {
