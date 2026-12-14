@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.5 (2026-12-13)
 
 - **Model pickers**: each model field in Settings > Model lists what its backend accepts: Codex's own list
   (`codex debug models`), the API key's models, Claude Code's aliases, and suggestions for Copilot, which has no
