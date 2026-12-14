@@ -129,7 +129,7 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
               {shown.map((m, i) => (
                 <div key={m.id}>
                   {m.group && m.group !== shown[i - 1]?.group && (
-                    <div data-model-group={m.group} className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{m.group}</div>
+                    <div data-model-group={m.group} className="px-3 pb-0.5 pt-2 text-[11.5px] font-semibold text-muted">{m.group}</div>
                   )}
                   <button
                     type="button"
@@ -210,9 +210,10 @@ export function BackendSettings({ draft, set, available, Field }: {
   const b = BACKENDS.find((x) => x.id === (tab ?? inUse))!;
   const text = (k: TextSetting) => draft[k] ?? "";
   return (
-    <div className="card overflow-hidden" data-backend-tabs>
+    <div className="card" data-backend-tabs>
       <Tabs
         wrap
+        className="overflow-hidden rounded-t-[inherit]"
         value={b.id}
         onChange={setTab}
         tabs={BACKENDS.map((x) => ({
