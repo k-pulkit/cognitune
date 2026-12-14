@@ -150,3 +150,4 @@
 - [2026-12-14 02:31] code: Phase 14/Step 5 [quick] done: Copilot model list asked of Copilot (3 runs agreed, 30 ids all accepted), grouped picker, disk cache until refresh; unit 246/246, smoke 136/136 and 129/129 real home, real Copilot 10 s then cached; mode loop.
 - [2026-12-14 02:33] note: Copilot model list folded into 0.13.1 before its push; tag v0.13.1 moved to the new release commit.
 - [2026-12-14 02:53] note: 0.13.1 published (npm latest, Marketplace, GitHub release); CI smoke failed on main (Settings opened on the fake Copilot tab with no CLIs), fixed in 240bb31, not pushed.
+- [2026-12-14 09:42] note: Released 0.13.2: model refresh shows progress and what changed, Settings shows the running version; unit 246/246, smoke 139/139, release and CI green.
