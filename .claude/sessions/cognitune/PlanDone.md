@@ -101,3 +101,6 @@ Append-only archive of finished phases.
 - [x] Step 4 [build]: `cognitune cards import <file.json>` and the `cognitune-cards` skill: cards (front, back, file, line) for gotchas the agent hit, checked against the code, into review — why: new route, checks, CLI and skill. design: [agent-skills § Cards](design/agent-skills.md#cards) Outcome 2026-12-13: commit bf94e50; duplicates skipped also within one batch.
 - [x] Step 5 [quick]: the guide skill's reading order follows the flow when a change spans files — why quick: skill text only. Outcome 2026-12-13: commit a19e7c6.
 - [x] Step 6 [quick]: Help, README, CHANGELOG — why quick: text only. Outcome 2026-12-13: commit b1e6114 (also the VS Code skills picker); skill text fixed after Haiku, Codex and Copilot test runs (45945b0); smoke 370175f.
+
+## Phase 14 — Small requests
+- [x] Step 1 [quick]: Changes: show only the ticked files — why quick: one toggle on the file list. Outcome 2026-12-13: commit 78cf850; smoke 132/132 and 127/127 real home.

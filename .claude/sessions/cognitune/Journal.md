@@ -140,3 +140,4 @@
 - [2026-12-13 23:13] code: Phase 13/Step 4 [build] done: cards import route, cli and cognitune-cards skill; unit 234/234; mode loop.
 - [2026-12-13 23:23] code: Phase 13/Steps 5-6 [quick] done: guide skill reading order follows the flow, docs, VS Code picker names each skill; unit 234/234, smoke 130/130 x2 and 125/125 real home; mode loop.
 - [2026-12-13 23:23] note: Skills tested by Haiku, Codex and Copilot against a test server: all 9 imports saved (one refused line, fixed on retry); skill text clarified from their feedback.
+- [2026-12-13 23:37] code: Phase 14/Step 1 [quick] done: Changes 'ticked only' toggle (user request); smoke 132/132, 127/127 real home; mode loop.
