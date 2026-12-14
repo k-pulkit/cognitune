@@ -3,9 +3,9 @@ import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, RefreshCw } from "lucide-react";
 import { useDismiss } from "@/lib/useDismiss";
-import type { ModelList, ModelProvider } from "@core/types";
+import type { ModelList, ModelProvider, Settings } from "@core/types";
 import { get, post } from "@/lib/api";
-import { Button } from "@/components/ui";
+import { Button, Tabs } from "@/components/ui";
 
 const SOURCE: Record<ModelList["source"], string> = {
   cli: "from the CLI",
@@ -156,6 +156,74 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
             · {tested.r.ok ? `${tested.model} works` : tested.r.error}
           </span>
         )}
+      </div>
+    </div>
+  );
+}
+
+type Set = <K extends keyof Settings>(k: K, v: Settings[K]) => void;
+
+interface Backend {
+  id: ModelProvider;
+  label: string;
+  about: string;
+  command?: keyof Settings;
+  model: keyof Settings;
+  plan: keyof Settings;
+  /** The model fields are shared with another backend: say so. */
+  shared?: string;
+  test?: boolean;
+}
+
+const BACKENDS: Backend[] = [
+  { id: "claude", label: "Claude Code", about: "claude -p with read-only tools, your Claude Code login.", command: "agent.claudeCommand", model: "agent.model", plan: "agent.planModel", shared: "Shared with the API key backend." },
+  { id: "codex", label: "Codex", about: "codex exec in the read-only sandbox, your codex login. Models come from the CLI's own list.", command: "agent.codexCommand", model: "agent.codexModel", plan: "agent.codexPlanModel" },
+  { id: "copilot", label: "Copilot", about: "copilot -p with only the read tool, your GitHub login. Copilot cannot list its models: pick a suggestion or type an id, then Test it.", command: "agent.copilotCommand", model: "agent.copilotModel", plan: "agent.copilotPlanModel", test: true },
+  { id: "sdk", label: "API key", about: "The Messages API with ANTHROPIC_API_KEY from the environment.", model: "agent.model", plan: "agent.planModel", shared: "Shared with the Claude Code backend." },
+];
+
+/** Which tab opens first: the backend in use, or for Auto the first one found. */
+function firstTab(mode: Settings["agent.mode"], available: Record<string, boolean>): ModelProvider {
+  if (mode === "claude" || mode === "codex" || mode === "copilot" || mode === "sdk") return mode;
+  return BACKENDS.find((b) => available[b.id])?.id ?? "claude";
+}
+
+/** One tab per backend: its command, the model that writes and the model that plans. */
+export function BackendSettings({ draft, set, available, Field }: {
+  draft: Settings; set: Set; available: Record<string, boolean>;
+  Field: (p: { label: string; hint?: string; children: React.ReactNode }) => React.ReactNode;
+}) {
+  const [tab, setTab] = useState<ModelProvider | null>(null);
+  const inUse = firstTab(draft["agent.mode"], available);
+  const b = BACKENDS.find((x) => x.id === (tab ?? inUse))!;
+  const text = (k: keyof Settings) => String(draft[k] ?? "");
+  return (
+    <div className="card overflow-hidden" data-backend-tabs>
+      <Tabs
+        wrap
+        value={b.id}
+        onChange={setTab}
+        tabs={BACKENDS.map((x) => ({
+          value: x.id,
+          label: x.label,
+          icon: x.id === inUse && draft["agent.mode"] !== "fake" ? <span className="h-1.5 w-1.5 rounded-full bg-good" title="in use" /> : undefined,
+        }))}
+      />
+      <div className="divide-y divide-line px-5" data-backend={b.id}>
+        <p className="py-3 text-xs text-muted">
+          {b.about} {b.shared}
+        </p>
+        {b.command && (
+          <Field label="Command" hint="The CLI to run; a name on your PATH or a full path.">
+            <input className="input w-48 font-mono" value={text(b.command)} onChange={(e) => set(b.command!, e.target.value as never)} />
+          </Field>
+        )}
+        <Field label="Model" hint="Writes every lens, quiz, guide and reply. Empty = the CLI's default.">
+          <ModelInput provider={b.id} placeholder="CLI default" test={b.test} value={text(b.model)} onChange={(v) => set(b.model, v as never)} />
+        </Field>
+        <Field label="Planning model" hint="With Plan first on, plans each item (outline, steps, what each must cover) before the model above writes it. Empty = the writer plans too.">
+          <ModelInput provider={b.id} placeholder="same as the writer" test={b.test} value={text(b.plan)} onChange={(v) => set(b.plan, v as never)} />
+        </Field>
       </div>
     </div>
   );

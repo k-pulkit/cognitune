@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Agent, AgentRequest } from "./index.js";
-import { agentHome, oneText, runCli } from "./cli.js";
+import { agentHome, modelFor, oneText, runCli } from "./cli.js";
 
 /**
  * OpenAI Codex CLI: `codex exec -` reads the prompt from stdin, runs in the read-only sandbox,
@@ -23,13 +23,15 @@ export class CodexCliAgent implements Agent {
     private readonly command: string,
     private readonly model: string,
     private readonly timeoutMs: number,
+    private readonly planModel = "",
   ) {}
 
   async complete(req: AgentRequest): Promise<string> {
     const dir = mkdtempSync(join(tmpdir(), "cognitune-codex-"));
     const out = join(dir, "last.md");
     const args = ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--cd", agentHome(), "--output-last-message", out];
-    if (this.model) args.push("--model", this.model);
+    const model = modelFor(req, this.model, this.planModel);
+    if (model) args.push("--model", model);
     args.push("-");
     try {
       const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: oneText(req), timeoutMs: req.timeoutMs ?? this.timeoutMs });

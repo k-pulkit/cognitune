@@ -11,7 +11,7 @@ import { LANGUAGES } from "@core/lsp/languages";
 import { StorageCard } from "@/components/SettingsStorage";
 import { AgentSkillsCard } from "@/components/SettingsSkills";
 import { Section, SectionNav } from "@/components/SettingsNav";
-import { ModelInput } from "@/components/SettingsModels";
+import { BackendSettings } from "@/components/SettingsModels";
 
 interface Resp {
   settings: Settings;
@@ -118,8 +118,6 @@ export function SettingsPage() {
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft({ ...draft, [k]: v });
   const dirty = JSON.stringify(draft) !== JSON.stringify(q.data.settings);
   const agent = save.data?.agent ?? q.data.agent;
-  // agent.model and agent.planModel serve Claude Code and the API key: list the one in use.
-  const claudeList = draft["agent.mode"] === "sdk" ? "sdk" : "claude";
 
   return (
     <div ref={scroller} className="h-full overflow-auto">
@@ -170,32 +168,16 @@ export function SettingsPage() {
                 })}
               </div>
             </Field>
-            <Field label="Claude" hint="Command and model for the Claude Code CLI (model also used by the API key mode).">
-              <div className="flex items-start gap-2">
-                <input className="input w-36 font-mono" value={draft["agent.claudeCommand"]} onChange={(e) => set("agent.claudeCommand", e.target.value)} />
-                <ModelInput provider={claudeList} placeholder="CLI default" value={draft["agent.model"]} onChange={(v) => set("agent.model", v)} />
-              </div>
-            </Field>
-            <Field label="Planning model" hint="Plans every lens, quiz, walk, practice, bug hunt and path first (outline, steps, what each must cover). The model above then writes from that plan, in parts. Works with the Claude CLI and the API key; empty = the writer plans too.">
-              <ModelInput provider={claudeList} placeholder="same as the writer" value={draft["agent.planModel"]} onChange={(v) => set("agent.planModel", v)} />
-            </Field>
+          </div>
+          <div className="mb-2 mt-6 text-xs font-medium uppercase tracking-wide text-muted">Each backend</div>
+          <BackendSettings draft={draft} set={set} available={agent.available ?? {}} Field={Field} />
+          <div className="mb-2 mt-6 text-xs font-medium uppercase tracking-wide text-muted">All backends</div>
+          <div className="card divide-y divide-line px-5">
             <Field label="Plan first" hint="On: plan, then write in parts (slower, much better). Off: one model call per item.">
               <Segmented value={draft["generate.plan"] ? "on" : "off"} onChange={(v) => set("generate.plan", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
             </Field>
             <Field label="Structured replies" hint="On: when the model tool can enforce a reply's shape itself (the Claude CLI), short replies such as grades and tutor turns use it, so they cannot come back malformed. About a second slower per call. Off: every reply is checked after it arrives, and asked for again once if needed.">
               <Segmented value={draft["agent.structured"] ? "on" : "off"} onChange={(v) => set("agent.structured", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
-            </Field>
-            <Field label="Codex" hint="Command and model for the OpenAI Codex CLI. Empty model = its default.">
-              <div className="flex items-start gap-2">
-                <input className="input w-36 font-mono" value={draft["agent.codexCommand"]} onChange={(e) => set("agent.codexCommand", e.target.value)} />
-                <ModelInput provider="codex" placeholder="CLI default" value={draft["agent.codexModel"]} onChange={(v) => set("agent.codexModel", v)} />
-              </div>
-            </Field>
-            <Field label="Copilot" hint="Command and model for the GitHub Copilot CLI. Empty model = its default. Copilot has no command that lists its models: pick a suggestion or type an id, then Test it.">
-              <div className="flex items-start gap-2">
-                <input className="input w-36 font-mono" value={draft["agent.copilotCommand"]} onChange={(e) => set("agent.copilotCommand", e.target.value)} />
-                <ModelInput provider="copilot" placeholder="CLI default" test value={draft["agent.copilotModel"]} onChange={(v) => set("agent.copilotModel", v)} />
-              </div>
             </Field>
             <Field label="Timeout" hint="Seconds per model call.">
               <input type="number" min={30} className="input w-32" value={draft["agent.timeoutSec"]} onChange={(e) => set("agent.timeoutSec", Number(e.target.value))} />

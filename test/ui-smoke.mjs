@@ -683,7 +683,13 @@ await shot("10-settings");
   ok(await field.locator("[data-model-unknown]").isVisible(), "a model outside the list shows a hint");
   await input.fill(before);
   await page.keyboard.press("Escape");
-  ok(await page.locator('[data-model-input="copilot"]').getByRole("button", { name: "Test" }).count() === 1, "copilot gets a Test button");
+  // One tab per backend; each holds its own writer and planning model.
+  const tabs = page.locator("[data-backend-tabs]");
+  await tabs.getByRole("button", { name: "Copilot" }).click();
+  ok(await tabs.locator('[data-backend="copilot"] [data-model-input="copilot"]').count() === 2, "the Copilot tab has a writer and a planning model");
+  ok(await tabs.locator('[data-model-input="copilot"]').first().getByRole("button", { name: "Test" }).count() === 1, "copilot gets a Test button");
+  ok(await page.locator('[data-model-input="claude"]').count() === 0, "only the open tab's fields show");
+  await tabs.getByRole("button", { name: "Claude Code" }).click();
 }
 
 // Text sizes: the chosen code size is the pixels on screen at 100%, and holds after a reload.

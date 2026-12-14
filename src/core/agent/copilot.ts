@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Agent, AgentRequest } from "./index.js";
-import { agentHome, oneText, runCli } from "./cli.js";
+import { agentHome, modelFor, oneText, runCli } from "./cli.js";
 
 /**
  * GitHub Copilot CLI: `copilot -p` runs one prompt and exits; `-s` drops the stats around the
@@ -23,6 +23,7 @@ export class CopilotCliAgent implements Agent {
     private readonly command: string,
     private readonly model: string,
     private readonly timeoutMs: number,
+    private readonly planModel = "",
   ) {}
 
   async complete(req: AgentRequest): Promise<string> {
@@ -31,7 +32,8 @@ export class CopilotCliAgent implements Agent {
     writeFileSync(file, oneText(req));
     const prompt = `Read the file ${file} and do exactly what it says. Reply with the answer only.`;
     const args = ["-p", prompt, "-s", "--no-ask-user", "--allow-tool=read", "--deny-tool=shell", "--deny-tool=write", `--add-dir=${dir}`, `--add-dir=${req.cwd}`];
-    if (this.model) args.push(`--model=${this.model}`);
+    const model = modelFor(req, this.model, this.planModel);
+    if (model) args.push(`--model=${model}`);
     try {
       return await runCli(this.command, args, { cwd: agentHome(), timeoutMs: req.timeoutMs ?? this.timeoutMs });
     } finally {

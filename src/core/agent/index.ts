@@ -52,8 +52,8 @@ export type Provider = "claude" | "codex" | "copilot" | "sdk";
 export function adapterFor(id: Provider, s: Settings, model?: string, timeoutMs = s["agent.timeoutSec"] * 1000): Agent {
   switch (id) {
     case "claude": return new ClaudeCliAgent(s["agent.claudeCommand"], model ?? s["agent.model"], timeoutMs, model ? "" : s["agent.planModel"]);
-    case "codex": return new CodexCliAgent(s["agent.codexCommand"], model ?? s["agent.codexModel"], timeoutMs);
-    case "copilot": return new CopilotCliAgent(s["agent.copilotCommand"], model ?? s["agent.copilotModel"], timeoutMs);
+    case "codex": return new CodexCliAgent(s["agent.codexCommand"], model ?? s["agent.codexModel"], timeoutMs, model ? "" : s["agent.codexPlanModel"]);
+    case "copilot": return new CopilotCliAgent(s["agent.copilotCommand"], model ?? s["agent.copilotModel"], timeoutMs, model ? "" : s["agent.copilotPlanModel"]);
     case "sdk": return new SdkAgent(model ?? s["agent.model"], timeoutMs, model ? "" : s["agent.planModel"]);
   }
 }
@@ -74,7 +74,7 @@ function providers(s: Settings, timeoutMs: number) {
       label: "Codex CLI",
       available: () => hasCommand(s["agent.codexCommand"]),
       make: () => adapterFor("codex", s, undefined, timeoutMs),
-      detail: `${s["agent.codexCommand"]} exec, read-only sandbox, model ${s["agent.codexModel"] || "CLI default"}, your codex login`,
+      detail: `${s["agent.codexCommand"]} exec, read-only sandbox, model ${s["agent.codexModel"] || "CLI default"}${s["agent.codexPlanModel"] ? `, plans with ${s["agent.codexPlanModel"]}` : ""}, your codex login`,
       missing: `"${s["agent.codexCommand"]}" not found. Install it (npm i -g @openai/codex) and run "codex login".`,
     },
     {
@@ -82,7 +82,7 @@ function providers(s: Settings, timeoutMs: number) {
       label: "GitHub Copilot CLI",
       available: () => hasCommand(s["agent.copilotCommand"]),
       make: () => adapterFor("copilot", s, undefined, timeoutMs),
-      detail: `${s["agent.copilotCommand"]} -p, read tool only, model ${s["agent.copilotModel"] || "CLI default"}, your GitHub login`,
+      detail: `${s["agent.copilotCommand"]} -p, read tool only, model ${s["agent.copilotModel"] || "CLI default"}${s["agent.copilotPlanModel"] ? `, plans with ${s["agent.copilotPlanModel"]}` : ""}, your GitHub login`,
       missing: `"${s["agent.copilotCommand"]}" not found. Install it (npm i -g @github/copilot) and log in once.`,
     },
     {

@@ -358,8 +358,12 @@ export interface Settings {
   "agent.codexCommand": string;
   /** Empty = the CLI's own default model. */
   "agent.codexModel": string;
+  /** Plan calls on Codex; empty = the writer model plans too. */
+  "agent.codexPlanModel": string;
   "agent.copilotCommand": string;
   "agent.copilotModel": string;
+  /** Plan calls on Copilot; empty = the writer model plans too. */
+  "agent.copilotPlanModel": string;
   "agent.timeoutSec": number;
   /** Use a backend's own structured output where it has one and the task allows it (.claude/sessions/cognitune/design/structured-output.md). */
   "agent.structured": boolean;
