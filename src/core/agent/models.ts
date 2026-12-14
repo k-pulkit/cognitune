@@ -3,20 +3,30 @@ import type { ModelList, ModelOption, ModelProvider, Settings } from "../types.j
 import { agentHome, runCli } from "./cli.js";
 import { adapterFor } from "./index.js";
 
-/** Copilot has no command that lists its models (only the interactive /model): common ids, `auto` first. */
+/**
+ * Copilot has no command that lists its models (only the interactive /model): its picker's models, in its order,
+ * `auto` first. Every id here was accepted by `copilot --model <id>` on 2026-12-13 (Copilot CLI 1.0.125).
+ * Fusion's High and Max tiers have no id of their own: they are picked inside Copilot.
+ */
 export const COPILOT_MODELS: ModelOption[] = [
   { id: "auto", label: "Let Copilot pick" },
-  { id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" },
-  { id: "gpt-5.6-luna", label: "GPT-5.6 Luna (Copilot's default)" },
+  { id: "fusion", label: "Copilot Fusion (picks or combines models)" },
   { id: "mai-code-2", label: "MAI Code 2" },
   { id: "mai-code-2-flash", label: "MAI Code 2 Flash" },
-  { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
-  { id: "gpt-6-luna", label: "GPT-6 Luna" },
-  { id: "gpt-5.3-codex", label: "GPT-5.3-Codex" },
-  { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
+  { id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" },
   { id: "claude-haiku-5.5", label: "Claude Haiku 5.5" },
   { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+  { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
+  { id: "gpt-6-luna", label: "GPT-6 Luna" },
   { id: "grok-4.7", label: "Grok 4.7" },
+  { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
+  { id: "gpt-5.3-codex", label: "GPT-5.3-Codex" },
+  { id: "gpt-5.6-luna", label: "GPT-5.6 Luna" },
+  { id: "claude-haiku-4.5", label: "Claude Haiku 4.5 (retiring)" },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (retiring)" },
+  { id: "grok-4.6", label: "Grok 4.6 (retiring)" },
+  { id: "kimi-k3", label: "Kimi K3 (retiring)" },
+  { id: "mai-code-1.1-flash", label: "MAI-Code-1.1-Flash (retiring)" },
 ];
 
 /** Claude Code takes these aliases for the latest of each model, or a full model name. */

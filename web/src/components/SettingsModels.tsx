@@ -11,7 +11,7 @@ const SOURCE: Record<ModelList["source"], string> = {
   cli: "from the CLI",
   api: "from the API",
   aliases: "Claude Code aliases",
-  suggested: "suggested; type any id Copilot accepts",
+  suggested: "from Copilot's picker; type any other id Copilot accepts",
 };
 
 type TestResult = { ok: true } | { ok: false; error: string };
