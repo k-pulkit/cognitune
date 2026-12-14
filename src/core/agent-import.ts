@@ -100,6 +100,7 @@ export function lensImport(store: Store, project: Project, req: LensImport): Len
     concepts,
     intuition: str(raw.intuition, 12_000),
     deepDives,
+    verdict: str(raw.verdict, 4000) || undefined,
     gotchas: strs(raw.gotchas, 400, 12),
     alsoNoticed: strs(raw.alsoNoticed, 600, 6),
     nextSteps,
@@ -125,7 +126,7 @@ export function lensExport(project: Project, l: Lens) {
     intuition: l.intuition || undefined,
     concepts: l.concepts.map((c) => ({ ...c, file: rel(c.file) })),
     deepDives: l.deepDives.map((d) => ({ title: d.title, file: rel(d.file), startLine: d.startLine, endLine: d.endLine, line: d.line, body: d.body, pitfall: d.pitfall, check: d.check })),
-    gotchas: l.gotchas, nextSteps: l.nextSteps?.map((n) => ({ ...n, file: rel(n.file) })),
+    verdict: l.verdict, gotchas: l.gotchas, nextSteps: l.nextSteps?.map((n) => ({ ...n, file: rel(n.file) })),
     files: l.files.map((f) => ws.rel(f)),
   };
 }

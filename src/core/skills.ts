@@ -2,8 +2,8 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmS
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { jsonSchema, renderShape } from "./model.js";
-import { guideRules } from "./prompts.js";
-import { guide } from "./tasks.js";
+import { guideRules, lensSystem } from "./prompts.js";
+import { guide, lens } from "./tasks.js";
 import type { SkillScope, SkillStatus } from "./types.js";
 
 export type { SkillScope, SkillStatus };
@@ -25,6 +25,7 @@ export interface SkillDef {
 /** Every skill cognitune installs, in the order Settings shows them. */
 export const SKILLS: SkillDef[] = [
   { name: SKILL_NAME, what: "Guides: notes under the lines of code it wrote or changed", text: (v, c) => skillText(v, c) },
+  { name: "cognitune-lens", what: "Lenses: an explanation it gave you, kept as a lesson tied to the code", text: (v, c) => lensSkillText(v, c) },
 ];
 
 export const skillDef = (name: string): SkillDef => {
@@ -181,6 +182,72 @@ Optional top-level fields besides these: \`files\` (default: the files your note
 
 \`\`\`
 ${renderShape(jsonSchema(guide("files")))}
+\`\`\`
+`;
+}
+
+/** The cognitune-lens SKILL.md: when an explanation is worth keeping, the lens rules the model gets, and the JSON shape. */
+export function lensSkillText(version: string, command: string): string {
+  return `---
+name: cognitune-lens
+description: Save an explanation of this project's code into cognitune as a lens - a short lesson tied to the files and lines it explains - with one command. Use when the user asks you to explain how some code works ("explain X", "how does Y work", "walk me through Z") or when you explained a concept in this code that is worth keeping, and when asked to "save this as a lens" or "put this in cognitune".
+---
+<!-- cognitune-skill-version: ${version} (installed by cognitune; Settings > Agent skills updates it) -->
+
+# cognitune lens
+
+An explanation you give in chat is gone once the chat scrolls away. A lens keeps it in cognitune, next to the
+code it explains: the user can reread it, quiz themselves on it, and see when the code changes under it.
+cognitune checks every file and line you cite; it calls no model of its own.
+
+## When
+
+- The user asked you to explain how some code in this project works: answer in chat as usual, then save it.
+- While working, you explained an idea the user will need again (why this cache is keyed this way, how the
+  retries back off): offer to save it, and save it on a yes.
+- Not for general knowledge with no code in this project ("what is a WeakMap"): a lens explains this
+  project's code. If the idea shows up here, explain it through the place it is used.
+
+## Steps
+
+1. Read the files with line numbers. Write every path relative to the folder you run the command in.
+2. Write the JSON (shape below) to a file, for example \`/tmp/cognitune-lens-<topic>.json\`. Set \`question\` to
+   what the user asked, in their words. Every deep dive names its \`file\` and the lines it explains
+   (\`startLine\`, \`endLine\`, 3-25 lines); the page shows those lines next to your text.
+3. Find out which cognitune project it goes into: ask the user unless they said, or unless only one open
+   project holds this folder. Then run, from the project folder:
+
+   \`\`\`
+   "${command}" lens import /tmp/cognitune-lens-<topic>.json [--project <id or folder>]
+   \`\`\`
+
+4. It prints the project and a link: give both to the user. Other answers:
+   - "fix these and send the lens again": fix each named line or file and run the same command again.
+   - "more than one open project holds this folder": ask the user which, by the quoted names it lists,
+     then add \`--project <id>\`.
+   - "cognitune is not running": ask the user to start it, then run the same command again.
+
+## Change or remove a lens
+
+- \`"${command}" lens list\` shows the project's lenses (yours are marked "by an agent").
+- \`"${command}" lens show <id> > /tmp/cognitune-lens-<topic>.json\` prints one in the shape below; edit it, then
+  \`"${command}" lens import <file> --update <id>\` replaces it (it stays on the user's shelf).
+- \`"${command}" lens delete <id>\` moves it to the cognitune archive. Only when the user asks.
+
+## How to write it
+
+These are the rules cognitune gives its own model. "The input" and "the numbers before |" mean the files and
+line numbers as you read them. Keep it as short as the question allows: a lens is read in a few minutes.
+
+${lensSystem("standard")}
+
+## JSON shape
+
+Besides these: \`question\` (the question it answers; default: the title) and \`files\` (default: the files the
+deep dives and concepts cite).
+
+\`\`\`
+${renderShape(jsonSchema(lens()))}
 \`\`\`
 `;
 }

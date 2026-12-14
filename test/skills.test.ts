@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installSkill, launcherPath, removeSkill, skillArchive, skillPath, skillPaths, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
+import { installSkill, lensSkillText, launcherPath, removeSkill, skillArchive, skillPath, skillPaths, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
 import { items, prune, usage } from "../src/core/storage.js";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
@@ -15,6 +15,25 @@ describe("cognitune-guide skill", () => {
     expect(t).toContain('"/h/bin/cognitune" guide import /tmp/cognitune-guide-<topic>.json [--project <id or folder>]');
     expect(t).toContain("The guide is a set of short notes");
     expect(t).toContain('"notes": [');
+  });
+
+  it("lens skill text: when, the command, the model's lens rules and the reply shape", () => {
+    const t = lensSkillText("1.2.3", "/h/bin/cognitune");
+    expect(t).toMatch(/^---\nname: cognitune-lens\n/);
+    expect(t).toContain("cognitune-skill-version: 1.2.3");
+    expect(t).toContain('"/h/bin/cognitune" lens import /tmp/cognitune-lens-<topic>.json [--project <id or folder>]');
+    expect(t).toContain("Lead with the mental model");
+    expect(t).toContain('"deepDives": [{');
+  });
+
+  it("each skill installs and removes on its own folder", () => {
+    const root = mkdtempSync(join(tmpdir(), "cognitune-skill-"));
+    installSkill("cognitune-lens", "project", { version: "1.0.0", command: "c", root });
+    expect(skillStatus("cognitune-lens", "project", "1.0.0", root)).toMatchObject({ installed: true, current: true });
+    expect(skillStatus("cognitune-guide", "project", "1.0.0", root).installed).toBe(false);
+    expect(readFileSync(skillPath("cognitune-lens", "project", root), "utf8")).toContain("name: cognitune-lens");
+    removeSkill("cognitune-lens", "project", { version: "1.0.0", archiveDir: join(root, "archive"), root });
+    expect(skillStatus("cognitune-lens", "project", "1.0.0", root).installed).toBe(false);
   });
 
   it("install, out of date after an upgrade, update, remove to the archive", () => {
@@ -55,7 +74,9 @@ describe("cognitune-guide skill", () => {
     const api = createApi(store);
     const call = async (method: string, path: string) => (await api.request(path, { method })).json() as Promise<Record<string, unknown>>;
     const status = await call("GET", `/skills?project=${p.id}`);
-    expect((status.skills as { scope: string }[]).map((s) => s.scope)).toEqual(["user", "project"]);
+    expect((status.skills as { name: string; scope: string }[]).map((s) => `${s.name}:${s.scope}`)).toEqual(
+      ["cognitune-guide:user", "cognitune-guide:project", "cognitune-lens:user", "cognitune-lens:project"],
+    );
     expect(await call("PUT", `/skills/project?project=${p.id}`)).toMatchObject({ installed: true, current: true });
     expect(existsSync(skillPath("cognitune-guide", "project", root))).toBe(true);
     expect(await call("DELETE", `/skills/project?project=${p.id}`)).toMatchObject({ installed: false });
