@@ -57,6 +57,9 @@ export function runCli(
       if (code === 0 || (opts.keepFailedOutput && out.trim())) resolve(out);
       else reject(new Error(`${command} exited ${code}: ${(err || out).trim().slice(-600)}`));
     });
+    // A CLI may exit without reading its input (an error at start-up): the write then fails with EPIPE, which must
+    // not become an unhandled error. The exit code and stderr still say what went wrong.
+    child.stdin.on("error", () => {});
     child.stdin.end(opts.stdin ?? "");
   });
 }

@@ -90,3 +90,11 @@ describe("Codex structured replies", () => {
     expect(new CodexCliAgent(fake("codex-old", `echo "  --json"`), "", 1000).canEnforceSchemas()).toBe(false);
   });
 });
+
+describe("runCli", () => {
+  it("a CLI that exits without reading its input is a normal failure, not an unhandled EPIPE", async () => {
+    const { runCli } = await import("../src/core/agent/cli.js");
+    const big = "x".repeat(4_000_000);
+    await expect(runCli("sh", ["-c", "echo boom >&2; exit 3"], { cwd: dir, stdin: big, timeoutMs: 10_000 })).rejects.toThrow(/exited 3: boom/);
+  });
+});
