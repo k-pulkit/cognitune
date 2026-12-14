@@ -117,3 +117,9 @@
 - [2026-12-13 21:40] code: Phase 10/Step 4 [quick] done: Help, README and CHANGELOG (Unreleased) lines for the model pickers; typecheck clean; mode loop; bug check: none.
 - [2026-12-13 21:45] note: Phase 10 review done inline (no subagent, mode loop) over v0.12.4..HEAD: no bug found; no personal paths in the diff; the local build of a71a174..2ef6581 is installed in VS Code (still labelled 0.12.4).
 - [2026-12-13 21:18] bugfix: (user report) Settings model fields showed one row (the datalist filtered by the saved value) in an unthemed list; a themed dropdown now opens whole, ticks the current model; smoke 121/121; commit 9b1c646.
+- [2026-12-13 21:23] plan: Phase 11 approved: 3 steps (2 build, 1 quick) for Codex and Copilot plan models and Codex structured replies; the chat proposal stands as the design approval.
+- [2026-12-13 21:25] decision: (user) Settings > Model gets a tab per backend for its command, writer and planning model; shared settings stay below; folded into Phase 11 Step 1.
+- [2026-12-13 21:27] code: Phase 11/Step 1 [build] done: Codex and Copilot plan models, Settings tab per backend; 3/3 new tests, smoke 123/123; mode loop; bug check: none.
+- [2026-12-13 21:32] code: Phase 11/Step 2 [build] done: Codex structured replies via strict --output-schema; 7/7 new tests, real Codex run 5/5 calls with schema; mode loop; bug check: none.
+- [2026-12-13 21:33] code: Phase 11/Step 3 [quick] done: Settings hints, Help, README, CHANGELOG for plan models, backend tabs and Codex structured replies; typecheck clean; mode loop; bug check: none.
+- [2026-12-13 21:33] note: Phase 11 review done inline (no subagent, mode loop) over v0.12.4..HEAD: no bug found, no personal paths; build installed in VS Code.

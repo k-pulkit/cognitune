@@ -46,6 +46,19 @@ CLI backend.
   for a value not in the list a muted "not in the list" hint. A fetch error shows as one muted line.
 - The list is fetched when Settings opens a backend's section, not on every keystroke.
 
+## Plan models
+
+Plan calls (`role: "plan"`) go to a planning model when one is set; empty = the writer model plans too.
+
+| Backend | Writer | Planner |
+|---|---|---|
+| Claude Code, API key | `agent.model` | `agent.planModel` |
+| Codex | `agent.codexModel` | `agent.codexPlanModel` |
+| Copilot | `agent.copilotModel` | `agent.copilotPlanModel` |
+
+Each adapter picks with `modelFor(req, model, planModel)`. Settings shows a planning picker under each backend's
+writer, fed by the same list. A Test call (`adapterFor` with a model) uses only that model.
+
 ## Tests
 
 - `listModels` with a fake codex command printing a catalog → visible models in priority order; printing junk →

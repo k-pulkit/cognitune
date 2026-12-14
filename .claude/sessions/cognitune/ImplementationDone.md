@@ -1205,3 +1205,27 @@ function ModelInput(p: { provider: ModelProvider; value: string; onChange(v: str
 - Tests: smoke 121/121 (3 new checks); unit suite unchanged (4 macOS-only failures); typecheck clean.
 - Bug check (reread): no issue found. The Copilot hint text changed to point at Test.
 - Commit 8580abc: `web/src/components/SettingsModels.tsx:20` `ModelInput`; `web/src/pages/Settings.tsx:122` `claudeList`.
+
+## 2026-12-13 — Phase 11 / Step 1 [build] — Plan models for Codex and Copilot, backend tabs
+Repo: .
+Status: REVIEW, last batch committed (mode loop; the approved chat proposal was the SPEC)
+
+### SPEC
+1. Setting names? → `agent.codexPlanModel`, `agent.copilotPlanModel`, empty = the writer plans. (agent, mode loop)
+2. Settings layout? → (user) a tab per backend: command, writer, planning model; shared settings under "All backends"; opens on the backend in use. 
+
+### BUILD notes
+- Adapters pick with `modelFor`; `adapterFor(..., model)` (Test) clears the plan model.
+- `BackendSettings` in `web/src/components/SettingsModels.tsx`; the API key tab shares `agent.model`/`agent.planModel` with Claude Code and says so.
+- Tests: test/planModels.test.ts 3/3; smoke 123/123; unit suite 208 pass, the same 4 macOS-only failures.
+- Bug check (reread): none. Commit 7fd10ee.
+
+## 2026-12-13 — Phase 11 / Step 2 [build] — Codex structured replies
+Repo: .
+Status: REVIEW, last batch committed (mode loop; design: design/structured-replies.md)
+
+### BUILD notes
+- `src/core/agent/strict.ts`: `strictSchema` (optional → required + `anyOf [x, null]`, `additionalProperties: false`; a map → null), `stripNulls`.
+- `src/core/agent/codex.ts`: `canEnforceSchemas` from `exec --help`; schema file per call; refused schema → `NativeOutputError`.
+- Real check: Codex lens + light guide on the demo through an argument-logging wrapper: 5/5 calls carried `--output-schema`, 0 refused, 6-note guide.
+- Tests: test/strict.test.ts 7/7; unit suite unchanged otherwise. Bug check (reread): none. Commit 6a4cc0f.
