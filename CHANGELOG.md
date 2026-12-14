@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.2 (2026-12-14)
+
+- **Refresh shows what it did**: the model list's refresh says "refreshing…" ("asking Copilot…" on the Copilot
+  tab) while it runs, then "updated" with how many models are new or gone, or why it failed. The fetched line
+  now gives the time, so a refresh that worked changes it.
+- **Settings shows the running version** at the bottom, so an older cognitune left running by another VS Code
+  window is easy to spot.
+
 ## 0.13.1 (2026-12-14)
 
 - **Copilot's model list comes from Copilot**: cognitune asks Copilot for the ids its `--model` takes, as JSON

@@ -15,11 +15,23 @@ const SOURCE: Record<ModelList["source"], string> = {
   asked: "as Copilot listed them; Test checks one",
 };
 
-/** "today", "yesterday" or the date: how old a kept list is. */
+/** "today 14:32", "yesterday 09:05" or the date: how old a kept list is (the time shows a refresh landed). */
 function fetchedOn(iso: string): string {
   const d = new Date(iso);
   const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
-  return days <= 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return days <= 0 ? `today ${time}` : days === 1 ? `yesterday ${time}` : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** What a refresh changed, for the line after it: "32 models, 2 new, 1 gone" or "no change". */
+function refreshNote(before: ModelList | undefined, after: ModelList): string {
+  if (after.error) return `failed: ${after.error}`;
+  const old = new Set((before?.models ?? []).map((m) => m.id));
+  const now = new Set(after.models.map((m) => m.id));
+  const added = [...now].filter((id) => !old.has(id)).length;
+  const gone = [...old].filter((id) => !now.has(id)).length;
+  const change = [added && `${added} new`, gone && `${gone} gone`].filter(Boolean).join(", ");
+  return `updated: ${change || "no change"}`;
 }
 
 type TestResult = { ok: true } | { ok: false; error: string };
@@ -33,6 +45,7 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
   const key = ["models", p.provider];
   const q = useQuery({ queryKey: key, queryFn: () => get<ModelList>(`/agent/models?provider=${p.provider}`), staleTime: Infinity });
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshed, setRefreshed] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<{ model: string; r: TestResult } | null>(null);
   const list = q.data;
@@ -64,8 +77,13 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
 
   const refresh = async () => {
     setRefreshing(true);
+    setRefreshed(null);
     try {
-      qc.setQueryData(key, await get<ModelList>(`/agent/models?provider=${p.provider}&refresh=1`));
+      const next = await get<ModelList>(`/agent/models?provider=${p.provider}&refresh=1`);
+      setRefreshed({ ok: !next.error, text: refreshNote(list, next) });
+      qc.setQueryData(key, next);
+    } catch (e) {
+      setRefreshed({ ok: false, text: `failed: ${e instanceof Error ? e.message : String(e)}` });
     } finally {
       setRefreshing(false);
     }
@@ -162,8 +180,14 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
         {list?.error && <span className="text-bad/80">· {list.error}</span>}
         {q.isError && <span className="text-bad/80">· could not load the list</span>}
         <button className="inline-flex items-center gap-1 hover:text-ink" onClick={refresh} disabled={refreshing} title="Fetch the list again">
-          <RefreshCw className={refreshing ? "h-3 w-3 animate-spin" : "h-3 w-3"} /> refresh
+          <RefreshCw className={refreshing ? "h-3 w-3 animate-spin" : "h-3 w-3"} />{" "}
+          {refreshing ? (p.provider === "copilot" ? "asking Copilot…" : "refreshing…") : "refresh"}
         </button>
+        {refreshed && !refreshing && (
+          <span data-model-refreshed className={refreshed.ok ? "text-good" : "text-bad/80"}>
+            {refreshed.text}
+          </span>
+        )}
         {tested && tested.model === value && (
           <span data-model-test className={tested.r.ok ? "text-good" : "text-bad/80"}>
             · {tested.r.ok ? `${tested.model} works` : tested.r.error}

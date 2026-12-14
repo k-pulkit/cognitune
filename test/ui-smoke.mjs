@@ -739,11 +739,17 @@ await shot("10-settings");
   ok(await tabs.locator('[data-model-input="copilot"]').first().getByRole("button", { name: "Test" }).count() === 1, "copilot gets a Test button");
   const cp = tabs.locator('[data-model-input="copilot"]').first();
   await cp.getByText(/as Copilot listed them/).waitFor();
+  ok(/^cognitune \d+\.\d+\.\d+/.test(await page.locator("[data-settings-version]").textContent()), "settings shows the running version");
   ok(await cp.locator("[data-model-fetched]").isVisible(), "the list says when it was fetched");
   await cp.locator("input").click();
   const groups = await cp.locator("[data-model-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-model-group")));
   ok(groups.join(",") === "Copilot,Anthropic,OpenAI", `copilot's models are grouped by provider (${groups.join(", ")})`);
   await page.keyboard.press("Escape");
+  await cp.getByRole("button", { name: /refresh/ }).click();
+  await cp.locator("[data-model-refreshed]").waitFor({ timeout: 30_000 });
+  const note = await cp.locator("[data-model-refreshed]").textContent();
+  ok(note === "updated: no change", `refresh says what it changed (${note})`);
+  ok(/today \d/.test(await cp.locator("[data-model-fetched]").textContent()), "the fetched line shows the time");
   ok(await page.locator('[data-model-input="claude"]').count() === 0, "only the open tab's fields show");
   await tabs.getByRole("button", { name: "Claude Code" }).click();
 }

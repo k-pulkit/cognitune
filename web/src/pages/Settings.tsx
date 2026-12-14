@@ -261,6 +261,8 @@ export function SettingsPage() {
           <JobsCard />
         </Section>
 
+        <VersionLine />
+
         {(dirty || save.error || save.isSuccess) && (
           <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-2 border-t border-line bg-bg/95 py-3 backdrop-blur" data-settings-save>
             {save.error && <div className="mr-auto"><ErrorNote error={(save.error as Error).message} /></div>}
@@ -273,5 +275,16 @@ export function SettingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The running server's version at the foot of Settings: an old server left running by another window shows here. */
+function VersionLine() {
+  const h = useQuery({ queryKey: ["health"], queryFn: () => get<{ version?: string }>("/health"), staleTime: 60_000 });
+  if (!h.data) return null;
+  return (
+    <p className="mt-8 text-center text-xs text-muted" data-settings-version>
+      cognitune {h.data.version ?? "unknown"}
+    </p>
   );
 }
