@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bot, ChevronDown, ChevronUp } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import type { SkillStatus } from "@core/types";
+import type { PathStatus, SkillStatus } from "@core/types";
 import { del, put } from "@/lib/api";
 import { GUIDE_SKILL, SKILL_HINT_KEY, useSkills } from "@/lib/skills";
 import { Button, ErrorNote } from "@/components/ui";
@@ -31,6 +31,10 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
     onSuccess: (_r, v) => {
       if (!v.remove && v.list.some((s) => s.name === GUIDE_SKILL)) localStorage.setItem(SKILL_HINT_KEY, "1");
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["skills"] }),
+  });
+  const pathAct = useMutation({
+    mutationFn: (remove: boolean) => (remove ? del<PathStatus>("/skills-path") : put<PathStatus>("/skills-path", {})),
     onSettled: () => qc.invalidateQueries({ queryKey: ["skills"] }),
   });
   if (!skills.data) return null;
@@ -81,6 +85,7 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
             <span>Works with</span>
             {agents.map(([a, name]) => <span key={a} className="inline-flex items-center gap-1.5"><span className="text-ink">{name}</span><Found on={available[a]} /></span>)}
           </div>
+          {skills.data.path?.supported && <PathLine p={skills.data.path} busy={pathAct.isPending} onChange={(remove) => pathAct.mutate(remove)} />}
           <table className="mt-3 w-full text-sm" data-skills-matrix>
             <thead>
               <tr className="text-left text-xs text-muted">
@@ -119,6 +124,31 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
 }
 
 const SKILLS_OPEN_KEY = "cognitune.skills-open";
+
+/**
+ * Whether an agent can run a plain `cognitune`. A full path outside the agent's folders is refused in a run with
+ * no one to approve it (Copilot), so installing a skill puts the launcher's folder on PATH.
+ */
+function PathLine({ p, busy, onChange }: { p: PathStatus; busy: boolean; onChange: (remove: boolean) => void }) {
+  const added = p.files.filter((f) => f.added).map((f) => f.file.replace(/^.*\//, "~/"));
+  const tone = p.inPath || added.length ? "bg-good" : "bg-warn";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted" data-skill-path={p.inPath ? "on" : added.length ? "added" : "off"}>
+      <span className={clsx("h-2 w-2 shrink-0 rounded-full", tone)} />
+      <span>
+        <span className="font-mono text-ink">cognitune</span> on PATH:{" "}
+        {p.inPath
+          ? "yes, agents run it by name"
+          : added.length
+            ? `added in ${added.join(", ")}; terminals and agents started from now on have it`
+            : "not yet (installing a skill adds it), so agents need the full path"}
+      </span>
+      {added.length > 0
+        ? <Button size="sm" variant="ghost" loading={busy} onClick={() => onChange(true)}>Remove from PATH</Button>
+        : !p.inPath && <Button size="sm" variant="ghost" loading={busy} onClick={() => onChange(false)}>Add to PATH</Button>}
+    </div>
+  );
+}
 
 function Found({ on }: { on?: boolean }) {
   return <span className={clsx("rounded-full px-1.5 text-[11.5px]", on ? "bg-good/12 text-good" : "bg-raised text-muted")}>{on ? "found" : "not found"}</span>;

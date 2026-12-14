@@ -790,6 +790,11 @@ if (!userSkill.path.startsWith((await import("node:os")).homedir())) {
   await page.getByRole("button", { name: "Install all for you" }).first().click();
   await page.waitForFunction((n) => document.querySelectorAll('[data-skill$=":user"] .bg-good').length === n, SKILL_COUNT);
   ok(true, "Install all installs every skill for you");
+  await page.locator('[data-skill-path="added"]').waitFor();
+  ok(true, "installing a skill puts cognitune on PATH, and settings says where");
+  await page.locator("[data-skill-path]").getByRole("button", { name: "Remove from PATH" }).click();
+  await page.locator('[data-skill-path="off"]').waitFor();
+  ok(true, "settings takes it off PATH again");
 } else console.log("skip: agent skills (the server uses the real home folder)");
 
 await browser.close();

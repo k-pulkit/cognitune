@@ -137,6 +137,8 @@ against the code and shows the guide inside the code in its Explore and Changes 
 
 ## Steps
 
+First check that \`command -v cognitune\` prints a path (see "Which cognitune" below).
+
 1. Pick the files: the ones you changed, or the ones the user named. Write every path relative to the
    folder you run the command in, whatever project \`--project\` names: cognitune maps them to it.
 2. Read each file with line numbers. A note's \`line\` is the number in the file as it is now.
@@ -145,32 +147,35 @@ against the code and shows the guide inside the code in its Explore and Changes 
    commit ids for both guide a commit range. The diff is taken in the git repo that holds the folder you
    run the command in (or \`"repo"\`, a folder path, inside the diff). Every file must be in that diff. Then \`line\` is the new
    file's number; give \`"side": "old"\` with the old number only for a deleted line.
-3. Write the JSON (shape below) to a file and keep it, for example \`/tmp/cognitune-guide-<topic>.json\`.
+3. Build the JSON (shape below). You send it on stdin, so no file is needed; if you keep one, keep it in the
+   project folder's ignored files or your own scratch folder, not in \`/tmp\` (an agent may not reach it).
 4. Find out which cognitune project it goes into: ask the user unless they said, or unless only one
    open project holds this folder (if you cannot ask, add \`--project <the project folder>\`). Then run,
    from the project folder:
 
    \`\`\`
-   "${command}" guide import /tmp/cognitune-guide-<topic>.json [--project <id or folder>]
+   cognitune guide import [--project <id or folder>] <<'JSON'
+   <the JSON>
+   JSON
    \`\`\`
 
 5. It prints the project it saved into and a link: give both to the user. Other answers:
    - "more than one open project holds this folder": it lists them; ask the user which, naming each by its
      quoted name and folder (what they see in cognitune), not its id; then add \`--project <id>\`.
-   - "fix these notes": fix each named note in the file and run the same command again.
+   - "fix these notes": fix each named note and run the same command again.
    - "cognitune is not running": see "Which cognitune" below.
 
 ${whichCognitune(command)}
 
 ## Change or remove a guide
 
-- \`"${command}" guide list\` shows the project's guides: id, title, notes, and whether the code changed since.
-- To update one (the code changed, or the user wants a note changed): \`"${command}" guide show <id> >
-  /tmp/cognitune-guide-<topic>.json\` prints it in the shape below, paths from your folder. Edit the file (lines
-  are the numbers in the files as they are now), then \`"${command}" guide import <file> --update <id>\`. It
+- \`cognitune guide list\` shows the project's guides: id, title, notes, and whether the code changed since.
+- To update one (the code changed, or the user wants a note changed): \`cognitune guide show <id>\` prints it
+  in the shape below, paths from your folder. Change it (lines are the numbers in the files as they are now)
+  and send it on stdin to \`cognitune guide import --update <id>\`. It
   replaces that guide; its lens and the user's questions move to the new one. Send every note, not only the
   changed ones.
-- \`"${command}" guide delete <id>\` moves a guide and its lens to the cognitune archive. Delete only when the
+- \`cognitune guide delete <id>\` moves a guide and its lens to the cognitune archive. Delete only when the
   user asks.
 
 If you also leave notes elsewhere (review cards, a session tool), do not copy them here: write these for a
@@ -234,8 +239,10 @@ cognitune checks every file and line you cite; it calls no model of its own.
 
 ## Steps
 
+First check that \`command -v cognitune\` prints a path (see "Which cognitune" below).
+
 1. Read the files with line numbers. Write every path relative to the folder you run the command in.
-2. Write the JSON (shape below) to a file, for example \`/tmp/cognitune-lens-<topic>.json\`. Set \`question\` to
+2. Build the JSON (shape below); you send it on stdin, so no file is needed. Set \`question\` to
    what the user asked, in their words. Every deep dive names its \`file\` and the lines it explains
    (\`startLine\`, \`endLine\`, 3-25 lines; or one \`line\`); the page shows those lines next to your text. Check
    the file's length (\`wc -l\`) before you cite its last lines: a line past the end is refused.
@@ -244,7 +251,9 @@ cognitune checks every file and line you cite; it calls no model of its own.
    project folder:
 
    \`\`\`
-   "${command}" lens import /tmp/cognitune-lens-<topic>.json [--project <id or folder>]
+   cognitune lens import [--project <id or folder>] <<'JSON'
+   <the JSON>
+   JSON
    \`\`\`
 
 4. It prints the project and a link: give both to the user. Other answers:
@@ -257,10 +266,10 @@ ${whichCognitune(command)}
 
 ## Change or remove a lens
 
-- \`"${command}" lens list\` shows the project's lenses (yours are marked "by an agent").
-- \`"${command}" lens show <id> > /tmp/cognitune-lens-<topic>.json\` prints one in the shape below; edit it, then
-  \`"${command}" lens import <file> --update <id>\` replaces it (it stays on the user's shelf).
-- \`"${command}" lens delete <id>\` moves it to the cognitune archive. Only when the user asks.
+- \`cognitune lens list\` shows the project's lenses (yours are marked "by an agent").
+- \`cognitune lens show <id>\` prints one in the shape below; change it and send it on stdin to
+  \`cognitune lens import --update <id>\`, which replaces it (it stays on the user's shelf).
+- \`cognitune lens delete <id>\` moves it to the cognitune archive. Only when the user asks.
 
 ## How to write it
 
@@ -317,7 +326,9 @@ sticks. You write the cards; cognitune checks any file and line you cite and cal
 
 ## Steps
 
-1. Write the JSON to a file, for example \`/tmp/cognitune-cards-<topic>.json\`:
+First check that \`command -v cognitune\` prints a path (see "Which cognitune" below).
+
+1. Build the JSON (you send it on stdin, so no file is needed):
 
    \`\`\`
    {"cards": [
@@ -332,7 +343,9 @@ sticks. You write the cards; cognitune checks any file and line you cite and cal
    project folder:
 
    \`\`\`
-   "${command}" cards import /tmp/cognitune-cards-<topic>.json [--project <id or folder>]
+   cognitune cards import [--project <id or folder>] <<'JSON'
+   <the JSON>
+   JSON
    \`\`\`
 
 3. It says how many cards it added and which it skipped (the user already has a card with that front on that
@@ -355,11 +368,16 @@ ${whichCognitune(command)}
 function whichCognitune(command: string): string {
   return `## Which cognitune
 
+Run it by name, \`cognitune\`: installing this skill put it on the user's PATH. Check once with
+\`command -v cognitune\`. If that prints nothing (a shell started before the install), use the full path
+\`"${command}"\` in its place in every command of this skill; if your tools refuse to run a program outside your folders,
+ask the user to open a new terminal (or restart you) so \`cognitune\` is found, rather than retrying.
+
 The command finds the running cognitune itself: the one started last, else another running one that has
 this folder open. Do not look for its port yourself (no curl, lsof or guessed ports), and do not call its
 HTTP API: use the command.
 
-- "cognitune is not running": run \`"${command}" status\`. It lists the running cognitune servers with their
+- "cognitune is not running": run \`cognitune status\`. It lists the running cognitune servers with their
   port and open projects. If one has this project open, run the same command again with \`--port <n>\`.
   If none runs, ask the user to start cognitune (from VS Code, or \`cognitune\` in the project folder),
   then run the same command again.

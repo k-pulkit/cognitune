@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Your agent runs a plain `cognitune`**: installing a skill adds cognitune's launcher folder to your PATH, with
+  one marked block in your shell's startup file (`~/.zshrc` for zsh). Settings > Agent skills shows whether it
+  is found and can remove it. An agent that may only run commands inside its own folders, such as Copilot
+  with nobody to approve, now runs it without extra flags.
+- **The skills send their JSON on stdin**, so an agent writes no file outside the project, and they check
+  `command -v cognitune` first, with the launcher's full path as the fallback.
+
 ## 0.13.0 (2026-12-13)
 
 - **Your agent writes lenses and cards too**: two new skills next to `cognitune-guide`, each installed on its

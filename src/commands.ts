@@ -4,6 +4,7 @@ import { relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { mapCardPaths, mapLensPaths } from "./core/agent-import.js";
 import { liveServers } from "./core/servers.js";
+import { addToPath } from "./core/path-setup.js";
 import { installSkill, launcherPath, removeSkill, skillArchive, skillDef, SKILLS, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
 import { defaultPort, VERSION } from "./core/meta.js";
@@ -327,6 +328,10 @@ function skills(args: string[], cwd: string): number {
   const home = new Store().home;
   // Normally each server start writes the launcher; before the first start, this cli and the default port.
   if (action === "install" && !existsSync(launcherPath(home))) writeLauncher(home, defaultPort());
+  if (action === "install") {
+    const p = addToPath(home);
+    if (p.supported) console.log(p.inPath ? `cognitune is on your PATH (${p.bin})` : `added ${p.bin} to your PATH in ${p.files.map((f) => f.file).join(", ")}: open a new terminal, then \`command -v cognitune\` finds it`);
+  }
   for (const d of wanted) {
     if (action === "status") show(skillStatus(d.name, scope, VERSION, root));
     else if (action === "install") show(installSkill(d.name, scope, { version: VERSION, command: launcherPath(home), root }));

@@ -713,7 +713,16 @@ export interface StorageUsage {
 /** The cognitune-guide skill for coding agents (see core/skills.ts), for the user or one project. */
 export type SkillScope = "user" | "project";
 export interface SkillStatus { name: string; what: string; scope: SkillScope; path: string; paths: string[]; installed: boolean; version?: string; current: boolean }
-export interface SkillsRead { version: string; skills: SkillStatus[] }
+/** Whether a plain `cognitune` runs the agent launcher: its folder on PATH, through the shell's startup files. */
+export interface PathStatus {
+  supported: boolean;
+  /** `<cognitune home>/bin`. */
+  bin: string;
+  /** In this server's own PATH (a terminal opened after the change has it too). */
+  inPath: boolean;
+  files: { file: string; added: boolean }[];
+}
+export interface SkillsRead { version: string; skills: SkillStatus[]; path?: PathStatus }
 
 /** A backend whose models Settings can list. */
 export const MODEL_PROVIDERS = ["claude", "codex", "copilot", "sdk"] as const;

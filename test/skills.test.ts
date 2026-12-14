@@ -12,18 +12,22 @@ describe("cognitune-guide skill", () => {
     const t = skillText("1.2.3", "/h/bin/cognitune");
     expect(t).toMatch(/^---\nname: cognitune-guide\n/);
     expect(t).toContain("cognitune-skill-version: 1.2.3");
-    expect(t).toContain('"/h/bin/cognitune" guide import /tmp/cognitune-guide-<topic>.json [--project <id or folder>]');
+    expect(t).toContain("cognitune guide import [--project <id or folder>] <<'JSON'");
+    expect(t).toContain('`"/h/bin/cognitune"` in its place');
     expect(t).toContain("The guide is a set of short notes");
     expect(t).toContain('"notes": [');
     expect(t).toContain("## When the code spans files");
-    expect(t).toContain('"/h/bin/cognitune" status');
+    expect(t).toContain("command -v cognitune");
+    expect(t).toContain("cognitune guide import [--project <id or folder>] <<'JSON'");
+    expect(t).not.toContain("/tmp/cognitune-");
   });
 
   it("lens skill text: when, the command, the model's lens rules and the reply shape", () => {
     const t = lensSkillText("1.2.3", "/h/bin/cognitune");
     expect(t).toMatch(/^---\nname: cognitune-lens\n/);
     expect(t).toContain("cognitune-skill-version: 1.2.3");
-    expect(t).toContain('"/h/bin/cognitune" lens import /tmp/cognitune-lens-<topic>.json [--project <id or folder>]');
+    expect(t).toContain("cognitune lens import [--project <id or folder>] <<'JSON'");
+    expect(t).toContain('`"/h/bin/cognitune"` in its place');
     expect(t).toContain("Lead with the mental model");
     expect(t).toContain('"deepDives": [{');
   });
@@ -32,7 +36,8 @@ describe("cognitune-guide skill", () => {
     const t = cardsSkillText("1.2.3", "/h/bin/cognitune");
     expect(t).toMatch(/^---\nname: cognitune-cards\n/);
     expect(t).toContain("cognitune-skill-version: 1.2.3");
-    expect(t).toContain('"/h/bin/cognitune" cards import /tmp/cognitune-cards-<topic>.json [--project <id or folder>]');
+    expect(t).toContain("cognitune cards import [--project <id or folder>] <<'JSON'");
+    expect(t).toContain('`"/h/bin/cognitune"` in its place');
     expect(t).toContain("One idea per card");
   });
 
