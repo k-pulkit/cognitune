@@ -110,3 +110,4 @@
 - [2026-12-13 20:48] decision: (agent, user: "your picks") Copilot gets auto, free text and a Test call; model lists kept until restart; a typed model not in the list is allowed with a hint.
 - [2026-12-13 20:55] decision: (user) keep ef467f0 (Copilot model suggestions in Settings, from another session); Step 3 builds the Copilot picker on top of it.
 - [2026-12-13 20:58] code: Phase 10/Step 1 [build] done: repos inside a non-git folder listed by their own git, .claude/worktrees skipped, cut trees say so; 3/3 new tests, suite unchanged (4 macOS-only failures pre-exist); mode loop; bug check: none.
+- [2026-12-13 21:05] note: Release 0.12.4 (tree fix for folders of repos, Copilot model suggestions from ef467f0).

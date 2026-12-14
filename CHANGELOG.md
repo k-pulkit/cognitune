@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.4 (2026-12-13)
+
+- **Every repo shows in a folder of repos**: opening a folder that is not a git repo but holds several now lists
+  each repo through its own git, so its .gitignore holds. Before, one repo's `.claude/worktrees` copies could fill
+  the 20,000-file limit and hide every repo after it. A tree that still reaches the limit now says so.
+- **Copilot model suggestions**: Settings > Model offers common Copilot model ids for the Copilot model field;
+  you can still type any other.
+
 ## 0.12.3 (2026-12-13)
 
 - **README**: the Guide, your agent's guide, Library and Around the app rows, the `guide` and `skills` commands,
