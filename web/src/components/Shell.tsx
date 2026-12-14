@@ -111,7 +111,7 @@ export function Shell() {
           {pid && <NavItem to="/" end icon={<FolderGit2 className="h-6 w-6" strokeWidth={1.5} />} label="Projects" />}
           <NavItem to="/help" icon={<HelpCircle className="h-6 w-6" strokeWidth={1.5} />} label="Help" />
           <NavItem to={pid ? `/settings?project=${pid}` : "/settings"} icon={<Settings className="h-6 w-6" strokeWidth={1.5} />} label="Settings"
-            dot={skills.data?.skills.some((s) => s.installed && !s.current) ? "The cognitune-guide skill has an update" : undefined} />
+            dot={skills.data?.skills.some((s) => s.installed && !s.current) ? "An agent skill has an update" : undefined} />
         </aside>
         <main className="min-w-0 flex-1">
           <Outlet />

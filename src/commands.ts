@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { installSkill, launcherPath, removeSkill, skillArchive, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
+import { installSkill, launcherPath, removeSkill, skillArchive, SKILLS, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
 import { defaultPort, VERSION } from "./core/meta.js";
 
@@ -16,9 +16,11 @@ export const COMMANDS_HELP = `Commands:
                    The project's guides; one guide as import takes it (to edit and send back
                    with --update); delete moves a guide and its lens to the archive.
                    These need a running cognitune.
-  cognitune skills [status|install|remove] [--project]
-                   The cognitune-guide skill for Claude Code, for you (~/.claude/skills) or with
-                   --project for the current folder. Remove moves it to the cognitune archive.`;
+  cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
+                   The skills that let Claude Code, Codex and Copilot write guides, lenses and
+                   cards into cognitune, for you (~/.claude/skills, ~/.agents/skills) or with
+                   --project for the current folder. No --skill: all of them. Remove moves a
+                   skill to the cognitune archive.`;
 
 /** Runs a subcommand and resolves to its exit code, or undefined when argv is not one. */
 export function runCommand(argv: string[], cwd = process.cwd()): Promise<number> | undefined {
@@ -165,22 +167,28 @@ function gitRoot(dir: string): string | undefined {
 }
 
 function skills(args: string[], cwd: string): number {
-  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { project: { type: "boolean" } } });
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { project: { type: "boolean" }, skill: { type: "string" } } });
   const action = positionals[0] ?? "status";
   const scope = v.project ? "project" : "user";
   const root = scope === "project" ? cwd : undefined;
-  const show = (s: SkillStatus) => console.log(`${s.scope}: ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.paths.join("  ")}`);
-  if (action === "status") show(skillStatus(scope, VERSION, root));
-  else if (action === "install") {
-    // Normally each server start writes the launcher; before the first start, this cli and the default port.
-    const home = new Store().home;
-    if (!existsSync(launcherPath(home))) writeLauncher(home, defaultPort());
-    show(installSkill(scope, { version: VERSION, command: launcherPath(home), root }));
+  // --skill guide | lens | cards (or the full name); none means every skill.
+  const wanted = v.skill ? SKILLS.filter((d) => d.name === v.skill || d.name === `cognitune-${v.skill}`) : SKILLS;
+  if (!wanted.length) {
+    console.error(`unknown skill: ${v.skill} (${SKILLS.map((d) => d.name.replace(/^cognitune-/, "")).join(", ")})`);
+    return 2;
   }
-  else if (action === "remove") show(removeSkill(scope, { version: VERSION, archiveDir: skillArchive(new Store().home), root }));
-  else {
+  const show = (s: SkillStatus) => console.log(`${s.name} (${s.scope}): ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.paths.join("  ")}`);
+  if (!["status", "install", "remove"].includes(action)) {
     console.error(`unknown skills action: ${action} (status, install or remove)`);
     return 2;
+  }
+  const home = new Store().home;
+  // Normally each server start writes the launcher; before the first start, this cli and the default port.
+  if (action === "install" && !existsSync(launcherPath(home))) writeLauncher(home, defaultPort());
+  for (const d of wanted) {
+    if (action === "status") show(skillStatus(d.name, scope, VERSION, root));
+    else if (action === "install") show(installSkill(d.name, scope, { version: VERSION, command: launcherPath(home), root }));
+    else show(removeSkill(d.name, scope, { version: VERSION, archiveDir: skillArchive(home), root }));
   }
   return 0;
 }

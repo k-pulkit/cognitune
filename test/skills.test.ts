@@ -20,17 +20,17 @@ describe("cognitune-guide skill", () => {
   it("install, out of date after an upgrade, update, remove to the archive", () => {
     const root = mkdtempSync(join(tmpdir(), "cognitune-skill-"));
     const archiveDir = join(root, "archive");
-    expect(skillStatus("project", "1.0.0", root)).toMatchObject({ installed: false, current: false });
-    expect(installSkill("project", { version: "1.0.0", command: "cognitune", root })).toMatchObject({ installed: true, version: "1.0.0", current: true });
-    expect(skillPaths("project", root)).toEqual([".claude", ".agents"].map((f) => join(root, f, "skills", "cognitune-guide", "SKILL.md")));
-    expect(skillPaths("project", root).every((p) => existsSync(p))).toBe(true);
-    expect(skillStatus("project", "1.1.0", root)).toMatchObject({ installed: true, version: "1.0.0", current: false });
-    expect(installSkill("project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
+    expect(skillStatus("cognitune-guide", "project", "1.0.0", root)).toMatchObject({ installed: false, current: false });
+    expect(installSkill("cognitune-guide", "project", { version: "1.0.0", command: "cognitune", root })).toMatchObject({ installed: true, version: "1.0.0", current: true });
+    expect(skillPaths("cognitune-guide", "project", root)).toEqual([".claude", ".agents"].map((f) => join(root, f, "skills", "cognitune-guide", "SKILL.md")));
+    expect(skillPaths("cognitune-guide", "project", root).every((p) => existsSync(p))).toBe(true);
+    expect(skillStatus("cognitune-guide", "project", "1.1.0", root)).toMatchObject({ installed: true, version: "1.0.0", current: false });
+    expect(installSkill("cognitune-guide", "project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
     // An install from before the .agents copy: installed, but out of date until Update adds it.
-    renameSync(dirname(skillPaths("project", root)[1]), join(root, "gone"));
-    expect(skillStatus("project", "1.1.0", root)).toMatchObject({ installed: true, current: false });
-    expect(installSkill("project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
-    expect(removeSkill("project", { version: "1.1.0", archiveDir, root }).installed).toBe(false);
+    renameSync(dirname(skillPaths("cognitune-guide", "project", root)[1]), join(root, "gone"));
+    expect(skillStatus("cognitune-guide", "project", "1.1.0", root)).toMatchObject({ installed: true, current: false });
+    expect(installSkill("cognitune-guide", "project", { version: "1.1.0", command: "cognitune", root }).current).toBe(true);
+    expect(removeSkill("cognitune-guide", "project", { version: "1.1.0", archiveDir, root }).installed).toBe(false);
     const [moved, ...more] = readdirSync(archiveDir);
     expect(more).toEqual([]);
     for (const f of ["claude", "agents"]) expect(readFileSync(join(archiveDir, moved, f, "SKILL.md"), "utf8")).toContain("cognitune-skill-version: 1.1.0");
@@ -57,18 +57,21 @@ describe("cognitune-guide skill", () => {
     const status = await call("GET", `/skills?project=${p.id}`);
     expect((status.skills as { scope: string }[]).map((s) => s.scope)).toEqual(["user", "project"]);
     expect(await call("PUT", `/skills/project?project=${p.id}`)).toMatchObject({ installed: true, current: true });
-    expect(existsSync(skillPath("project", root))).toBe(true);
+    expect(existsSync(skillPath("cognitune-guide", "project", root))).toBe(true);
     expect(await call("DELETE", `/skills/project?project=${p.id}`)).toMatchObject({ installed: false });
     expect(readdirSync(join(store.home, "archive", "skills"))).toHaveLength(1);
     expect((await api.request("/skills/nope", { method: "PUT" })).status).toBe(400);
+    expect((await api.request(`/skills/project?project=${p.id}&skill=cognitune-nope`, { method: "PUT" })).status).toBe(400);
+    expect(await call("PUT", `/skills/project?project=${p.id}&skill=cognitune-guide`)).toMatchObject({ name: "cognitune-guide", installed: true });
+    expect((await call("GET", `/skills?project=${p.id}`)).skills).toEqual(expect.arrayContaining([expect.objectContaining({ name: "cognitune-guide", scope: "project", installed: true })]));
     expect((await api.request("/skills/project", { method: "PUT" })).status).toBe(400);
   });
 
   it("removed skills: their own Storage row and item, pruned once past the keep time", () => {
     const store = new Store(mkdtempSync(join(tmpdir(), "cognitune-home-")));
     const root = mkdtempSync(join(tmpdir(), "cognitune-proj-"));
-    installSkill("project", { version: "1.0.0", command: "c", root });
-    removeSkill("project", { version: "1.0.0", archiveDir: skillArchive(store.home), root });
+    installSkill("cognitune-guide", "project", { version: "1.0.0", command: "c", root });
+    removeSkill("cognitune-guide", "project", { version: "1.0.0", archiveDir: skillArchive(store.home), root });
     expect(usage(store).parts.map((x) => x.name)).toEqual(["removed skills"]);
     expect(items(store).map((x) => x.group)).toEqual(["removed skills"]);
     prune(store);

@@ -198,7 +198,7 @@ await shot("9-changes");
     await notes.first().waitFor({ timeout: 30000 });
     ok(await page.locator("[data-guide-summary]").getByText("Focus on the error paths").isVisible(), "the guide shows the steer it was made with");
     // The hint is for someone without the guide skill: with it installed (for you, in this machine's home), it stays hidden.
-    const skillInstalled = (await (await page.request.get(`${url}/api/skills?project=${pid}`)).json()).skills.some((s) => s.installed);
+    const skillInstalled = (await (await page.request.get(`${url}/api/skills?project=${pid}`)).json()).skills.some((s) => s.name === "cognitune-guide" && s.installed);
     if (!skillInstalled) {
       ok(await page.locator("[data-skill-hint]").isVisible(), "under the first guide: a hint that the coding agent can write guides");
       await page.locator("[data-skill-hint]").getByRole("button", { name: "Do not show again" }).click();
@@ -728,19 +728,24 @@ await page.waitForTimeout(900);
 ok(await page.locator('[data-settings-section="storage"]').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < 200; }), "a bookmark scrolls its section to the top");
 ok((await nav.getByRole("button", { name: "Storage" }).getAttribute("aria-current")) === "true", "the section in view is marked");
 
+const SKILL_COUNT = (await (await page.request.get(`${url}/api/skills`)).json()).skills.length;
 // Agent skills: install and remove for "you", only when the server's home is not this machine's real one.
 const userSkill = (await (await page.request.get(`${url}/api/skills`)).json()).skills[0];
 if (!userSkill.path.startsWith((await import("node:os")).homedir())) {
   await page.goto(`${url}/settings`);
-  const row = page.locator('[data-skill="user"]');
-  const statuses = page.locator('[data-skill-status="user"]');
-  ok((await statuses.count()) === 3, "each agent's row shows the install status");
-  await row.getByRole("button", { name: "Install" }).click();
-  await statuses.nth(2).getByText("installed", { exact: true }).waitFor();
-  ok(true, "settings installs the cognitune-guide skill");
-  await row.getByRole("button", { name: "Remove" }).click();
-  await statuses.first().getByText("not installed").waitFor();
+  const cellOf = (n) => page.locator(`[data-skill="cognitune-${n}:user"]`);
+  await cellOf("guide").waitFor();
+  const rows = await page.locator("[data-skill-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-skill-row")));
+  ok(rows.length === SKILL_COUNT && rows[0] === "cognitune-guide", `settings lists each agent skill on its own row (${rows.join(", ")})`);
+  await cellOf("guide").getByRole("button", { name: "Install" }).click();
+  await cellOf("guide").getByText("installed", { exact: true }).waitFor();
+  ok(!(await page.locator('[data-skill$=":user"]').getByText("installed", { exact: true }).count() > 1), "settings installs one skill on its own");
+  await cellOf("guide").getByRole("button", { name: "Remove" }).click();
+  await cellOf("guide").getByText("not installed").waitFor();
   ok(true, "settings removes it again");
+  await page.getByRole("button", { name: "Install all for you" }).first().click();
+  await page.waitForFunction((n) => document.querySelectorAll('[data-skill$=":user"] .bg-good').length === n, SKILL_COUNT);
+  ok(true, "Install all installs every skill for you");
 } else console.log("skip: agent skills (the server uses the real home folder)");
 
 await browser.close();

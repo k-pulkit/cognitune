@@ -9,10 +9,29 @@ import type { SkillScope, SkillStatus } from "./types.js";
 export type { SkillScope, SkillStatus };
 
 /**
- * The cognitune-guide skill: lets a coding agent write a guide itself and save it with
- * `cognitune guide import`. Installed for the user or for one project, in the folders Claude Code, Codex and Copilot read.
+ * Skills that let a coding agent write into cognitune itself: a guide (`guide import`), a lens (`lens import`),
+ * review cards (`cards import`). Each is installed on its own, for the user or for one project, in the folders
+ * Claude Code, Codex and Copilot read.
  */
 export const SKILL_NAME = "cognitune-guide";
+
+export interface SkillDef {
+  name: string;
+  /** What it lets the agent make, for Settings. */
+  what: string;
+  text: (version: string, command: string) => string;
+}
+
+/** Every skill cognitune installs, in the order Settings shows them. */
+export const SKILLS: SkillDef[] = [
+  { name: SKILL_NAME, what: "Guides: notes under the lines of code it wrote or changed", text: (v, c) => skillText(v, c) },
+];
+
+export const skillDef = (name: string): SkillDef => {
+  const d = SKILLS.find((x) => x.name === name);
+  if (!d) throw new Error(`no such skill: ${name}`);
+  return d;
+};
 
 /** The launcher the skill calls: `<cognitune home>/bin/cognitune`. */
 export const launcherPath = (home: string) => join(home, "bin", "cognitune");
@@ -47,36 +66,38 @@ const VERSION_MARK = /cognitune-skill-version: (\S+)/;
  */
 const FOLDERS = [".claude", ".agents"] as const;
 
-export const skillPaths = (scope: SkillScope, root?: string) => {
+export const skillPaths = (name: string, scope: SkillScope, root?: string) => {
   if (scope === "project" && !root) throw new Error("a project scope needs the project folder");
-  return FOLDERS.map((f) => join(scope === "user" ? homedir() : root!, f, "skills", SKILL_NAME, "SKILL.md"));
+  return FOLDERS.map((f) => join(scope === "user" ? homedir() : root!, f, "skills", name, "SKILL.md"));
 };
 
 /** The first copy: the one shown as the skill's path. */
-export const skillPath = (scope: SkillScope, root?: string) => skillPaths(scope, root)[0];
+export const skillPath = (name: string, scope: SkillScope, root?: string) => skillPaths(name, scope, root)[0];
 
 /** Installed if any copy is there; current only if every copy is there at this version (an Update adds a missing one). */
-export function skillStatus(scope: SkillScope, version: string, root?: string): SkillStatus {
-  const paths = skillPaths(scope, root);
+export function skillStatus(name: string, scope: SkillScope, version: string, root?: string): SkillStatus {
+  const paths = skillPaths(name, scope, root);
   const found = paths.filter((p) => existsSync(p)).map((p) => VERSION_MARK.exec(readFileSync(p, "utf8"))?.[1]);
-  if (!found.length) return { scope, path: paths[0], paths, installed: false, current: false };
-  return { scope, path: paths[0], paths, installed: true, version: found.find((v) => v !== version) ?? found[0], current: found.length === paths.length && found.every((v) => v === version) };
+  const base = { name, what: skillDef(name).what, scope, path: paths[0], paths };
+  if (!found.length) return { ...base, installed: false, current: false };
+  return { ...base, installed: true, version: found.find((v) => v !== version) ?? found[0], current: found.length === paths.length && found.every((v) => v === version) };
 }
 
 /** Writes (or overwrites, as an update) the skill. `command` runs cognitune's cli: the launcher. */
-export function installSkill(scope: SkillScope, o: { version: string; command: string; root?: string }): SkillStatus {
-  for (const path of skillPaths(scope, o.root)) {
+export function installSkill(name: string, scope: SkillScope, o: { version: string; command: string; root?: string }): SkillStatus {
+  const text = skillDef(name).text(o.version, o.command);
+  for (const path of skillPaths(name, scope, o.root)) {
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, skillText(o.version, o.command));
+    writeFileSync(path, text);
   }
-  return skillStatus(scope, o.version, o.root);
+  return skillStatus(name, scope, o.version, o.root);
 }
 
 /** Moves every copy's folder into one entry under `archiveDir` (`<entry>/claude`, `<entry>/agents`) instead of deleting it. */
-export function removeSkill(scope: SkillScope, o: { version: string; archiveDir: string; root?: string }): SkillStatus {
-  const moves = skillPaths(scope, o.root).map((p, i) => [dirname(p), FOLDERS[i].slice(1)] as const).filter(([d]) => existsSync(d));
+export function removeSkill(name: string, scope: SkillScope, o: { version: string; archiveDir: string; root?: string }): SkillStatus {
+  const moves = skillPaths(name, scope, o.root).map((p, i) => [dirname(p), FOLDERS[i].slice(1)] as const).filter(([d]) => existsSync(d));
   if (moves.length) {
-    const entry = join(o.archiveDir, `${SKILL_NAME}-${scope}-${Date.now()}`);
+    const entry = join(o.archiveDir, `${name}-${scope}-${Date.now()}`);
     mkdirSync(entry, { recursive: true });
     for (const [dir, name] of moves) {
       const to = join(entry, name);
@@ -93,7 +114,7 @@ export function removeSkill(scope: SkillScope, o: { version: string; archiveDir:
     const t = new Date();
     utimesSync(entry, t, t);
   }
-  return skillStatus(scope, o.version, o.root);
+  return skillStatus(name, scope, o.version, o.root);
 }
 
 /** The SKILL.md: when and how, the guide rules the model gets, and the JSON shape from the guide task's schema. */

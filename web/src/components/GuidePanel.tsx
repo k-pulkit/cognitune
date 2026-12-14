@@ -7,7 +7,7 @@ import { useJob } from "@/lib/api";
 import { DEPTHS, WEIGHTS, type GuideCtl, type GuideHow, type GuideView } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
 import { useProject } from "@/lib/project";
-import { SKILL_HINT_KEY, useSkills } from "@/lib/skills";
+import { GUIDE_SKILL, SKILL_HINT_KEY, useSkills } from "@/lib/skills";
 import { useGuideCodeLinks, WEIGHT_TONE } from "./GuideNote";
 import { Markdown } from "./Markdown";
 import { Button, ErrorNote, JobProgress, Segmented } from "./ui";
@@ -58,12 +58,12 @@ export function GuidePanel({ view, diff, onSetFiles }: { view: GuideView; diff?:
   );
 }
 
-/** Once, under a guide: the coding agent can write guides too. Gone for good when closed or a skill is installed. */
+/** Once, under a guide: the coding agent can write guides too. Gone for good when closed or the guide skill is installed. */
 function SkillHint() {
   const pid = useProject().project.id;
   const skills = useSkills(pid);
   const [closed, setClosed] = useState(() => !!localStorage.getItem(SKILL_HINT_KEY));
-  if (closed || !skills.data || skills.data.skills.some((s) => s.installed)) return null;
+  if (closed || !skills.data || skills.data.skills.some((s) => s.name === GUIDE_SKILL && s.installed)) return null;
   const close = () => { localStorage.setItem(SKILL_HINT_KEY, "1"); setClosed(true); };
   return (
     <p className="flex items-start gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted" data-skill-hint>

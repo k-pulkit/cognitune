@@ -5,13 +5,13 @@ import { Bot, ChevronDown, ChevronUp } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import type { SkillStatus } from "@core/types";
 import { del, put } from "@/lib/api";
-import { SKILL_HINT_KEY, useSkills } from "@/lib/skills";
+import { GUIDE_SKILL, SKILL_HINT_KEY, useSkills } from "@/lib/skills";
 import { Button, ErrorNote } from "@/components/ui";
 
 /**
- * The cognitune-guide skill: lets a coding agent (Claude Code, Codex, Copilot) write a guide itself and save it here.
- * One install writes a copy in each folder those agents read. For you (every project) or,
- * opened from a project, for that project only. Remove moves it to the cognitune archive.
+ * The skills that let a coding agent (Claude Code, Codex, Copilot) write into cognitune itself: guides, lenses,
+ * review cards. Each installs on its own, and one install writes a copy in each folder those agents read. For you
+ * (every project) or, opened from a project, for that project only. Remove moves it to the cognitune archive.
  */
 export function AgentSkillsCard({ available }: { available: Record<string, boolean> }) {
   const qc = useQueryClient();
@@ -20,44 +20,46 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
   const skills = useSkills(pid);
   const [open, setOpen] = useState(() => localStorage.getItem(SKILLS_OPEN_KEY));
   const act = useMutation({
-    mutationFn: ({ s, remove }: { s: SkillStatus; remove?: boolean }) => {
-      const path = `/skills/${s.scope}${pid ? `?project=${pid}` : ""}`;
-      return remove ? del<SkillStatus>(path) : put<SkillStatus>(path, {});
+    mutationFn: async ({ list, remove }: { list: SkillStatus[]; remove?: boolean }) => {
+      for (const s of list) {
+        const path = `/skills/${s.scope}?skill=${s.name}${pid ? `&project=${pid}` : ""}`;
+        await (remove ? del<SkillStatus>(path) : put<SkillStatus>(path, {}));
+      }
     },
     // Stays open while the reader works in it, though an install would fold it by default.
     onMutate: () => setOpen((o) => o ?? "1"),
     onSuccess: (_r, v) => {
-      if (!v.remove) localStorage.setItem(SKILL_HINT_KEY, "1");
-      qc.invalidateQueries({ queryKey: ["skills"] });
+      if (!v.remove && v.list.some((s) => s.name === GUIDE_SKILL)) localStorage.setItem(SKILL_HINT_KEY, "1");
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["skills"] }),
   });
   if (!skills.data) return null;
   const { version } = skills.data;
-  const user = skills.data.skills.find((s) => s.scope === "user")!;
-  const project = skills.data.skills.find((s) => s.scope === "project");
-  const any = skills.data.skills.some((s) => s.installed);
-  const stale = skills.data.skills.filter((s) => s.installed && !s.current);
+  const all = skills.data.skills;
+  const names = [...new Set(all.map((s) => s.name))];
+  const of = (name: string, scope: "user" | "project") => all.find((s) => s.name === name && s.scope === scope);
+  const mine = all.filter((s) => s.scope === "user");
+  const missing = mine.filter((s) => !s.installed || !s.current);
+  const installed = all.filter((s) => s.installed);
+  const stale = installed.filter((s) => !s.current);
   // Folded once something is installed, unless the reader opened it; open while there is nothing yet.
-  const shown = open ? open === "1" : !any;
+  const shown = open ? open === "1" : !installed.length;
   const toggle = () => { const v = shown ? "0" : "1"; localStorage.setItem(SKILLS_OPEN_KEY, v); setOpen(v); };
-  const busy = (s: SkillStatus, remove = false) => act.isPending && act.variables?.s.scope === s.scope && !!act.variables.remove === remove;
+  const busy = (list: SkillStatus[], remove = false) =>
+    act.isPending && !!act.variables.remove === remove && act.variables.list.length === list.length && list.every((s) => act.variables.list.includes(s));
+  const short = (name: string) => name.replace(/^cognitune-/, "");
   const summary = stale.length
-    ? `The guide skill is out of date (${stale[0].version ?? "?"}, now ${version}).`
-    : any
-      ? `Your coding agent writes guides: installed ${user.installed ? "for you" : "for this project"}.`
-      : "Let your coding agent write guides for code it wrote, with its own reasons, and save them here.";
-  const main = stale[0] ?? (!any ? user : undefined);
-  // One install serves all three agents: the status shows on each agent's row, the buttons once, in the column's head.
-  const status = (s: SkillStatus | undefined) => !s ? <span className="text-muted">open from a project</span> : (
-    <span className="inline-flex items-center gap-2" data-skill-status={s.scope}>
+    ? `${stale.length === 1 ? `The ${short(stale[0].name)} skill is` : `${stale.length} skills are`} out of date (now ${version}).`
+    : installed.length
+      ? `Your coding agent writes into cognitune: ${[...new Set(installed.map((s) => short(s.name)))].join(", ")}.`
+      : "Let your coding agent write guides, lenses and review cards here, with its own reasons.";
+  const main = stale.length ? stale : !installed.length ? missing : undefined;
+  const cell = (s: SkillStatus | undefined) => !s ? <span className="text-muted">open from a project</span> : (
+    <span className="inline-flex flex-wrap items-center gap-2" data-skill={`${s.name}:${s.scope}`} data-skill-status={s.scope}>
       <span className={clsx("h-2 w-2 shrink-0 rounded-full", !s.installed ? "bg-line" : s.current ? "bg-good" : "bg-warn")} />
       <span className={clsx(!s.installed && "text-muted")}>{!s.installed ? "not installed" : s.current ? "installed" : `${s.version ?? "?"} → ${version}`}</span>
-    </span>
-  );
-  const actions = (s: SkillStatus | undefined) => s && (
-    <span className="-ml-2 inline-flex items-center gap-1" data-skill={s.scope}>
-      {(!s.installed || !s.current) && <Button size="sm" loading={busy(s)} onClick={() => act.mutate({ s })}>{s.installed ? "Update" : "Install"}</Button>}
-      {s.installed && <Button size="sm" variant="ghost" loading={busy(s, true)} onClick={() => act.mutate({ s, remove: true })}>Remove</Button>}
+      {(!s.installed || !s.current) && <Button size="sm" loading={busy([s])} onClick={() => act.mutate({ list: [s] })}>{s.installed ? "Update" : "Install"}</Button>}
+      {s.installed && <Button size="sm" variant="ghost" loading={busy([s], true)} onClick={() => act.mutate({ list: [s], remove: true })}>Remove</Button>}
     </span>
   );
   const agents = [["claude", "Claude Code"], ["codex", "Codex"], ["copilot", "Copilot"]] as const;
@@ -66,42 +68,48 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
       <div className="flex items-center gap-3">
         <Bot className="h-5 w-5 shrink-0 text-accent" />
         <div className="min-w-0 flex-1 text-sm">{summary}</div>
-        {main && <Button variant="primary" size="sm" loading={busy(main)} onClick={() => act.mutate({ s: main })}>{main.installed ? "Update" : "Install for you"}</Button>}
+        {main && main.length > 0 && (
+          <Button variant="primary" size="sm" loading={busy(main)} onClick={() => act.mutate({ list: main })}>{stale.length ? "Update" : "Install all for you"}</Button>
+        )}
         <Button size="sm" variant="ghost" onClick={toggle} aria-expanded={shown}>
           Details {shown ? <ChevronUp className="ml-1 h-3.5 w-3.5" /> : <ChevronDown className="ml-1 h-3.5 w-3.5" />}
         </Button>
       </div>
       {shown && (
         <>
-          <table className="mt-4 w-full text-sm" data-skills-matrix>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" data-skill-agents>
+            <span>Works with</span>
+            {agents.map(([a, name]) => <span key={a} className="inline-flex items-center gap-1.5"><span className="text-ink">{name}</span><Found on={available[a]} /></span>)}
+          </div>
+          <table className="mt-3 w-full text-sm" data-skills-matrix>
             <thead>
               <tr className="text-left text-xs text-muted">
-                <th className="py-1.5 font-medium">Agent</th>
-                <th className="py-1.5 font-medium">CLI</th>
+                <th className="py-1.5 font-medium">Skill</th>
                 <th className="py-1.5 font-medium">For you · every project</th>
                 <th className="py-1.5 font-medium">This project only</th>
               </tr>
             </thead>
             <tbody>
-              {agents.map(([a, name]) => (
-                <tr key={a} className="border-t border-line">
-                  <td className="py-2.5 font-medium">{name}</td>
-                  <td className="py-2.5"><Found on={available[a]} /></td>
-                  <td className="py-2.5">{status(user)}</td>
-                  <td className="py-2.5">{status(project)}</td>
+              {names.map((n) => (
+                <tr key={n} className="border-t border-line align-top" data-skill-row={n}>
+                  <td className="py-2.5 pr-3">
+                    <div className="font-mono text-[13px]">{n}</div>
+                    <div className="text-xs text-muted">{all.find((s) => s.name === n)?.what}</div>
+                  </td>
+                  <td className="py-2.5 pr-3">{cell(of(n, "user"))}</td>
+                  <td className="py-2.5">{cell(of(n, "project"))}</td>
                 </tr>
               ))}
-              <tr className="border-t border-line" data-skill-actions>
-                <td className="py-2.5 text-xs text-muted" colSpan={2}>All three agents, one install</td>
-                <td className="py-2.5">{actions(user)}</td>
-                <td className="py-2.5">{actions(project)}</td>
-              </tr>
             </tbody>
           </table>
+          {missing.length > 0 && installed.length > 0 && (
+            <div className="mt-2"><Button size="sm" loading={busy(missing)} onClick={() => act.mutate({ list: missing })}>Install all for you</Button></div>
+          )}
           <p className="mt-3 text-xs text-muted">
-            The skill tells the agent how to write notes and saves them with <span className="font-mono">cognitune guide import</span>; cognitune checks each
-            note against the code. No model call on this side. One install writes it to <span className="font-mono">.claude/skills</span> (Claude Code)
-            and <span className="font-mono">.agents/skills</span> (Codex, Copilot). Remove moves both to the cognitune archive. Also: <span className="font-mono">cognitune skills</span>.
+            Each skill tells the agent what to write and saves it with one command (<span className="font-mono">cognitune guide import</span>,{" "}
+            <span className="font-mono">lens import</span>, <span className="font-mono">cards import</span>); cognitune checks every cited line against the code. No model
+            call on this side. One install writes it to <span className="font-mono">.claude/skills</span> (Claude Code) and <span className="font-mono">.agents/skills</span>{" "}
+            (Codex, Copilot). Remove moves both to the cognitune archive. Also: <span className="font-mono">cognitune skills</span>.
           </p>
         </>
       )}
