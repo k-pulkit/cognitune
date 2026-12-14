@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.12.5 (2026-12-13)
+## 0.12.6 (2026-12-13)
+
+Everything listed under 0.12.5, which was never published (its release run failed), plus:
+
+- **A CLI that exits without reading its input** no longer leaves an unhandled `EPIPE` error; its exit code and
+  error text are reported as before.
+
+## 0.12.5 (2026-12-13, not published)
 
 - **Model pickers**: each model field in Settings > Model lists what its backend accepts: Codex's own list
   (`codex debug models`), the API key's models, Claude Code's aliases, and suggestions for Copilot, which has no

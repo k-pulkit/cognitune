@@ -1,6 +1,6 @@
 {
   "name": "cognitune",
-  "version": "0.12.5",
+  "version": "0.12.6",
   "description": "Understand any codebase: lenses that explain code through one question, quizzes that prove you got it, practice that makes you write it back.",
   "license": "MIT",
   "type": "module",

@@ -127,3 +127,4 @@
 - [2026-12-13 21:53] note: (user report) Copilot list updated to its picker: added fusion and 5 retiring models; all 18 ids accepted by copilot --model; Fusion High/Max have no id (no catalog via --auto-tier); commit 98d0a1a.
 - [2026-12-13 22:03] note: Release 0.12.5 (Phases 10-11: model pickers, backend tabs, Codex/Copilot plan models, Codex structured replies; skills table and Copilot list fixes).
 - [2026-12-13 22:07] bugfix: Release 0.12.5 run and CI failed on 5 unhandled EPIPE errors (Linux: runCli wrote stdin to fake CLIs that exit at once); runCli ignores stdin EPIPE, test reproduces it on macOS; commit 73effb8; nothing of 0.12.5 was published.
+- [2026-12-13 22:37] note: Release 0.12.6 (0.12.5's changes, never published, plus the runCli EPIPE fix).
