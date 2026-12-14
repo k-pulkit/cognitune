@@ -144,3 +144,4 @@
 - [2026-12-13 23:53] note: Tech-debt review since 0.12.4 (two reviewers, findings checked): 5 fixed before 0.13, 9 left for later in docs/TECH-DEBT.md.
 - [2026-12-13 23:53] code: Phase 14/Steps 2-3 [quick] done: review fixes; server list, cognitune status, "Which cognitune" in each skill; unit 238/238, smoke 132/132 and 127/127 real home; mode loop.
 - [2026-12-13 23:59] note: Release 0.13.0 prepared: agent lens and cards skills, server discovery, Changes ticked only, review fixes; unit 238/238; tag v0.13.0 waits for the user's push.
+- [2026-12-14 00:21] note: 0.13.0 published: npm latest, VS Code Marketplace, GitHub release; Open VSX skipped (PUBLISH_OPENVSX not set, never published there).
