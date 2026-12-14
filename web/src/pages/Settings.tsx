@@ -11,6 +11,7 @@ import { LANGUAGES } from "@core/lsp/languages";
 import { StorageCard } from "@/components/SettingsStorage";
 import { AgentSkillsCard } from "@/components/SettingsSkills";
 import { Section, SectionNav } from "@/components/SettingsNav";
+import { ModelInput } from "@/components/SettingsModels";
 
 interface Resp {
   settings: Settings;
@@ -25,26 +26,6 @@ const PROVIDERS: { id: Settings["agent.mode"]; label: string; text: string }[] =
   { id: "copilot", label: "GitHub Copilot CLI", text: "copilot -p with only the read tool." },
   { id: "sdk", label: "Anthropic API key", text: "ANTHROPIC_API_KEY from the environment." },
   { id: "fake", label: "Demo", text: "Canned answers, no model." },
-];
-
-/**
- * Suggestions for the Copilot model field, from Copilot CLI 1.0.125's /model picker (2026-12-13).
- * `copilot --help` lists no ids: claude-sonnet-5.5 was seen in Copilot's own logs and `auto` is in its
- * help; the rest are the picker's names lowercased and hyphenated, so the field stays free text.
- */
-const COPILOT_MODELS: { id: string; label: string }[] = [
-  { id: "auto", label: "Let Copilot pick" },
-  { id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5 (confirmed id)" },
-  { id: "gpt-5.6-luna", label: "GPT-5.6 Luna (Copilot's default)" },
-  { id: "mai-code-2", label: "MAI Code 2" },
-  { id: "mai-code-2-flash", label: "MAI Code 2 Flash" },
-  { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
-  { id: "gpt-6-luna", label: "GPT-6 Luna" },
-  { id: "gpt-5.3-codex", label: "GPT-5.3-Codex" },
-  { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
-  { id: "claude-haiku-5.5", label: "Claude Haiku 5.5" },
-  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
-  { id: "grok-4.7", label: "Grok 4.7" },
 ];
 
 function JobsCard() {
@@ -137,6 +118,8 @@ export function SettingsPage() {
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft({ ...draft, [k]: v });
   const dirty = JSON.stringify(draft) !== JSON.stringify(q.data.settings);
   const agent = save.data?.agent ?? q.data.agent;
+  // agent.model and agent.planModel serve Claude Code and the API key: list the one in use.
+  const claudeList = draft["agent.mode"] === "sdk" ? "sdk" : "claude";
 
   return (
     <div ref={scroller} className="h-full overflow-auto">
@@ -188,13 +171,13 @@ export function SettingsPage() {
               </div>
             </Field>
             <Field label="Claude" hint="Command and model for the Claude Code CLI (model also used by the API key mode).">
-              <div className="flex gap-2">
+              <div className="flex items-start gap-2">
                 <input className="input w-36 font-mono" value={draft["agent.claudeCommand"]} onChange={(e) => set("agent.claudeCommand", e.target.value)} />
-                <input className="input font-mono" placeholder="CLI default" value={draft["agent.model"]} onChange={(e) => set("agent.model", e.target.value)} />
+                <ModelInput provider={claudeList} placeholder="CLI default" value={draft["agent.model"]} onChange={(v) => set("agent.model", v)} />
               </div>
             </Field>
             <Field label="Planning model" hint="Plans every lens, quiz, walk, practice, bug hunt and path first (outline, steps, what each must cover). The model above then writes from that plan, in parts. Works with the Claude CLI and the API key; empty = the writer plans too.">
-              <input className="input font-mono" placeholder="same as the writer" value={draft["agent.planModel"]} onChange={(e) => set("agent.planModel", e.target.value)} />
+              <ModelInput provider={claudeList} placeholder="same as the writer" value={draft["agent.planModel"]} onChange={(v) => set("agent.planModel", v)} />
             </Field>
             <Field label="Plan first" hint="On: plan, then write in parts (slower, much better). Off: one model call per item.">
               <Segmented value={draft["generate.plan"] ? "on" : "off"} onChange={(v) => set("generate.plan", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
@@ -203,18 +186,15 @@ export function SettingsPage() {
               <Segmented value={draft["agent.structured"] ? "on" : "off"} onChange={(v) => set("agent.structured", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
             </Field>
             <Field label="Codex" hint="Command and model for the OpenAI Codex CLI. Empty model = its default.">
-              <div className="flex gap-2">
+              <div className="flex items-start gap-2">
                 <input className="input w-36 font-mono" value={draft["agent.codexCommand"]} onChange={(e) => set("agent.codexCommand", e.target.value)} />
-                <input className="input font-mono" placeholder="CLI default" value={draft["agent.codexModel"]} onChange={(e) => set("agent.codexModel", e.target.value)} />
+                <ModelInput provider="codex" placeholder="CLI default" value={draft["agent.codexModel"]} onChange={(v) => set("agent.codexModel", v)} />
               </div>
             </Field>
-            <Field label="Copilot" hint="Command and model for the GitHub Copilot CLI. Empty model = its default. The list holds suggestions from Copilot's /model picker; only claude-sonnet-5.5 is a confirmed id, so type any other id Copilot accepts.">
-              <div className="flex gap-2">
+            <Field label="Copilot" hint="Command and model for the GitHub Copilot CLI. Empty model = its default. Copilot has no command that lists its models: pick a suggestion or type an id, then Test it.">
+              <div className="flex items-start gap-2">
                 <input className="input w-36 font-mono" value={draft["agent.copilotCommand"]} onChange={(e) => set("agent.copilotCommand", e.target.value)} />
-                <input className="input font-mono" placeholder="CLI default" list="copilot-models" value={draft["agent.copilotModel"]} onChange={(e) => set("agent.copilotModel", e.target.value)} />
-                <datalist id="copilot-models">
-                  {COPILOT_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                </datalist>
+                <ModelInput provider="copilot" placeholder="CLI default" test value={draft["agent.copilotModel"]} onChange={(v) => set("agent.copilotModel", v)} />
               </div>
             </Field>
             <Field label="Timeout" hint="Seconds per model call.">

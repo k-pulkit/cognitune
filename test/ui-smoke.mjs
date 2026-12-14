@@ -669,6 +669,18 @@ await page.goto(`${url}/settings`);
 await page.getByText("Model ready: fake").waitFor();
 ok(true, "settings shows the model");
 await shot("10-settings");
+{
+  // Model pickers: Claude Code's aliases feed the writer field; a name outside the list is allowed, with a hint.
+  const field = page.locator('[data-model-input="claude"]').first();
+  await field.getByText(/Claude Code aliases/).waitFor();
+  ok(await field.locator("datalist option[value='opus']").count() === 1, "settings lists Claude Code's models");
+  const input = field.locator("input");
+  const before = await input.inputValue();
+  await input.fill("not-a-real-model");
+  ok(await field.locator("[data-model-unknown]").isVisible(), "a model outside the list shows a hint");
+  await input.fill(before);
+  ok(await page.locator('[data-model-input="copilot"]').getByRole("button", { name: "Test" }).count() === 1, "copilot gets a Test button");
+}
 
 // Text sizes: the chosen code size is the pixels on screen at 100%, and holds after a reload.
 const codePx = () => page.evaluate(() => {
