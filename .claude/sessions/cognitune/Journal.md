@@ -147,3 +147,4 @@
 - [2026-12-14 00:21] note: 0.13.0 published: npm latest, VS Code Marketplace, GitHub release; Open VSX skipped (PUBLISH_OPENVSX not set, never published there).
 - [2026-12-14 00:39] code: Phase 14/Step 4 [quick] done: launcher on PATH on skill install, skills use plain cognitune with JSON on stdin; Copilot unattended without --add-dir saved first try; unit 241/241, smoke 134/134 and 127/127 real home; mode loop.
 - [2026-12-14 01:22] note: Release 0.13.1 prepared: cognitune on PATH, skills use stdin; unit 241/241; tag v0.13.1 waits for the user's push.
+- [2026-12-14 02:31] code: Phase 14/Step 5 [quick] done: Copilot model list asked of Copilot (3 runs agreed, 30 ids all accepted), grouped picker, disk cache until refresh; unit 246/246, smoke 136/136 and 129/129 real home, real Copilot 10 s then cached; mode loop.
