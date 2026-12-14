@@ -1,7 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Agent, AgentRequest } from "./index.js";
+import { NativeOutputError, type Agent, type AgentRequest } from "./index.js";
+import { strictSchema, stripNulls } from "./strict.js";
 import { agentHome, modelFor, oneText, runCli } from "./cli.js";
 
 /**
@@ -19,6 +21,20 @@ export class CodexCliAgent implements Agent {
     return true;
   }
 
+  private schemas: boolean | undefined;
+
+  /** `exec --output-schema` makes Codex return the reply's JSON shape. Checked once, from `exec --help`. */
+  canEnforceSchemas(): boolean {
+    if (this.schemas === undefined) {
+      try {
+        this.schemas = execFileSync(this.command, ["exec", "--help"], { encoding: "utf8", timeout: 10_000 }).includes("--output-schema");
+      } catch {
+        return false; // a slow or failed --help says nothing about the flag: ask again next time
+      }
+    }
+    return this.schemas;
+  }
+
   constructor(
     private readonly command: string,
     private readonly model: string,
@@ -32,13 +48,34 @@ export class CodexCliAgent implements Agent {
     const args = ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--cd", agentHome(), "--output-last-message", out];
     const model = modelFor(req, this.model, this.planModel);
     if (model) args.push("--model", model);
+    // A schema Codex can take goes in a file; one it cannot (a map field) is left to the prompt, which always carries the shape.
+    const strict = req.schema ? strictSchema(req.schema) : null;
+    if (strict) {
+      const file = join(dir, "schema.json");
+      writeFileSync(file, JSON.stringify(strict));
+      args.push("--output-schema", file);
+    }
     args.push("-");
     try {
-      const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: oneText(req), timeoutMs: req.timeoutMs ?? this.timeoutMs });
+      let text: string;
       try {
-        return readFileSync(out, "utf8");
+        const stdout = await runCli(this.command, args, { cwd: agentHome(), stdin: oneText(req), timeoutMs: req.timeoutMs ?? this.timeoutMs });
+        try {
+          text = readFileSync(out, "utf8");
+        } catch {
+          text = stdout;
+        }
+      } catch (e) {
+        // The API refused the schema: the caller asks again without it. Timeouts and login errors stay failures.
+        const msg = e instanceof Error ? e.message : String(e);
+        if (strict && /invalid_json_schema|response_format|output.schema/i.test(msg)) throw new NativeOutputError(`schema refused: ${msg.slice(0, 300)}`);
+        throw e;
+      }
+      if (!strict) return text;
+      try {
+        return JSON.stringify(stripNulls(JSON.parse(text)));
       } catch {
-        return stdout;
+        return text; // not bare JSON: the caller pulls the object out and checks it
       }
     } finally {
       // The folder was made for this call only.
