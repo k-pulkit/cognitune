@@ -177,6 +177,21 @@ right column" and "the FILE header" mean the file and the line numbers as you re
 
 ${guideRules("files")}
 
+## When the code spans files
+
+You know how a call travels through the code you wrote; the reader does not. Make \`order\` and \`route\`
+follow that path, so reading the guide in order is a walk through the flow:
+
+- Start where it begins: the entry point (a route, a command, an event handler, the public function), not the
+  file you changed most.
+- Then each file in the order a call reaches it. Each \`why\` says what hands over to it ("then: the handler
+  calls this to check the input"), not what the file is ("validation").
+- Shared types, helpers and config come where the flow first needs them; tests last.
+- Put a \`links\` entry on the line that hands over to the next file (the call, the import used), pointing at the
+  note where the flow picks up there.
+- The summary names the path in one sentence: "a request enters at \`routes/x.ts:12\`, is checked in
+  \`check.ts\`, then saved by \`store.ts\`".
+
 ## JSON shape
 
 Optional top-level fields besides these: \`files\` (default: the files your notes name) and \`diff\`.
