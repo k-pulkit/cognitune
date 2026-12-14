@@ -116,12 +116,16 @@ export class Workspace {
   // ---- tree ------------------------------------------------------------
 
   tree(): TreeNode[] {
-    return this.roots.filter((r) => existsSync(r)).map((r) => ({
-      name: r === this.project.root ? this.project.name : basename(r),
-      path: r,
-      kind: "dir" as const,
-      children: buildTree(r, listFiles(r)),
-    }));
+    return this.roots.filter((r) => existsSync(r)).map((r) => {
+      const files = listFiles(r);
+      return {
+        name: r === this.project.root ? this.project.name : basename(r),
+        path: r,
+        kind: "dir" as const,
+        children: buildTree(r, files),
+        ...(files.length >= MAX_TREE_FILES ? { cut: true } : {}),
+      };
+    });
   }
 
   /** Every file in the main folder, absolute paths. */
@@ -385,18 +389,35 @@ class Snapshot extends Workspace {
   }
 }
 
-export function listFiles(root: string): string[] {
+/** A repo's own file list (tracked and untracked, its .gitignore applied), relative to `dir`; null when git fails. */
+function gitFiles(dir: string): string[] | null {
+  try {
+    return git(dir, ["ls-files", "--cached", "--others", "--exclude-standard"]).split("\n").filter((p) => p && existsSync(join(dir, p)));
+  } catch {
+    return null;
+  }
+}
+
+export function listFiles(root: string, max = MAX_TREE_FILES): string[] {
   if (isGitRepo(root)) {
-    try {
-      const out = git(root, ["ls-files", "--cached", "--others", "--exclude-standard"]);
-      return out.split("\n").filter(Boolean).filter((p) => existsSync(join(root, p))).slice(0, MAX_TREE_FILES);
-    } catch {
-      /* fall through */
-    }
+    const files = gitFiles(root);
+    if (files) return files.slice(0, max);
   }
   const out: string[] = [];
   const walk = (dir: string) => {
-    if (out.length >= MAX_TREE_FILES) return;
+    if (out.length >= max) return;
+    // A repo inside a folder that is not one: ask its git, so its .gitignore holds (build output, worktree copies).
+    if (dir !== root && existsSync(join(dir, ".git"))) {
+      const files = gitFiles(dir);
+      if (files) {
+        const rel = relative(root, dir);
+        for (const f of files) {
+          if (out.length >= max) return;
+          out.push(join(rel, f));
+        }
+        return;
+      }
+    }
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -404,10 +425,13 @@ export function listFiles(root: string): string[] {
       return;
     }
     for (const e of entries) {
+      if (out.length >= max) return;
       if (e.name.startsWith(".") && e.name !== ".github" && e.name !== ".claude") continue;
       const p = join(dir, e.name);
       if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) walk(p);
+        // .claude/worktrees holds full copies of a repo (git worktrees): skip it like node_modules.
+        const worktrees = e.name === "worktrees" && basename(dir) === ".claude";
+        if (!SKIP_DIRS.has(e.name) && !worktrees) walk(p);
       } else if (e.isFile()) out.push(relative(root, p));
     }
   };

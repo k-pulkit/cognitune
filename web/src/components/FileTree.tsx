@@ -133,6 +133,11 @@ export function FileTree({
           {level && level !== "new" && <span title={level} className={clsx("ml-auto h-1.5 w-1.5 shrink-0 rounded-full", LEVEL_DOT[level])} />}
           {meta && n.kind === "file" && <span className="ml-auto flex shrink-0 items-center gap-1.5">{meta(n.path)}</span>}
         </div>
+        {depth === 0 && n.cut && (
+          <div data-tree-cut className="px-2 py-1 text-[12px] leading-snug text-muted" style={{ paddingLeft: 28 }}>
+            Showing the first 20,000 files. Open a smaller folder to see the rest.
+          </div>
+        )}
         {n.kind === "dir" && isOpen && n.children?.map((c) => row(c, depth + 1))}
       </div>
     );

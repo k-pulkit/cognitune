@@ -25,6 +25,8 @@ export interface TreeNode {
   path: string;
   kind: "file" | "dir";
   children?: TreeNode[];
+  /** On a root only: the folder held more files than the tree lists (the cap), so some are not shown. */
+  cut?: boolean;
 }
 
 export interface FileContent {
