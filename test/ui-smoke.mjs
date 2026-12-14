@@ -725,11 +725,13 @@ const userSkill = (await (await page.request.get(`${url}/api/skills`)).json()).s
 if (!userSkill.path.startsWith((await import("node:os")).homedir())) {
   await page.goto(`${url}/settings`);
   const row = page.locator('[data-skill="user"]');
+  const statuses = page.locator('[data-skill-status="user"]');
+  ok((await statuses.count()) === 3, "each agent's row shows the install status");
   await row.getByRole("button", { name: "Install" }).click();
-  await row.getByText("installed", { exact: true }).waitFor();
+  await statuses.nth(2).getByText("installed", { exact: true }).waitFor();
   ok(true, "settings installs the cognitune-guide skill");
   await row.getByRole("button", { name: "Remove" }).click();
-  await row.getByText("not installed").waitFor();
+  await statuses.first().getByText("not installed").waitFor();
   ok(true, "settings removes it again");
 } else console.log("skip: agent skills (the server uses the real home folder)");
 

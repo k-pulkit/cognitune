@@ -47,10 +47,15 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
       ? `Your coding agent writes guides: installed ${user.installed ? "for you" : "for this project"}.`
       : "Let your coding agent write guides for code it wrote, with its own reasons, and save them here.";
   const main = stale[0] ?? (!any ? user : undefined);
-  const cell = (s: SkillStatus | undefined) => !s ? <span className="text-muted">open from a project</span> : (
-    <span className="inline-flex items-center gap-2" data-skill={s.scope}>
+  // One install serves all three agents: the status shows on each agent's row, the buttons once, in the column's head.
+  const status = (s: SkillStatus | undefined) => !s ? <span className="text-muted">open from a project</span> : (
+    <span className="inline-flex items-center gap-2" data-skill-status={s.scope}>
       <span className={clsx("h-2 w-2 shrink-0 rounded-full", !s.installed ? "bg-line" : s.current ? "bg-good" : "bg-warn")} />
       <span className={clsx(!s.installed && "text-muted")}>{!s.installed ? "not installed" : s.current ? "installed" : `${s.version ?? "?"} → ${version}`}</span>
+    </span>
+  );
+  const actions = (s: SkillStatus | undefined) => s && (
+    <span className="-ml-2 inline-flex items-center gap-1" data-skill={s.scope}>
       {(!s.installed || !s.current) && <Button size="sm" loading={busy(s)} onClick={() => act.mutate({ s })}>{s.installed ? "Update" : "Install"}</Button>}
       {s.installed && <Button size="sm" variant="ghost" loading={busy(s, true)} onClick={() => act.mutate({ s, remove: true })}>Remove</Button>}
     </span>
@@ -78,15 +83,19 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
               </tr>
             </thead>
             <tbody>
-              {agents.map(([a, name], i) => (
+              {agents.map(([a, name]) => (
                 <tr key={a} className="border-t border-line">
                   <td className="py-2.5 font-medium">{name}</td>
                   <td className="py-2.5"><Found on={available[a]} /></td>
-                  {/* One install serves all three: the cells span the rows. */}
-                  {i === 0 && <td className="py-2.5" rowSpan={agents.length}>{cell(user)}</td>}
-                  {i === 0 && <td className="py-2.5" rowSpan={agents.length}>{cell(project)}</td>}
+                  <td className="py-2.5">{status(user)}</td>
+                  <td className="py-2.5">{status(project)}</td>
                 </tr>
               ))}
+              <tr className="border-t border-line" data-skill-actions>
+                <td className="py-2.5 text-xs text-muted" colSpan={2}>All three agents, one install</td>
+                <td className="py-2.5">{actions(user)}</td>
+                <td className="py-2.5">{actions(project)}</td>
+              </tr>
             </tbody>
           </table>
           <p className="mt-3 text-xs text-muted">
