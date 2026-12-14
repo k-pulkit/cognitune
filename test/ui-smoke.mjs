@@ -426,8 +426,11 @@ await shot("9-changes");
   ok(await page.locator("[data-guide-note]").first().waitFor({ timeout: 10000 }).then(() => true, () => false), "activity: a guide question opens its guide");
   // Refine: three ticked files, a steer, the agent's pick of two, then "Use these 2 files" ticks only those.
   await page.goto(`${url}/p/${pid}/explore?${["src/core/jobs.ts", "src/core/graph.ts", "src/core/names.ts"].map((f) => `pick=${encodeURIComponent(`${projects[0].root}/${f}`)}`).join("&")}&do=guide`);
+  // Explore drops ?pick= from the address once it has read it, and the panel starts over then: a steer typed
+  // before that is cleared and Refine stays disabled. Type it after.
+  await page.waitForURL((u) => !u.search.includes("pick="), { timeout: 10000 });
   await page.locator("[data-guide-steer]").fill("How jobs run");
-  await page.locator("[data-guide-refine]").click();
+  await page.locator("[data-guide-refine]:not([disabled])").click();
   await page.locator("[data-guide-refined]").waitFor({ timeout: 20000 });
   ok((await page.locator("[data-guide-refined] input[type=checkbox]").count()) === 2, "refine: the agent's pick is listed with checkboxes");
   await shot("15c-guide-refine");
@@ -717,6 +720,21 @@ ok(near(await codePx(), 14.645), "text sizes survive a reload");
 await page.locator('[data-size="Code"]').getByRole("button", { name: "Reset" }).click();
 await page.locator('[data-size="Interface"]').getByRole("button", { name: "Reset" }).click();
 await shot("24-text-sizes");
+
+// A lens an agent wrote (cognitune lens import): saved through the API, it opens like any lens, marked as the agent's.
+{
+  const r = await page.request.post(`${url}/api/projects/${pid}/lenses/import`, { data: { reply: {
+    question: "How does clean.ts trim text?", title: "Trimming text", tldr: "Every field is cut to a limit before it is saved.",
+    summary: "So one long reply cannot bloat the store.",
+    deepDives: [{ title: "str cuts to a limit", file: "src/core/clean.ts", startLine: 1, endLine: 4, body: "The limit is per field." }],
+  } } });
+  const lens = await r.json();
+  ok(r.ok() && lens.by === "agent", "lens import saves an agent's explanation");
+  await page.goto(`${url}/p/${pid}/lens/${lens.id}`);
+  ok(await page.locator('[data-lens-by="agent"]').waitFor({ timeout: 10000 }).then(() => true, () => false), "an imported lens says it is by your agent");
+  ok(await page.getByText("str cuts to a limit").first().isVisible(), "its deep dive shows");
+  await page.request.delete(`${url}/api/projects/${pid}/lenses/${lens.id}`);
+}
 
 // Settings sections: a bookmark jumps to its section and is marked while that section is in view.
 await page.goto(`${url}/settings`);
