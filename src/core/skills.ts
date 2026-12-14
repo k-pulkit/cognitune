@@ -312,7 +312,8 @@ sticks. You write the cards; cognitune checks any file and line you cite and cal
   the worker?", not "Retries".
 - The back answers in 1-3 sentences and says why, not only what: the reason is what makes it stick.
 - Put identifiers and file names in backticks. Cite the place with \`file\` and \`line\` (relative to the folder
-  you run the command in) when there is one: review then links to it.
+  you run the command in) when there is one: review then links to it. Take the line from the file read with
+  line numbers (\`cat -n\`), never by eye.
 
 ## Steps
 
