@@ -123,3 +123,4 @@
 - [2026-12-13 21:32] code: Phase 11/Step 2 [build] done: Codex structured replies via strict --output-schema; 7/7 new tests, real Codex run 5/5 calls with schema; mode loop; bug check: none.
 - [2026-12-13 21:33] code: Phase 11/Step 3 [quick] done: Settings hints, Help, README, CHANGELOG for plan models, backend tabs and Codex structured replies; typecheck clean; mode loop; bug check: none.
 - [2026-12-13 21:33] note: Phase 11 review done inline (no subagent, mode loop) over v0.12.4..HEAD: no bug found, no personal paths; build installed in VS Code.
+- [2026-12-13 21:50] bugfix: (user report) Agent skills Install/Remove looked like Codex's only (a row-spanning cell centred on Codex); status now on every row, buttons in an 'All three agents' row; smoke 126/126 on a scratch home; commit 2c71d9b.
