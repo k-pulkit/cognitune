@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { notFound, UserError } from "../../core/errors.js";
 import { VERSION } from "../../core/meta.js";
-import { installSkill, launcherPath, removeSkill, SKILL_NAME, skillArchive, SKILLS, skillStatus, type SkillScope } from "../../core/skills.js";
+import { installSkill, launcherPath, removeSkill, SKILL_NAME, skillArchive, skillDef, SKILLS, skillStatus, type SkillScope } from "../../core/skills.js";
 import type { RouteCtx } from "./ctx.js";
 
 /** The skills for coding agents (guide, lens, cards), for the user or for one project (?project=<id>). */
@@ -20,8 +20,7 @@ export function skillsRoutes(ctx: RouteCtx): void {
     const root = skillRoot(c);
     if (scope === "project" && !root) throw new UserError("a project skill needs ?project=<id>");
     // Older clients name no skill: they mean the guide skill.
-    const name = c.req.query("skill") || SKILL_NAME;
-    if (!SKILLS.some((d) => d.name === name)) throw new UserError(`no such skill: ${name}`);
+    const name = skillDef(c.req.query("skill") || SKILL_NAME).name;
     return { name, scope, root };
   };
   api.get("/skills", (c) => {

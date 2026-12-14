@@ -1,6 +1,7 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { UserError } from "./errors.js";
 import { jsonSchema, renderShape } from "./model.js";
 import { guideRules, lensSystem } from "./prompts.js";
 import { guide, lens } from "./tasks.js";
@@ -30,9 +31,10 @@ export const SKILLS: SkillDef[] = [
   { name: "cognitune-cards", what: "Cards: traps and facts worth keeping, into your spaced review", text: (v, c) => cardsSkillText(v, c) },
 ];
 
+/** A skill by its full name or short one ("lens" or "cognitune-lens"); a UserError names the ones there are. */
 export const skillDef = (name: string): SkillDef => {
-  const d = SKILLS.find((x) => x.name === name);
-  if (!d) throw new Error(`no such skill: ${name}`);
+  const d = SKILLS.find((x) => x.name === name || x.name === `cognitune-${name}`);
+  if (!d) throw new UserError(`no such skill: ${name} (${SKILLS.map((x) => x.name.replace(/^cognitune-/, "")).join(", ")})`);
   return d;
 };
 

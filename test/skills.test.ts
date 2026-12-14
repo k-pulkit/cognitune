@@ -92,6 +92,7 @@ describe("cognitune-guide skill", () => {
     expect(readdirSync(join(store.home, "archive", "skills"))).toHaveLength(1);
     expect((await api.request("/skills/nope", { method: "PUT" })).status).toBe(400);
     expect((await api.request(`/skills/project?project=${p.id}&skill=cognitune-nope`, { method: "PUT" })).status).toBe(400);
+    expect(await call("PUT", `/skills/project?project=${p.id}&skill=cards`)).toMatchObject({ name: "cognitune-cards", installed: true });
     expect(await call("PUT", `/skills/project?project=${p.id}&skill=cognitune-guide`)).toMatchObject({ name: "cognitune-guide", installed: true });
     expect((await call("GET", `/skills?project=${p.id}`)).skills).toEqual(expect.arrayContaining([expect.objectContaining({ name: "cognitune-guide", scope: "project", installed: true })]));
     expect((await api.request("/skills/project", { method: "PUT" })).status).toBe(400);

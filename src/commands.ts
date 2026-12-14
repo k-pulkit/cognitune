@@ -3,7 +3,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { mapCardPaths, mapLensPaths } from "./core/agent-import.js";
-import { installSkill, launcherPath, removeSkill, skillArchive, SKILLS, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
+import { installSkill, launcherPath, removeSkill, skillArchive, skillDef, SKILLS, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
 import { defaultPort, VERSION } from "./core/meta.js";
 
@@ -256,9 +256,11 @@ function skills(args: string[], cwd: string): number {
   const scope = v.project ? "project" : "user";
   const root = scope === "project" ? cwd : undefined;
   // --skill guide | lens | cards (or the full name); none means every skill.
-  const wanted = v.skill ? SKILLS.filter((d) => d.name === v.skill || d.name === `cognitune-${v.skill}`) : SKILLS;
-  if (!wanted.length) {
-    console.error(`unknown skill: ${v.skill} (${SKILLS.map((d) => d.name.replace(/^cognitune-/, "")).join(", ")})`);
+  let wanted = SKILLS;
+  try {
+    if (v.skill) wanted = [skillDef(v.skill)];
+  } catch (e) {
+    console.error((e as Error).message);
     return 2;
   }
   const show = (s: SkillStatus) => console.log(`${s.name} (${s.scope}): ${!s.installed ? "not installed" : s.current ? `installed (${s.version})` : `out of date (${s.version ?? "?"}, now ${VERSION})`}  ${s.paths.join("  ")}`);
