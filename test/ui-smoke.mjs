@@ -702,6 +702,16 @@ await shot("23-storage");
   await page.waitForTimeout(800);
   ok((await openNow()) === "README.md", "forward opens the next file again");
 }
+{
+  // Copilot's model list comes from asking Copilot: a fake one answers here, so the smoke spends nothing.
+  const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const fake = join(mkdtempSync(join(tmpdir(), "ct-smoke-copilot-")), "copilot");
+  writeFileSync(fake, `#!/bin/sh\ncat <<'J'\n{"providers":[{"provider":"Anthropic","models":[{"id":"claude-opus-5.5","name":"Claude Opus 5.5"}]},{"provider":"OpenAI","models":[{"id":"gpt-6-sol","name":"GPT-6 Sol"}]}]}\nJ\n`);
+  chmodSync(fake, 0o755);
+  await page.request.put(`${url}/api/settings`, { data: { "agent.copilotCommand": fake } });
+}
 await page.goto(`${url}/settings`);
 await page.getByText("Model ready: fake").waitFor();
 ok(true, "settings shows the model");
@@ -725,6 +735,13 @@ await shot("10-settings");
   await tabs.getByRole("button", { name: "Copilot" }).click();
   ok(await tabs.locator('[data-backend="copilot"] [data-model-input="copilot"]').count() === 2, "the Copilot tab has a writer and a planning model");
   ok(await tabs.locator('[data-model-input="copilot"]').first().getByRole("button", { name: "Test" }).count() === 1, "copilot gets a Test button");
+  const cp = tabs.locator('[data-model-input="copilot"]').first();
+  await cp.getByText(/as Copilot listed them/).waitFor();
+  ok(await cp.locator("[data-model-fetched]").isVisible(), "the list says when it was fetched");
+  await cp.locator("input").click();
+  const groups = await cp.locator("[data-model-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-model-group")));
+  ok(groups.join(",") === "Copilot,Anthropic,OpenAI", `copilot's models are grouped by provider (${groups.join(", ")})`);
+  await page.keyboard.press("Escape");
   ok(await page.locator('[data-model-input="claude"]').count() === 0, "only the open tab's fields show");
   await tabs.getByRole("button", { name: "Claude Code" }).click();
 }

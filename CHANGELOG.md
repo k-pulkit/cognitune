@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Copilot's model list comes from Copilot**: cognitune asks Copilot for the ids its `--model` takes, as JSON
+  grouped by provider, trying up to 3 times; the picker shows them under provider headings. It found 14 working
+  models the built-in list lacked. If Copilot does not answer with a list, the built-in list shows, with why.
+- **Model lists are kept until you press refresh**: Codex's, the API's and Copilot's lists are saved in the
+  cognitune home folder, so a restart does not fetch them again. The picker says when a list was fetched.
+
 ## 0.13.1 (2026-12-14)
 
 - **Your agent runs a plain `cognitune`**: installing a skill adds cognitune's launcher folder to your PATH, with

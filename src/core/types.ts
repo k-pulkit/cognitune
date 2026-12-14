@@ -745,12 +745,17 @@ export const BACKEND_SETTINGS: Record<ModelProvider, { command?: TextSetting; mo
 export interface ModelOption {
   id: string;
   label?: string;
+  /** Who makes the model (Copilot's list), for headings in the picker. */
+  group?: string;
 }
 
 /** What a backend accepts, and where the list came from. `error` set = the fetch failed; type a name instead. */
 export interface ModelList {
   provider: ModelProvider;
-  source: "cli" | "api" | "aliases" | "suggested";
+  /** asked: Copilot named its models when asked (it has no list command). */
+  source: "cli" | "api" | "aliases" | "suggested" | "asked";
   models: ModelOption[];
   error?: string;
+  /** When it was fetched; a fetched list is kept until Refresh. */
+  fetchedAt?: string;
 }

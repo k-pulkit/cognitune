@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LENS_KINDS } from "../core/prompts.js";
@@ -54,7 +55,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.get("/agent/models", async (c) => {
     const provider = asProvider(c.req.query("provider"));
     if (!provider) return fail(c, 400, `provider must be one of ${PROVIDERS.join(", ")}`);
-    return c.json(await listModels(provider, store.settings(), { refresh: c.req.query("refresh") === "1" }));
+    return c.json(await listModels(provider, store.settings(), { refresh: c.req.query("refresh") === "1", cacheFile: join(store.home, "models.json") }));
   });
   api.post("/agent/models/test", async (c) => {
     const b = await body<{ provider?: unknown; model?: unknown }>(c);

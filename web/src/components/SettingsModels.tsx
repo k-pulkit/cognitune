@@ -11,8 +11,16 @@ const SOURCE: Record<ModelList["source"], string> = {
   cli: "from the CLI",
   api: "from the API",
   aliases: "Claude Code aliases",
-  suggested: "from Copilot's picker; type any other id Copilot accepts",
+  suggested: "built in; type any other id Copilot accepts",
+  asked: "as Copilot listed them; Test checks one",
 };
+
+/** "today", "yesterday" or the date: how old a kept list is. */
+function fetchedOn(iso: string): string {
+  const d = new Date(iso);
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 type TestResult = { ok: true } | { ok: false; error: string };
 
@@ -119,19 +127,23 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
           {open && !!list?.models.length && (
             <div ref={rows} data-model-menu className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-auto rounded-lg border border-line bg-panel py-1 shadow-xl">
               {shown.map((m, i) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  data-i={i}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setAt(i)}
-                  onClick={() => pick(m.id)}
-                  className={clsx("flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs", i === at ? "bg-accent/10 text-ink" : "text-ink/90")}
-                >
-                  <Check className={clsx("h-3.5 w-3.5 shrink-0 text-accent", m.id !== value && "invisible")} />
-                  <span className="min-w-0 flex-1 truncate font-mono">{m.id}</span>
-                  {m.label && m.label !== m.id && <span className="max-w-[50%] shrink-0 truncate text-[12px] text-muted">{m.label}</span>}
-                </button>
+                <div key={m.id}>
+                  {m.group && m.group !== shown[i - 1]?.group && (
+                    <div data-model-group={m.group} className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{m.group}</div>
+                  )}
+                  <button
+                    type="button"
+                    data-i={i}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setAt(i)}
+                    onClick={() => pick(m.id)}
+                    className={clsx("flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs", i === at ? "bg-accent/10 text-ink" : "text-ink/90")}
+                  >
+                    <Check className={clsx("h-3.5 w-3.5 shrink-0 text-accent", m.id !== value && "invisible")} />
+                    <span className="min-w-0 flex-1 truncate font-mono">{m.id}</span>
+                    {m.label && m.label !== m.id && <span className="max-w-[50%] shrink-0 truncate text-[12px] text-muted">{m.label}</span>}
+                  </button>
+                </div>
               ))}
               {!shown.length && <div className="px-3 py-3 text-xs text-muted">Not in the list; it is used as typed.</div>}
             </div>
@@ -145,6 +157,7 @@ export function ModelInput(p: { provider: ModelProvider; value: string; onChange
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
         {list && <span>{list.models.length ? `${list.models.length} models, ${SOURCE[list.source]}` : SOURCE[list.source]}</span>}
+        {list?.fetchedAt && list.source !== "aliases" && <span data-model-fetched>· fetched {fetchedOn(list.fetchedAt)}, kept until refresh</span>}
         {unknown && <span data-model-unknown>· not in the list</span>}
         {list?.error && <span className="text-bad/80">· {list.error}</span>}
         {q.isError && <span className="text-bad/80">· could not load the list</span>}
@@ -176,7 +189,7 @@ interface Backend {
 const ABOUT: Record<ModelProvider, Omit<Backend, "id">> = {
   claude: { label: "Claude Code", about: "claude -p with read-only tools, your Claude Code login. Enforces reply shapes.", shared: "Shared with the API key backend." },
   codex: { label: "Codex", about: "codex exec in the read-only sandbox, your codex login. Models come from the CLI's own list. Enforces reply shapes (strict schemas)." },
-  copilot: { label: "Copilot", about: "copilot -p with only the read tool, your GitHub login. Copilot cannot list its models: pick a suggestion or type an id, then Test it. Replies are checked after they arrive.", test: true },
+  copilot: { label: "Copilot", about: "copilot -p with only the read tool, your GitHub login. Copilot has no list command, so cognitune asks it for its models (a few seconds, kept until refresh): pick one or type an id, then Test it. Replies are checked after they arrive.", test: true },
   sdk: { label: "API key", about: "The Messages API with ANTHROPIC_API_KEY from the environment. Replies are checked after they arrive.", shared: "Shared with the Claude Code backend." },
 };
 const BACKENDS = MODEL_PROVIDERS.map((id) => ({ id, ...ABOUT[id], ...BACKEND_SETTINGS[id] }));
