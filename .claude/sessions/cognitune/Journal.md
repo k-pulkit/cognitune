@@ -116,3 +116,4 @@
 - [2026-12-13 21:35] code: Phase 10/Step 3 [build] done: Settings model pickers per backend with refresh, hint and Copilot Test; smoke 121/121, unit suite unchanged; mode loop; bug check: none.
 - [2026-12-13 21:40] code: Phase 10/Step 4 [quick] done: Help, README and CHANGELOG (Unreleased) lines for the model pickers; typecheck clean; mode loop; bug check: none.
 - [2026-12-13 21:45] note: Phase 10 review done inline (no subagent, mode loop) over v0.12.4..HEAD: no bug found; no personal paths in the diff; the local build of a71a174..2ef6581 is installed in VS Code (still labelled 0.12.4).
+- [2026-12-13 21:18] bugfix: (user report) Settings model fields showed one row (the datalist filtered by the saved value) in an unthemed list; a themed dropdown now opens whole, ticks the current model; smoke 121/121; commit 9b1c646.
