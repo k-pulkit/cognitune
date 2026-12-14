@@ -1082,3 +1082,45 @@ Status: CLOSE
 - Commits beced18 (install to both folders), 852174e (wording).
 - `src/core/skills.ts` `skillPaths`, `skillStatus`, `installSkill`, `removeSkill`; `web/src/components/SettingsSkills.tsx` rows share the install cells.
 - Inline review: none found. Known: Copilot reads both `.claude/skills` and `.agents/skills` in a project, so a project install gives it two copies of the same skill.
+
+## 2026-12-13 — Phase 10 / Step 1 [build] — Tree of a non-git folder that holds git repos
+Repo: .
+Status: REVIEW, last batch committed
+
+### SPEC
+1. A folder inside the walk has its own `.git` (dir or file): walk it by hand, or ask git? → ask git (`ls-files --cached --others --exclude-standard`), so its .gitignore holds and worktree copies drop out; if git fails, walk it by hand. (agent, mode loop)
+2. The walk still finds `.claude/worktrees` in a folder that is not a repo: keep or skip? → skip it, like `node_modules`: each entry is a full copy of a repo. (agent, mode loop)
+3. The tree is still cut at 20,000 files: silent, or say so? → say so under the project's root row, with the number. (agent, mode loop)
+
+### Approach
+`listFiles(root)` keeps its git branch for a root inside a repo. In the hand walk, before going into a folder, check for a `.git` entry there; if found, list that repo with git, prefix each path with the folder's relative path, and do not walk it. The cap stays one total for the whole root, counted as files are added. `Workspace.tree()` marks a root node `cut: true` when its list reached the cap, and `FileTree` shows one muted line under that root.
+
+### Code
+- `src/core/workspace.ts:388` `listFiles(root, max = MAX_TREE_FILES)` (agent): nested-repo branch in `walk`; skip a `worktrees` folder whose parent is `.claude`; `max` is a parameter for tests.
+- `src/core/workspace.ts` new `gitFiles(dir): string[] | null` (agent): the `ls-files` call plus the `existsSync` filter, shared by the root branch and the nested branch; `null` when git fails.
+- `src/core/workspace.ts:118` `tree()` (agent): `cut: files.length >= MAX_TREE_FILES` on each root node.
+- `src/core/types.ts:22` `TreeNode` (agent): `cut?: boolean`, set only on a root.
+- `web/src/components/FileTree.tsx` (agent): under a root with `cut`, a muted line "Showing the first 20,000 files. Open a smaller folder to see the rest."
+```ts
+export function listFiles(root: string, max = MAX_TREE_FILES): string[];
+function gitFiles(dir: string): string[] | null;
+```
+
+### Edge cases
+- Nested repo inside a nested repo (a submodule): the outer `ls-files` lists the submodule as one path; not walked further (same as today for a git root).
+- `.git` is a file (a worktree or submodule checkout): counts as a repo; git handles it.
+- A folder with `.git` but git missing or broken: hand walk, as before.
+- The root itself is inside a repo: unchanged, one `ls-files` call.
+- Symlinked temp folders on macOS (`/var` → `/private/var`): tests use `realpathSync` on their temp dirs.
+
+### Tests
+- Non-git folder with repos `a/` (has `.gitignore` with `build/`, a `build/x.js`, and `.claude/worktrees/w/f.ts` untracked but ignored by a `.git/info/exclude`) and `z/` (one file) → `a/src.ts` and `z/f.ts` listed; nothing from `a/build` or the worktree.
+- Non-git folder with `.claude/worktrees/w/f.ts` and no repo → not listed.
+- `listFiles(dir, 3)` on 5 files → 3 files; `tree()` on a project whose root holds more than the cap → root `cut: true` (checked through `listFiles` with a small max, since `tree()` uses the constant).
+
+### BUILD notes
+- `gitFiles` shared by the git root and nested repos; the walk checks for `.git` before reading a folder, and skips `.claude/worktrees`. Cap counted as files are added, inside nested repos too.
+- Real check on the user's Dev folder: 20,008 capped files (17,860 from ios-app-idea worktrees) -> 2,263, every repo listed, llm-router included.
+- Tests: test/listFiles.test.ts 3/3. Full suite: 198 pass, the same 4 macOS-only failures as before this step (/private/var temp paths in agents.test.ts and commands.test.ts); typecheck clean.
+- Bug check (reread): no new issue. Seen, not changed: an untracked nested repo inside a git root still lists as one `dir/` entry from git (old behaviour); none on the user's Dev folder.
+- Commit 003d00d: `src/core/workspace.ts:393` `gitFiles`, `:409` nested-repo branch, `:126` `cut`; `web/src/components/FileTree.tsx:137`.

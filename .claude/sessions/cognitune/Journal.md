@@ -106,3 +106,7 @@
 - [2026-12-13 19:20] note: README rewritten for guides (commit 0d023aa, pushed from another clone, outside the loop): Guide and agent-guide rows, Changes/Practice/Library text, Around the app, guide and skills CLI lines. It linked guide.png, library.png and skills.png, which were not in the repo.
 - [2026-12-13 20:05] note: README screenshots from the demo (cognitune-demo-clean, lastError change uncommitted): guide.png (agent-written guide imported, Explore on queue.ts), changes.png redone with the guide's notes in the diff, library.png (6 lenses by Claude Code, 2 shelves from Organize, Code changed filter), skills.png (Agent skills card, installed for you; scratch HOME).
 - [2026-12-13 20:20] note: Release 0.12.3 (README and screenshots only).
+- [2026-12-13 20:48] plan: Phase 10 approved (user: "your picks", then approved): model pickers per backend, 3 build and 1 quick step, plus the tree bug the user reported as Step 1.
+- [2026-12-13 20:48] decision: (agent, user: "your picks") Copilot gets auto, free text and a Test call; model lists kept until restart; a typed model not in the list is allowed with a hint.
+- [2026-12-13 20:55] decision: (user) keep ef467f0 (Copilot model suggestions in Settings, from another session); Step 3 builds the Copilot picker on top of it.
+- [2026-12-13 20:58] code: Phase 10/Step 1 [build] done: repos inside a non-git folder listed by their own git, .claude/worktrees skipped, cut trees say so; 3/3 new tests, suite unchanged (4 macOS-only failures pre-exist); mode loop; bug check: none.

@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "step": "P10/S1",
+ "brief": "Step 1 fixes the Explore tree for a folder that is not a git repo but holds several. Each repo inside is now listed by its own git, so its .gitignore holds and worktree copies drop out; plain folders still get the hand walk, minus .claude/worktrees. A tree that still reaches the 20,000-file cap now says so under its root. On the user's Dev folder this goes from 20,008 capped files to 2,263, with every repo shown.",
+ "repo": ".",
+ "next_id": 6,
+ "commits": [],
+ "order": [
+  {
+   "file": "src/core/workspace.ts",
+   "why": "the walk and gitFiles"
+  },
+  {
+   "file": "src/core/types.ts",
+   "why": "the cut field"
+  },
+  {
+   "file": "web/src/components/FileTree.tsx",
+   "why": "the line under a cut root"
+  },
+  {
+   "file": "test/listFiles.test.ts",
+   "why": "the user's case in small"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "src/core/workspace.ts",
+   "line": 409,
+   "side": "new",
+   "anchor": "// A repo inside a folder that is not one: ask its git, so its .gitignore holds (build output, worktree copies).",
+   "title": "Nested repo: ask its git, don't walk",
+   "weight": "core",
+   "flags": [
+    "behavior"
+   ],
+   "text": "A non-git folder of repos used to be walked by hand, ignoring each repo's .gitignore; one repo's worktree copies filled the 20,000 cap and hid later repos.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:52:05Z",
+   "kind": "core"
+  },
+  {
+   "id": "n2",
+   "file": "src/core/workspace.ts",
+   "line": 433,
+   "side": "new",
+   "anchor": "const worktrees = e.name === \"worktrees\" && basename(dir) === \".claude\";",
+   "title": "Skip .claude/worktrees outside repos",
+   "weight": "core",
+   "flags": [],
+   "text": "Each entry there is a full checkout of a repo; inside a repo git usually ignores it, but a plain walk would count every copy.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:52:05Z",
+   "kind": "why"
+  },
+  {
+   "id": "n3",
+   "file": "src/core/workspace.ts",
+   "line": 126,
+   "side": "new",
+   "anchor": "...(files.length >= MAX_TREE_FILES ? { cut: true } : {}),",
+   "title": "cut is exactly-at-cap, not over",
+   "weight": "attention",
+   "flags": [
+    "behavior"
+   ],
+   "text": "A root with exactly 20,000 files also shows the cut line, since the list cannot tell 'exactly' from 'more'. Rare enough to accept.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:52:05Z",
+   "kind": "risk"
+  },
+  {
+   "id": "n4",
+   "file": "web/src/components/FileTree.tsx",
+   "line": 137,
+   "side": "new",
+   "anchor": "<div data-tree-cut className=\"px-2 py-1 text-[12px] leading-snug text-muted\" style={{ paddingLeft: 28 }}>",
+   "title": "The tree now says when it is cut",
+   "weight": "minor",
+   "flags": [],
+   "text": "Before this, a capped tree dropped files with no sign; the line sits under the root so it is seen before scrolling.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:52:05Z",
+   "kind": "note"
+  },
+  {
+   "id": "n5",
+   "file": "test/listFiles.test.ts",
+   "line": 17,
+   "side": "new",
+   "anchor": "it(\"lists each repo inside it with git: its .gitignore holds and worktree copies drop out\", () => {",
+   "title": "The user's case, in small",
+   "weight": "minor",
+   "flags": [
+    "test"
+   ],
+   "text": "Two repos, one with ignored build output and worktree copies: only the real files come back, and both repos show.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:52:05Z",
+   "kind": "note"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5"
+ ],
+ "committed": [],
+ "checks": {
+  "staged": "In listFiles, what happens to a folder with a .git entry when git fails there?"
+ }
+}

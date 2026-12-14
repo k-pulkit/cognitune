@@ -1,0 +1,68 @@
+{
+ "version": 1,
+ "step": "PLAN",
+ "brief": "",
+ "repo": "",
+ "next_id": 4,
+ "commits": [],
+ "order": [],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "Plan.md",
+   "line": 7,
+   "side": "new",
+   "anchor": "## Phase 10 — Model pickers from each backend",
+   "title": "Step 1: tree fix goes first",
+   "weight": "core",
+   "flags": [],
+   "text": "The user reported it while approving the phase; it hides whole repos with no warning, so it ships before the pickers.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:48:53Z",
+   "kind": "why",
+   "who": "session-plan",
+   "in": "session"
+  },
+  {
+   "id": "n2",
+   "file": "Plan.md",
+   "line": 7,
+   "side": "new",
+   "anchor": "## Phase 10 — Model pickers from each backend",
+   "title": "Step 2: lists differ per backend",
+   "weight": "core",
+   "flags": [],
+   "text": "Only Codex and the API have a real list; Claude Code has aliases and Copilot has none, so the route returns a source and falls back to free text.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:48:53Z",
+   "kind": "why",
+   "who": "session-plan",
+   "in": "session"
+  },
+  {
+   "id": "n3",
+   "file": "Plan.md",
+   "line": 7,
+   "side": "new",
+   "anchor": "## Phase 10 — Model pickers from each backend",
+   "title": "Picks: Test, until restart, hint",
+   "weight": "core",
+   "flags": [],
+   "text": "User said \"your picks\": Copilot gets a Test call, lists live until restart, typed names are allowed with a hint.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-14T01:48:53Z",
+   "kind": "decision",
+   "who": "user",
+   "in": "session"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2",
+  "n3"
+ ],
+ "committed": []
+}

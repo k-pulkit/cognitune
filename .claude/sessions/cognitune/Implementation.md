@@ -1,3 +1,3 @@
 # Implementation (in progress) — cognitune
 
-_No step in focus._
+_Empty — pick a step; its SPEC lands here once you answer it._
