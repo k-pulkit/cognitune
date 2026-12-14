@@ -83,7 +83,7 @@ Both run the same app with the same data, so progress made in one shows in the o
 | | |
 |---|---|
 | **Guide** | Short notes from the model under the lines that matter, inside the code: in Explore as you read a file, and inside the diff in Changes. Pick Light, Standard or Thorough, steer it in your own words, and start from a 3-5 line brief. Step from note to note with ← and →. Select lines and **Ask about these lines**. Notes move with the code, and **Update** asks the model only about what changed. |
-| **Your agent's guide** | Your coding agent (Claude Code, Codex or Copilot) writes the guide itself for code it just wrote, with its own reasons, and saves it with `cognitune guide import`. cognitune checks each note against the code and sends a note on a wrong line back. Install the skill once from Settings > Agent skills. |
+| **From your agent** | Your coding agent (Claude Code, Codex or Copilot) writes into cognitune itself, with its own reasons: a guide for code it just wrote (`cognitune guide import`), a lens from an explanation it gave you (`cognitune lens import`), and review cards for traps it hit (`cognitune cards import`). cognitune checks every cited line against the code and sends a wrong one back. Install the skills from Settings > Agent skills, each on its own. |
 | **Lens** | Pick files, pick a question: *Explain*, *Data flow*, *Failure modes*, *Trace a run*, *History*, or your own. You get a lesson where every step shows its own lines of code. Ask a follow-up and the answer joins the same lens. |
 | **Tutor** | A Socratic chat. It gives a nudge first, then a hint, then more. Say "just tell me" any time. Click "line 50" in a reply and the code pane jumps there. |
 | **Walkthrough** | The file in reading order, one block at a time. Each block ends with a question you answer before you go on. |
@@ -173,11 +173,11 @@ Both run the same app with the same data, so progress made in one shows in the o
   </tr>
   <tr>
     <td width="50%"><img alt="The Library: lenses on topic shelves, newest first, with a Code changed filter" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/library.png"></td>
-    <td width="50%"><img alt="Settings, Agent skills: one install of the cognitune-guide skill for Claude Code, Codex and Copilot, for you or for this project" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/skills.png"></td>
+    <td width="50%"><img alt="Settings, Agent skills: the guide, lens and cards skills for Claude Code, Codex and Copilot, each installed for you or for this project" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/skills.png"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Library.</b> Shelves by topic, or by code area.</sub></td>
-    <td align="center"><sub><b>Agent skills.</b> Let your coding agent write guides.</sub></td>
+    <td align="center"><sub><b>Agent skills.</b> Let your coding agent write guides, lenses and cards.</sub></td>
   </tr>
 </table>
 
@@ -209,6 +209,8 @@ Three findings from learning research decide how every page behaves.
 | **Lenses** | See code through one question: *Explain*, *Data flow*, *State over time*, *Failure modes*, *Contracts*, *Concepts*, *The change*, *Trace a run* (a debugger without running: line by line with the variables), *History* (why it is like this, from git), or your own. Tick **My take first** to write your own guess before the lens; it opens with where you differ. On a diff, that becomes **Predict first**. Ask follow-ups at the end; the answers are added to the same lens. A lens shows a banner when its code changes; a refresh rewrites only the parts that are no longer true. Select any text to **revise** just that part with an instruction (with undo); walkthroughs work the same way. In the Library, **Organize** puts new lenses, quizzes, walkthroughs and the rest on topic shelves shared by every tab (quiz, rework, merge or rename a shelf), or view them by code area. Beside any open file, **Related** lists what you made for it. |
 | **Guide** | Notes under the lines that matter, inside the code in Explore and inside the diff in Changes. Light, Standard or Thorough; an optional steer; a 3-5 line brief and a reading order on top. Each note has a weight (Attention, Core, Minor). ← and → step from note to note. One guide per selection, kept: it comes back when you pick the same files. Notes move with lines that moved; **Update** asks the model only about the changed parts. Select lines and **Ask about these lines**; ask about one note; **Make a lens** for a longer lesson on the same code. Above 4,000 lines, an agent that can open files reads them itself, and **Refine** narrows the files to your steer. Cited lines (`queue.ts:42`) are links. |
 | **Your agent's guide** | The `cognitune-guide` skill lets your coding agent write a guide for code it wrote and save it with `cognitune guide import <file>`. cognitune checks every note against the code and sends a note on a wrong line back. The agent can also list its guides (`guide list`), print one to edit (`guide show <id>`), replace it (`guide import --update <id>`) and delete it (`guide delete <id>`). Install from Settings > Agent skills, the **Agent skills** row in the VS Code sidebar, or `cognitune skills install [--project]`: one install writes it to `.claude/skills` (Claude Code) and `.agents/skills` (Codex, Copilot). Copilot asks once to run the cognitune command, or start it with `--add-dir ~/.cognitune/bin`. |
+| **Your agent's lens** | The `cognitune-lens` skill: when you ask your agent how some code works, or it explains something worth keeping, it saves the explanation as a lens with `cognitune lens import <file>`. Every deep dive cites its file and lines, all checked; the lens is marked "by your agent" and works like any other (quiz, refresh, shelves). Also `lens list`, `lens show <id>`, `lens import --update <id>` and `lens delete <id>`. |
+| **Your agent's cards** | The `cognitune-cards` skill: a trap, an edge case or a fact you will need again becomes a review card (`cognitune cards import <file>`), with its file and line when there is one. A card you already have (same front, same file) is skipped and reported. |
 | **Walkthrough** | The file in reading order (not file order), one block at a time, with a check question on each block before the next. Retry a block you missed. |
 | **Tutor** | A Socratic chat over the files. It answers with a question or a hint first and gives a bit more each turn; ask it to just tell you any time. Line references jump the code pane. |
 | **Map** | The import graph (TS/JS with tsconfig aliases, Python) at one scope: repos, then folders, then files. Thicker arrows carry more imports; click a folder to go in. A folder of 8 code files or fewer shows its files. |
@@ -300,7 +302,10 @@ Cleanup runs at start-up and every 6 hours, and only ever inside the cognitune f
 cognitune [folder] [--port 4711] [--host 127.0.0.1] [--no-open] [--demo]
 cognitune guide import <file|-> [--update <id>] [--project <id|folder>]   # save a guide your agent wrote
 cognitune guide list | show <id> | delete <id>
-cognitune skills [status|install|remove] [--project]                     # the cognitune-guide skill
+cognitune lens import <file|-> [--update <id>] [--project <id|folder>]    # save a lens your agent wrote
+cognitune lens list | show <id> | delete <id>
+cognitune cards import <file|-> [--project <id|folder>]                   # add your agent's review cards
+cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
 ```
 
 ```bash

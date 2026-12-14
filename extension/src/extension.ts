@@ -51,7 +51,7 @@ class Actions implements vscode.TreeDataProvider<vscode.TreeItem> {
       row("Open this file in cognitune", "eye", "cognitune.lensFile", undefined, "Every lens and activity for the open file"),
       row("Quiz me on uncommitted changes", "git-compare", "cognitune.quizChanges", undefined, "The diff of your working tree, ready for a lens or a quiz"),
       row("Review cards", "mortar-board", "cognitune.review", this.due ? `${this.due} due` : this.due === 0 ? "none due" : undefined, "Spaced review of what you learned"),
-      row("Agent skills", "hubot", "cognitune.skills", this.skills, "The cognitune-guide skill: your coding agent (Claude Code, Codex, Copilot) writes guides for its own code and saves them here"),
+      row("Agent skills", "hubot", "cognitune.skills", this.skills, "Skills that let your coding agent (Claude Code, Codex, Copilot) write guides, lenses and review cards here"),
     ];
   }
 }
@@ -226,7 +226,7 @@ async function folderFor(uri?: vscode.Uri): Promise<string | undefined> {
   return (await vscode.window.showWorkspaceFolderPick({ placeHolder: "Open which folder in cognitune?" }))?.uri.fsPath;
 }
 
-type Skill = { scope: "user" | "project"; installed: boolean; current: boolean };
+type Skill = { name: string; scope: "user" | "project"; installed: boolean; current: boolean };
 
 /** Reads the skill's state for a project and shows it on the sidebar row. */
 async function skillState(id: string): Promise<{ skills: Skill[] }> {
@@ -636,19 +636,22 @@ export function activate(ctx: vscode.ExtensionContext) {
   reg("cognitune.skills", command(ctx, async (id) => {
     const { skills } = await skillState(id);
     const where = (s: Skill) => (s.scope === "user" ? "for you (every project)" : "for this project only");
+    const missing = skills.filter((s) => s.scope === "user" && (!s.installed || !s.current));
     const items = [
+      ...(missing.length > 1 ? [{ label: "Install all for you (every project)", description: missing.map((s) => s.name).join(", "), list: missing, remove: false }] : []),
       ...skills.flatMap((s) => [
-        ...(!s.installed || !s.current ? [{ label: `${s.installed ? "Update" : "Install"} ${where(s)}`, s, remove: false }] : []),
-        ...(s.installed ? [{ label: `Remove ${where(s)}`, description: "moved to the cognitune archive", s, remove: true }] : []),
+        ...(!s.installed || !s.current ? [{ label: `${s.installed ? "Update" : "Install"} ${s.name} ${where(s)}`, list: [s], remove: false }] : []),
+        ...(s.installed ? [{ label: `Remove ${s.name} ${where(s)}`, description: "moved to the cognitune archive", list: [s], remove: true }] : []),
       ]),
       { label: "Open Settings", description: "Agent skills" },
     ];
-    const pick = await vscode.window.showQuickPick(items, { placeHolder: "cognitune-guide skill for Claude Code, Codex and Copilot" });
+    const pick = await vscode.window.showQuickPick(items, { placeHolder: "Skills for Claude Code, Codex and Copilot: guides, lenses, cards" });
     if (!pick) return undefined;
-    if (!("s" in pick)) return `/settings?project=${id}`;
-    await fetchJson(`/api/skills/${pick.s.scope}?project=${id}`, { method: pick.remove ? "DELETE" : "PUT" });
+    if (!pick.list) return `/settings?project=${id}`;
+    for (const s of pick.list) await fetchJson(`/api/skills/${s.scope}?skill=${s.name}&project=${id}`, { method: pick.remove ? "DELETE" : "PUT" });
     await skillState(id);
-    void vscode.window.setStatusBarMessage(`cognitune: skill ${pick.remove ? "removed" : "installed"} ${where(pick.s)}`, 4000);
+    const names = pick.list.length === 1 ? `skill ${pick.list[0].name}` : `${pick.list.length} skills`;
+    void vscode.window.setStatusBarMessage(`cognitune: ${names} ${pick.remove ? "removed" : "installed"} ${where(pick.list[0])}`, 4000);
     return undefined;
   }));
 

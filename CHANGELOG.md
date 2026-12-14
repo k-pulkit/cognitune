@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Your agent writes lenses and cards too**: two new skills next to `cognitune-guide`, each installed on its
+  own. `cognitune-lens` saves an explanation your coding agent gave you as a lens (`cognitune lens import`,
+  plus `lens list`, `show`, `--update` and `delete`); every deep dive cites its lines, all checked, and the
+  lens is marked "by your agent". `cognitune-cards` adds review cards for traps and facts worth keeping
+  (`cognitune cards import`); a card you already have is skipped and reported.
+- **Settings > Agent skills** lists each skill on its own row, for you and for this project, with
+  **Install all**. `cognitune skills` takes `--skill guide|lens|cards` (none means all); the VS Code
+  sidebar's Agent skills row names each skill.
+- **The guide skill** tells the agent to order a guide across files along the flow: entry point first, then
+  each file in the order a call reaches it.
+- **A project opened through a symlinked folder**: `cognitune guide import` no longer calls its git repo
+  "outside the project".
+
 ## 0.12.6 (2026-12-13)
 
 Everything listed under 0.12.5, which was never published (its release run failed), plus:
