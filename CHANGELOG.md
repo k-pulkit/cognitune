@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.1 (2026-12-14)
 
 - **Your agent runs a plain `cognitune`**: installing a skill adds cognitune's launcher folder to your PATH, with
   one marked block in your shell's startup file (`~/.zshrc` for zsh). Settings > Agent skills shows whether it
