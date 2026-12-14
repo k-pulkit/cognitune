@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { mapCardPaths, mapLensPaths } from "./core/agent-import.js";
 import { installSkill, launcherPath, removeSkill, skillArchive, SKILLS, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
 import { Store } from "./core/store.js";
 import { defaultPort, VERSION } from "./core/meta.js";
@@ -98,74 +99,60 @@ async function pickProject(call: Call, cwd: string, pick: string | undefined, op
   return 2;
 }
 
-/** `cognitune guide import|list|show|delete`. */
-async function guideCommand(sub: string | undefined, args: string[], cwd: string): Promise<number> {
-  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" }, update: { type: "string" } } });
+/** What an import command works with once its project is known. */
+interface Ctx {
+  call: Call;
+  project: P;
+  port: number;
+  /** The project's API base: `/projects/<id>`. */
+  api: string;
+  /** The id after show or delete; the file after import. */
+  arg: string | undefined;
+  /** import: the JSON read from the file or stdin. */
+  json: Record<string, unknown>;
+  update: string | undefined;
+  /** A path as the agent wrote it (from the run folder) to one from the project root, and back. */
+  fromHere: (f: string) => string;
+  toHere: (f: string) => string;
+  /** Where the agent ran, so a listed file can be said its way. */
+  cwd: string;
+}
+
+/**
+ * The shared part of `guide`, `lens` and `cards`: options, the id that show and delete need, the JSON that import
+ * reads, the project (import opens the run folder if no project holds it), and the exit codes. Errors from the
+ * server name files from the project root; they are said from the run folder, the way the agent wrote them.
+ */
+async function onProject(kind: string, sub: string, args: string[], cwd: string, run: (c: Ctx) => Promise<number>): Promise<number> {
+  const { values: v, positionals } = parseArgs({
+    args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" }, update: { type: "string" } },
+  });
   const port = v.port ? Number(v.port) : defaultPort();
   const arg = positionals[0];
   if ((sub === "show" || sub === "delete") && !arg) {
-    console.error(`cognitune guide ${sub} <id>: which guide? \`cognitune guide list\` shows the ids`);
+    console.error(`cognitune ${kind} ${sub} <id>: which ${kind}? \`cognitune ${kind} list\` shows the ids`);
     return 2;
   }
-  let reply: { files?: unknown; diff?: unknown; notes?: unknown; order?: unknown } = {};
-  if (sub === "import") {
-    try {
-      reply = JSON.parse(readFileSync(!arg || arg === "-" ? 0 : resolve(cwd, arg), "utf8"));
-    } catch {
-      console.error("the input is not JSON");
-      return 2;
-    }
-  }
+  const json = sub === "import" ? readJson(cwd, arg) : {};
+  if (!json) return 2;
   const call = connect(port);
   try {
     const project = await pickProject(call, cwd, v.project, sub === "import");
     if (typeof project === "number") return project;
     const root = project.root;
-    const at = `/projects/${project.id}/guides`;
-    // The agent names files from the run folder; the server, from the project root.
-    const fromHere = (f: unknown) => (typeof f === "string" ? relative(root, resolve(cwd, f)) : f);
-    const toHere = (f: string) => relative(cwd, resolve(root, f));
     const back = relative(root, cwd);
-    if (sub === "list") {
-      const gs = await call<{ id: string; title: string; createdAt: string; notes: unknown[]; changed: boolean; scope: { files: string[] } }[]>(at);
-      if (!gs.length) console.log(`no guides in project ${project.name} (${root})`);
-      for (const g of gs.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-        console.log(`${g.id}  ${g.title}  (${g.notes.length} notes${g.changed ? ", code changed since" : ""})  ${g.scope.files.map((f) => relative(cwd, f)).join(", ")}`);
-      }
-      return 0;
-    }
-    if (sub === "show") {
-      const r = await call<{ files: string[]; notes: { file: string }[]; order: { file: string }[] }>(`${at}/${arg}/export`);
-      console.log(JSON.stringify({ ...r, files: r.files.map(toHere), notes: r.notes.map((n) => ({ ...n, file: toHere(n.file) })), order: r.order.map((o) => ({ ...o, file: toHere(o.file) })) }, null, 2));
-      return 0;
-    }
-    if (sub === "delete") {
-      await call(`${at}/${arg}`, { method: "DELETE" });
-      console.log(`guide ${arg} moved to the cognitune archive (with any lens made from it)`);
-      return 0;
-    }
-    // import: the selection goes absolute (the server resolves against its own folder) and note and order paths
-    // relative to the project root, as a model's would be.
-    const notes = Array.isArray(reply.notes) ? reply.notes.map((n) => (n && typeof n === "object" ? { ...n, file: fromHere(n.file) } : n)) : [];
-    const order = Array.isArray(reply.order) ? reply.order.map((o) => (o && typeof o === "object" ? { ...o, file: fromHere(o.file) } : o)) : reply.order;
-    const named = Array.isArray(reply.files) ? reply.files.map(fromHere) : notes.map((n) => n?.file);
-    const files = [...new Set(named.filter((f): f is string => typeof f === "string"))].map((f) => resolve(root, f));
-    // A diff is taken in a git repo: the one named (from this folder), else the one that holds this folder, so a
-    // project rooted above its repos (a workspace) works too.
-    const d = reply.diff && typeof reply.diff === "object" ? (reply.diff as { repo?: unknown }) : undefined;
-    const diff = d && { ...d, repo: typeof d.repo === "string" && d.repo ? resolve(cwd, d.repo) : gitRoot(cwd) };
-    const guide = await call<{ id: string }>(`${at}/import`, { body: { files, diff, update: v.update, reply: { ...reply, notes, order } } })
-      // The server names files from the project root; the agent wrote them from this folder, so say them that way.
-      .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
-    console.log(`${v.update ? `replaced guide ${v.update}, ` : ""}saved in project ${project.name} (${root})\nhttp://127.0.0.1:${port}/p/${project.id}/guide/${guide.id}`);
-    return 0;
+    return await run({
+      call, project, port, api: `/projects/${project.id}`, arg, json, update: v.update, cwd,
+      fromHere: (f) => relative(root, resolve(cwd, f)),
+      toHere: (f) => relative(cwd, resolve(root, f)),
+    }).catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
   } catch (e) {
     console.error((e as Error).message);
     return 1;
   }
 }
 
-/** Reads an import's JSON: a file, or stdin for none or "-". Undefined (and says so) when it is not JSON. */
+/** Reads an import's JSON: a file, or stdin for none or "-". Undefined (and says so) when it is not a JSON object. */
 function readJson(cwd: string, arg: string | undefined): Record<string, unknown> | undefined {
   try {
     const v = JSON.parse(readFileSync(!arg || arg === "-" ? 0 : resolve(cwd, arg), "utf8"));
@@ -177,90 +164,80 @@ function readJson(cwd: string, arg: string | undefined): Record<string, unknown>
   return undefined;
 }
 
-/** `cognitune lens import|list|show|delete`: lenses a coding agent wrote from its own explanations. */
-async function lensCommand(sub: string, args: string[], cwd: string): Promise<number> {
-  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" }, update: { type: "string" } } });
-  const port = v.port ? Number(v.port) : defaultPort();
-  const arg = positionals[0];
-  if ((sub === "show" || sub === "delete") && !arg) {
-    console.error(`cognitune lens ${sub} <id>: which lens? \`cognitune lens list\` shows the ids`);
-    return 2;
-  }
-  const reply = sub === "import" ? readJson(cwd, arg) : {};
-  if (!reply) return 2;
-  const call = connect(port);
-  try {
-    const project = await pickProject(call, cwd, v.project, sub === "import");
-    if (typeof project === "number") return project;
-    const root = project.root;
-    const at = `/projects/${project.id}/lenses`;
-    const back = relative(root, cwd);
-    // Paths in the JSON are from the run folder; the server takes them from the project root.
-    const move = (f: unknown, to: (s: string) => string) => (typeof f === "string" && f ? to(f) : f);
-    const fromHere = (f: string) => relative(root, resolve(cwd, f));
-    const toHere = (f: string) => relative(cwd, resolve(root, f));
-    const files = (o: Record<string, unknown>, to: (s: string) => string) => ({
-      ...o,
-      ...(Array.isArray(o.files) ? { files: o.files.map((f) => move(f, to)) } : {}),
-      ...Object.fromEntries((["deepDives", "concepts", "nextSteps"] as const).filter((k) => Array.isArray(o[k])).map((k) => [
-        k, (o[k] as unknown[]).map((x) => (x && typeof x === "object" ? { ...x, file: move((x as { file?: unknown }).file, to) } : x)),
-      ])),
-    });
-    if (sub === "list") {
-      const ls = await call<{ id: string; title: string; createdAt: string; files: string[]; by?: string }[]>(at);
-      if (!ls.length) console.log(`no lenses in project ${project.name} (${root})`);
-      for (const l of ls.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-        console.log(`${l.id}  ${l.title}${l.by === "agent" ? "  (by an agent)" : ""}  ${l.files.map((f) => relative(cwd, f)).join(", ")}`);
-      }
-      return 0;
+const saved = (c: Ctx, what: string, id: string, page: string) =>
+  `${c.update ? `replaced ${what} ${c.update}, ` : ""}saved in project ${c.project.name} (${c.project.root})\nhttp://127.0.0.1:${c.port}/p/${c.project.id}/${page}/${id}`;
+
+/** `cognitune guide import|list|show|delete`. */
+const guideCommand = (sub: string, args: string[], cwd: string) => onProject("guide", sub, args, cwd, async (c) => {
+  const at = `${c.api}/guides`;
+  if (sub === "list") {
+    const gs = await c.call<{ id: string; title: string; createdAt: string; notes: unknown[]; changed: boolean; scope: { files: string[] } }[]>(at);
+    if (!gs.length) console.log(`no guides in project ${c.project.name} (${c.project.root})`);
+    for (const g of gs.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+      console.log(`${g.id}  ${g.title}  (${g.notes.length} notes${g.changed ? ", code changed since" : ""})  ${g.scope.files.map((f) => relative(c.cwd, f)).join(", ")}`);
     }
-    if (sub === "show") {
-      console.log(JSON.stringify(files(await call<Record<string, unknown>>(`${at}/${arg}/source`), toHere), null, 2));
-      return 0;
-    }
-    if (sub === "delete") {
-      await call(`${at}/${arg}`, { method: "DELETE" });
-      console.log(`lens ${arg} moved to the cognitune archive`);
-      return 0;
-    }
-    const sent = files(reply, fromHere);
-    const lens = await call<{ id: string }>(`${at}/import`, { body: { reply: sent, files: sent.files, update: v.update } })
-      .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
-    console.log(`${v.update ? `replaced lens ${v.update}, ` : ""}saved in project ${project.name} (${root})\nhttp://127.0.0.1:${port}/p/${project.id}/lens/${lens.id}`);
     return 0;
-  } catch (e) {
-    console.error((e as Error).message);
-    return 1;
   }
-}
+  if (sub === "show") {
+    const r = await c.call<{ files: string[]; notes: { file: string }[]; order: { file: string }[] }>(`${at}/${c.arg}/export`);
+    console.log(JSON.stringify({ ...r, files: r.files.map(c.toHere), notes: r.notes.map((n) => ({ ...n, file: c.toHere(n.file) })), order: r.order.map((o) => ({ ...o, file: c.toHere(o.file) })) }, null, 2));
+    return 0;
+  }
+  if (sub === "delete") {
+    await c.call(`${at}/${c.arg}`, { method: "DELETE" });
+    console.log(`guide ${c.arg} moved to the cognitune archive (with any lens made from it)`);
+    return 0;
+  }
+  // import: the selection goes absolute (the server resolves against its own folder) and note and order paths
+  // relative to the project root, as a model's would be.
+  const reply = c.json;
+  const mapFile = (x: unknown) => (x && typeof x === "object" && typeof (x as { file?: unknown }).file === "string" ? { ...x, file: c.fromHere((x as { file: string }).file) } : x);
+  const notes = Array.isArray(reply.notes) ? reply.notes.map(mapFile) : [];
+  const order = Array.isArray(reply.order) ? reply.order.map(mapFile) : reply.order;
+  const named = Array.isArray(reply.files) ? reply.files.map((f) => (typeof f === "string" ? c.fromHere(f) : f)) : notes.map((n) => (n as { file?: unknown } | undefined)?.file);
+  const files = [...new Set(named.filter((f): f is string => typeof f === "string"))].map((f) => resolve(c.project.root, f));
+  // A diff is taken in a git repo: the one named (from this folder), else the one that holds this folder, so a
+  // project rooted above its repos (a workspace) works too.
+  const d = reply.diff && typeof reply.diff === "object" ? (reply.diff as { repo?: unknown }) : undefined;
+  const diff = d && { ...d, repo: typeof d.repo === "string" && d.repo ? resolve(c.cwd, d.repo) : gitRoot(c.cwd) };
+  const guide = await c.call<{ id: string }>(`${at}/import`, { body: { files, diff, update: c.update, reply: { ...reply, notes, order } } });
+  console.log(saved(c, "guide", guide.id, "guide"));
+  return 0;
+});
+
+/** `cognitune lens import|list|show|delete`: lenses a coding agent wrote from its own explanations. */
+const lensCommand = (sub: string, args: string[], cwd: string) => onProject("lens", sub, args, cwd, async (c) => {
+  const at = `${c.api}/lenses`;
+  if (sub === "list") {
+    const ls = await c.call<{ id: string; title: string; createdAt: string; files: string[]; by?: string }[]>(at);
+    if (!ls.length) console.log(`no lenses in project ${c.project.name} (${c.project.root})`);
+    for (const l of ls.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+      console.log(`${l.id}  ${l.title}${l.by === "agent" ? "  (by an agent)" : ""}  ${l.files.map((f) => relative(c.cwd, f)).join(", ")}`);
+    }
+    return 0;
+  }
+  if (sub === "show") {
+    console.log(JSON.stringify(mapLensPaths(await c.call<Record<string, unknown>>(`${at}/${c.arg}/source`), c.toHere), null, 2));
+    return 0;
+  }
+  if (sub === "delete") {
+    await c.call(`${at}/${c.arg}`, { method: "DELETE" });
+    console.log(`lens ${c.arg} moved to the cognitune archive`);
+    return 0;
+  }
+  const lens = await c.call<{ id: string }>(`${at}/import`, { body: { reply: mapLensPaths(c.json, c.fromHere), update: c.update } });
+  console.log(saved(c, "lens", lens.id, "lens"));
+  return 0;
+});
 
 /** `cognitune cards import`: review cards a coding agent wrote. */
-async function cardsCommand(args: string[], cwd: string): Promise<number> {
-  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" } } });
-  const port = v.port ? Number(v.port) : defaultPort();
-  const reply = readJson(cwd, positionals[0]);
-  if (!reply) return 2;
-  const call = connect(port);
-  try {
-    const project = await pickProject(call, cwd, v.project, true);
-    if (typeof project === "number") return project;
-    const root = project.root;
-    const back = relative(root, cwd);
-    const cards = Array.isArray(reply.cards)
-      ? reply.cards.map((c) => (c && typeof c === "object" && typeof (c as { file?: unknown }).file === "string" && (c as { file: string }).file
-        ? { ...c, file: relative(root, resolve(cwd, (c as { file: string }).file)) } : c))
-      : reply.cards;
-    const r = await call<{ added: unknown[]; skipped: { front: string; why: string }[] }>(`/projects/${project.id}/cards/import`, { body: { cards } })
-      .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
-    console.log(`added ${r.added.length} card${r.added.length === 1 ? "" : "s"} to review in project ${project.name} (${root})`);
-    for (const s of r.skipped) console.log(`skipped "${s.front}": ${s.why}`);
-    if (r.added.length) console.log(`http://127.0.0.1:${port}/p/${project.id}/review`);
-    return 0;
-  } catch (e) {
-    console.error((e as Error).message);
-    return 1;
-  }
-}
+const cardsCommand = (args: string[], cwd: string) => onProject("cards", "import", args, cwd, async (c) => {
+  const r = await c.call<{ added: unknown[]; skipped: { front: string; why: string }[] }>(`${c.api}/cards/import`, { body: mapCardPaths(c.json, c.fromHere) });
+  console.log(`added ${r.added.length} card${r.added.length === 1 ? "" : "s"} to review in project ${c.project.name} (${c.project.root})`);
+  for (const k of r.skipped) console.log(`skipped "${k.front}": ${k.why}`);
+  if (r.added.length) console.log(`http://127.0.0.1:${c.port}/p/${c.project.id}/review`);
+  return 0;
+});
 
 /** The top folder of the git repo that holds `dir`, or undefined outside one (the server then says so). */
 function gitRoot(dir: string): string | undefined {

@@ -61,7 +61,7 @@ function citer(ws: Workspace, bad: string[]) {
 const issues = (e: { issues: { path: PropertyKey[]; message: string }[] }) =>
   e.issues.map((i) => `${i.path.map(String).join(".") || "body"}: ${i.message}`).join("; ");
 
-export interface LensImport { reply: unknown; files?: string[]; update?: string }
+export interface LensImport { reply: unknown; files?: unknown[]; update?: string }
 
 /**
  * A lens from an explanation an agent gave. The reply has the lens task's own shape plus `question`. Every deep dive
@@ -93,7 +93,9 @@ export function lensImport(store: Store, project: Project, req: LensImport): Len
     const o = n as Record<string, unknown>;
     return { file: cite(`nextSteps[${i}]`, o.file) ?? "", why: str(o.why, 400) };
   }).filter((n) => n.file).slice(0, 4);
-  const named = (req.files ?? []).map((f, i) => cite(`files[${i}]`, f));
+  // `files` can come in the reply (as `lens show` prints it) or beside it.
+  const listed = req.files ?? (Array.isArray((req.reply as { files?: unknown })?.files) ? (req.reply as { files: unknown[] }).files : []);
+  const named = listed.map((f, i) => cite(`files[${i}]`, f));
   const files = [...new Set([...named, ...deepDives.map((d) => d.file), ...concepts.map((c) => c.file)].filter((f): f is string => !!f))];
   if (!files.length && !bad.length) bad.push("files: a lens explains code in this project; cite the files (deepDives[].file)");
   if (bad.length) throw new UserError(`fix these and send the lens again:\n${bad.join("\n")}`);
@@ -184,4 +186,23 @@ export function cardsImport(store: Store, project: Project, reply: unknown): Car
     out.added.push(store.put(project.id, "cards", { ...makeCard(project.id, { kind: "own", ...c }), by: "agent" }));
   }
   return out;
+}
+
+/** Every path in a lens reply, in the shape `lens import` takes and `lensExport` gives: one place for the shape. */
+export function mapLensPaths(o: Record<string, unknown>, to: (f: string) => string): Record<string, unknown> {
+  const one = (f: unknown) => (typeof f === "string" && f ? to(f) : f);
+  const each = (v: unknown) => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? { ...x, file: one((x as { file?: unknown }).file) } : x)) : v);
+  return {
+    ...o,
+    ...(Array.isArray(o.files) ? { files: o.files.map(one) } : {}),
+    ...("deepDives" in o ? { deepDives: each(o.deepDives) } : {}),
+    ...("concepts" in o ? { concepts: each(o.concepts) } : {}),
+    ...("nextSteps" in o ? { nextSteps: each(o.nextSteps) } : {}),
+  };
+}
+
+/** The cited file of each card in a `cards import` body. */
+export function mapCardPaths(o: Record<string, unknown>, to: (f: string) => string): Record<string, unknown> {
+  if (!Array.isArray(o.cards)) return o;
+  return { ...o, cards: o.cards.map((c) => (c && typeof c === "object" && typeof (c as { file?: unknown }).file === "string" && (c as { file: string }).file ? { ...c, file: to((c as { file: string }).file) } : c)) };
 }
