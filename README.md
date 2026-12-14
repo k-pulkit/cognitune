@@ -82,10 +82,17 @@ Both run the same app with the same data, so progress made in one shows in the o
 
 | | |
 |---|---|
+| **Guide** | Short notes from the model under the lines that matter, inside the code: in Explore as you read a file, and inside the diff in Changes. Pick Light, Standard or Thorough, steer it in your own words, and start from a 3-5 line brief. Step from note to note with ← and →. Select lines and **Ask about these lines**. Notes move with the code, and **Update** asks the model only about what changed. |
+| **Your agent's guide** | Your coding agent (Claude Code, Codex or Copilot) writes the guide itself for code it just wrote, with its own reasons, and saves it with `cognitune guide import`. cognitune checks each note against the code and sends a note on a wrong line back. Install the skill once from Settings > Agent skills. |
 | **Lens** | Pick files, pick a question: *Explain*, *Data flow*, *Failure modes*, *Trace a run*, *History*, or your own. You get a lesson where every step shows its own lines of code. Ask a follow-up and the answer joins the same lens. |
 | **Tutor** | A Socratic chat. It gives a nudge first, then a hint, then more. Say "just tell me" any time. Click "line 50" in a reply and the code pane jumps there. |
-| **Agent-written guides** | Your coding agent (Claude Code, Codex or Copilot) can write a guide itself for code it just wrote, with its own reasons for each line, and save it with `cognitune guide import`. cognitune checks every note against the code (a note on a wrong line is sent back) and shows it like any guide. It can also list its guides, print one to edit (`guide show`), replace it (`guide import --update <id>`) and delete it. Install the `cognitune-guide` skill from Settings > Agent skills, the **Agent skills** row in the VS Code sidebar, or `cognitune skills install [--project]`: one install writes it to `.claude/skills` (Claude Code) and `.agents/skills` (Codex, Copilot). Copilot asks once to run the cognitune command, or start it with `--add-dir ~/.cognitune/bin`. |
 | **Walkthrough** | The file in reading order, one block at a time. Each block ends with a question you answer before you go on. |
+
+<p align="center">
+  <img alt="Explore with a guide open: notes sit between the lines of queue.ts, each with a weight, and the brief and reading order on the right" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/guide.png" width="860">
+  <br>
+  <sub><b>Guide.</b> Notes between the lines of the file you read, each marked by how much it matters.</sub>
+</p>
 
 <p align="center">
   <img alt="The tutor answers with a nudge, then a hint. Line numbers in its replies are links into the code pane on the right." src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/tutor.png" width="860">
@@ -112,7 +119,7 @@ Both run the same app with the same data, so progress made in one shows in the o
 | **Teach-back** | Explain the code in your own words. Graded 1-5: what is right, what is missing, what is wrong. |
 | **Practice** | The key logic is cut out of a copy of your file. Write it back, with hints. |
 | **Bug hunt** | Bugs are planted in a copy of the file. Find them and say why. |
-| **Changes** | A split diff of two git refs, or of your uncommitted work. Every activity above can run on the diff. Good before you merge code you did not write. |
+| **Changes** | A split diff of two git refs, or of your uncommitted work, with a guide's notes inside it. Every activity above can run on the diff. Good before you merge code you did not write. |
 
 <p align="center">
   <img alt="A graded quiz: score, the question, the answer marked sure, feedback that corrects two line numbers, and a good answer to compare with" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/quiz.png" width="860">
@@ -132,9 +139,9 @@ Both run the same app with the same data, so progress made in one shows in the o
 </table>
 
 <p align="center">
-  <img alt="The Changes page: file list, a split diff of an uncommitted change, and the activities that can run on it" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/changes.png" width="860">
+  <img alt="The Changes page: an uncommitted change to queue.ts as a split diff, with the guide's notes inside the diff" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/changes.png" width="860">
   <br>
-  <sub><b>Changes.</b> Read the diff, then lens it, quiz yourself on it or ask the tutor about it.</sub>
+  <sub><b>Changes.</b> A guide reads the diff with you; then lens it, quiz yourself on it or ask the tutor about it.</sub>
 </p>
 
 ### 3. Keep it
@@ -144,6 +151,7 @@ Both run the same app with the same data, so progress made in one shows in the o
 | **Weak spots** | A wrong answer is saved as the belief behind it: "you think X, but Y". The next quiz aims at exactly those. A right answer clears one. |
 | **Review cards** | Quiz misses become spaced-repetition cards (FSRS). Each card links back to the quiz or lens it came from. |
 | **Today** | Each project opens on what to do now: cards due, weak spots, files that changed, the next stop on your path. |
+| **Library** | Everything you made, on topic shelves that **Organize** fills for you. **Code changed** marks what is out of date. Beside any open file, **Related** lists what you made for it. |
 | **Map, Paths, Progress** | See how the repo hangs together, take an ordered tour of it, and see what you have proved and what is fading. |
 
 <table>
@@ -162,6 +170,14 @@ Both run the same app with the same data, so progress made in one shows in the o
   <tr>
     <td align="center"><sub><b>Map.</b> Repos and folders, then files. Click a folder to go in.</sub></td>
     <td align="center"><sub><b>Progress.</b> Per repo, folder and file: proved, fading or stale.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="The Library: lenses on topic shelves, newest first, with a Code changed filter" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/library.png"></td>
+    <td width="50%"><img alt="Settings, Agent skills: one install of the cognitune-guide skill for Claude Code, Codex and Copilot, for you or for this project" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/skills.png"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Library.</b> Shelves by topic, or by code area.</sub></td>
+    <td align="center"><sub><b>Agent skills.</b> Let your coding agent write guides.</sub></td>
   </tr>
 </table>
 
@@ -191,20 +207,23 @@ Three findings from learning research decide how every page behaves.
 | | |
 |---|---|
 | **Lenses** | See code through one question: *Explain*, *Data flow*, *State over time*, *Failure modes*, *Contracts*, *Concepts*, *The change*, *Trace a run* (a debugger without running: line by line with the variables), *History* (why it is like this, from git), or your own. Tick **My take first** to write your own guess before the lens; it opens with where you differ. On a diff, that becomes **Predict first**. Ask follow-ups at the end; the answers are added to the same lens. A lens shows a banner when its code changes; a refresh rewrites only the parts that are no longer true. Select any text to **revise** just that part with an instruction (with undo); walkthroughs work the same way. In the Library, **Organize** puts new lenses, quizzes, walkthroughs and the rest on topic shelves shared by every tab (quiz, rework, merge or rename a shelf), or view them by code area. Beside any open file, **Related** lists what you made for it. |
+| **Guide** | Notes under the lines that matter, inside the code in Explore and inside the diff in Changes. Light, Standard or Thorough; an optional steer; a 3-5 line brief and a reading order on top. Each note has a weight (Attention, Core, Minor). ← and → step from note to note. One guide per selection, kept: it comes back when you pick the same files. Notes move with lines that moved; **Update** asks the model only about the changed parts. Select lines and **Ask about these lines**; ask about one note; **Make a lens** for a longer lesson on the same code. Above 4,000 lines, an agent that can open files reads them itself, and **Refine** narrows the files to your steer. Cited lines (`queue.ts:42`) are links. |
+| **Your agent's guide** | The `cognitune-guide` skill lets your coding agent write a guide for code it wrote and save it with `cognitune guide import <file>`. cognitune checks every note against the code and sends a note on a wrong line back. The agent can also list its guides (`guide list`), print one to edit (`guide show <id>`), replace it (`guide import --update <id>`) and delete it (`guide delete <id>`). Install from Settings > Agent skills, the **Agent skills** row in the VS Code sidebar, or `cognitune skills install [--project]`: one install writes it to `.claude/skills` (Claude Code) and `.agents/skills` (Codex, Copilot). Copilot asks once to run the cognitune command, or start it with `--add-dir ~/.cognitune/bin`. |
 | **Walkthrough** | The file in reading order (not file order), one block at a time, with a check question on each block before the next. Retry a block you missed. |
 | **Tutor** | A Socratic chat over the files. It answers with a question or a hint first and gives a bit more each turn; ask it to just tell you any time. Line references jump the code pane. |
 | **Map** | The import graph (TS/JS with tsconfig aliases, Python) at one scope: repos, then folders, then files. Thicker arrows carry more imports; click a folder to go in. A folder of 8 code files or fewer shows its files. |
 | **Paths** | An ordered tour of the repo, 6-12 stops, each with the activity that fits. Stops tick off as you do them. |
 | **Quizzes** | Free-text questions about behaviour and reasons, not names. Mark each answer *sure* or *guess*. Graded with feedback that names the line and a good answer to compare with. |
 | **Teach-back** | Explain the code in your own words. Graded 1-5: what you got right, what you missed, what is wrong. |
-| **Practice** | The key logic is cut out of a copy of your file (4 levels). Write it back, with hints, then "check my work". |
+| **Practice** | The key logic is cut out of a copy of your file (4 levels). Write it back, with hints, then "check my work". The editor has argument hints, completions and docs on hover from real language servers (Python, TypeScript/JavaScript, YAML), names from the whole repo, and the rest of the repo in its file tree. |
 | **Bug hunt** | Realistic bugs are planted in a copy of the file. Click the lines you suspect and say why; see found, missed and false alarms. |
-| **Changes** | Two git refs, or HEAD vs your working tree. Read the diff, then predict, lens, quiz, teach back or ask the tutor about the change itself. |
+| **Changes** | Two git refs, HEAD vs your working tree, or only what is staged. Split, unified or the whole file. A guide puts its notes inside the diff; then predict, lens, quiz, teach back or ask the tutor about the change itself. It keeps your place: repo, refs, ticked files and the open file. |
 | **Review cards** | Spaced repetition (FSRS). Quiz misses become cards on their own; lens concepts and code lines can become cards in one click. |
 | **Weak spots** | Wrong answers are saved as the belief behind them. Quiz one weak spot or all of them; a right answer clears one; dismiss one the grader got wrong. |
 | **Today** | Due cards, weak spots, files that need a refresh, the next stop on your path, and one suggested 10-minute activity. |
 | **Progress** | Rolled up per repo and folder, then per file: *seen*, *understood* (a check passed on the code as it is now), *fading* (no recall for a few weeks), *stale* (the code changed since). Pick a repo, drill into folders, search; table or heatmap. |
-| **Library** | Everything made, searchable, plus a glossary and your margin notes. Export a lens or quiz as markdown, or a whole project as JSON. |
+| **Library** | Everything made, searchable, newest first, plus a glossary and your margin notes. Every tab (guides, lenses, quizzes, walkthroughs, practice, bug hunts, tutor chats) shares topic shelves: **Organize** sorts new items onto them, or view them by code area. **Code changed** shows what was made from code that changed since. Export a lens or quiz as markdown, or a whole project as JSON. |
+| **Around the app** | **Activity** in the status bar shows running jobs with a timer. Back and forward arrows (<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd>) go through the pages you visited. Zoom like VS Code (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd>), and separate sizes for the interface, code and notes in Settings. Help has one section at a time with search. |
 
 Context is what you pick: tick files in the tree, or add extra folders (docs, notes, design files) to a
 project as context. The model works from what you give it. Long jobs keep running if you leave the page;
@@ -249,7 +268,7 @@ Step-by-step setup: [SETUP.md](SETUP.md).
 ```
 ~/.cognitune/
   settings.json  projects.json  jobs.json  prune.json
-  projects/<id>/<lenses|quizzes|practice|cards|misconceptions|teachbacks|threads|walks|hunts|paths|notes>/<id>.json
+  projects/<id>/<guides|lenses|quizzes|practice|cards|misconceptions|teachbacks|threads|walks|hunts|paths|notes|shelves>/<id>.json
   projects/<id>/archive/...        "Archive" moves items here
   archive/projects/<id>/           a project you removed from the list
   cache/<hash>.json                saved model replies
@@ -276,6 +295,9 @@ Cleanup runs at start-up and every 6 hours, and only ever inside the cognitune f
 
 ```
 cognitune [folder] [--port 4711] [--host 127.0.0.1] [--no-open] [--demo]
+cognitune guide import <file|-> [--update <id>] [--project <id|folder>]   # save a guide your agent wrote
+cognitune guide list | show <id> | delete <id>
+cognitune skills [status|install|remove] [--project]                     # the cognitune-guide skill
 ```
 
 ```bash
