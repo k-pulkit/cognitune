@@ -350,9 +350,9 @@ export interface FileProgress {
 }
 
 export interface Settings {
-  "agent.mode": "auto" | "claude" | "codex" | "copilot" | "sdk" | "fake";
+  "agent.mode": "auto" | ModelProvider | "fake";
   "agent.model": string;
-  /** Model that plans content before "agent.model" writes it (Claude CLI and API key only). Empty = same as the writer. */
+  /** Model that plans content before "agent.model" writes it (Claude CLI and API key). Empty = same as the writer. */
   "agent.planModel": string;
   /** Plan first, then write in parts, instead of one model call. */
   "generate.plan": boolean;
@@ -716,7 +716,22 @@ export interface SkillStatus { name: string; what: string; scope: SkillScope; pa
 export interface SkillsRead { version: string; skills: SkillStatus[] }
 
 /** A backend whose models Settings can list. */
-export type ModelProvider = "claude" | "codex" | "copilot" | "sdk";
+export const MODEL_PROVIDERS = ["claude", "codex", "copilot", "sdk"] as const;
+export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
+
+/** Settings keys whose value is text. */
+export type TextSetting = { [K in keyof Settings]: Settings[K] extends string ? K : never }[keyof Settings];
+
+/**
+ * Each backend's own settings: the command it runs (none for the API key), the model that writes and the model that
+ * plans. The one place a backend's keys are named: the adapters, the status line and Settings read it.
+ */
+export const BACKEND_SETTINGS: Record<ModelProvider, { command?: TextSetting; model: TextSetting; plan: TextSetting }> = {
+  claude: { command: "agent.claudeCommand", model: "agent.model", plan: "agent.planModel" },
+  codex: { command: "agent.codexCommand", model: "agent.codexModel", plan: "agent.codexPlanModel" },
+  copilot: { command: "agent.copilotCommand", model: "agent.copilotModel", plan: "agent.copilotPlanModel" },
+  sdk: { model: "agent.model", plan: "agent.planModel" },
+};
 
 export interface ModelOption {
   id: string;

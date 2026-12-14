@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { LENS_KINDS } from "../core/prompts.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { type Store } from "../core/store.js";
-import type { ModelProvider, Settings, YamlSchema } from "../core/types.js";
+import { MODEL_PROVIDERS, type ModelProvider, type Settings, type YamlSchema } from "../core/types.js";
 import { browse } from "../core/workspace.js";
 import { listModels, testModel } from "../core/agent/models.js";
 
@@ -49,7 +49,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   });
 
   // The models a backend accepts, for the Settings pickers. A failed fetch is a list with `error`, not a failed request.
-  const PROVIDERS: ModelProvider[] = ["claude", "codex", "copilot", "sdk"];
+  const PROVIDERS: readonly ModelProvider[] = MODEL_PROVIDERS;
   const asProvider = (v: unknown) => (PROVIDERS.includes(v as ModelProvider) ? (v as ModelProvider) : null);
   api.get("/agent/models", async (c) => {
     const provider = asProvider(c.req.query("provider"));

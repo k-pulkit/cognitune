@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import type { AgentInfo, Settings } from "../types.js";
+import { BACKEND_SETTINGS, type AgentInfo, type ModelProvider, type Settings } from "../types.js";
 import { ClaudeCliAgent } from "./claude.js";
 import { CodexCliAgent } from "./codex.js";
 import { CopilotCliAgent } from "./copilot.js";
@@ -46,16 +46,29 @@ function hasCommand(cmd: string): boolean {
   }
 }
 
-export type Provider = "claude" | "codex" | "copilot" | "sdk";
+export type Provider = ModelProvider;
+
+/** One backend's command, writer and planner from settings; `model` (a Test call) writes alone, with no planner. */
+function backend(id: Provider, s: Settings, model?: string) {
+  const k = BACKEND_SETTINGS[id];
+  return { command: k.command ? s[k.command] : "", model: model ?? s[k.model], plan: model ? "" : s[k.plan] };
+}
 
 /** The adapter for one provider; `model` replaces the configured writer model (a Test call). */
 export function adapterFor(id: Provider, s: Settings, model?: string, timeoutMs = s["agent.timeoutSec"] * 1000): Agent {
+  const b = backend(id, s, model);
   switch (id) {
-    case "claude": return new ClaudeCliAgent(s["agent.claudeCommand"], model ?? s["agent.model"], timeoutMs, model ? "" : s["agent.planModel"]);
-    case "codex": return new CodexCliAgent(s["agent.codexCommand"], model ?? s["agent.codexModel"], timeoutMs, model ? "" : s["agent.codexPlanModel"]);
-    case "copilot": return new CopilotCliAgent(s["agent.copilotCommand"], model ?? s["agent.copilotModel"], timeoutMs, model ? "" : s["agent.copilotPlanModel"]);
-    case "sdk": return new SdkAgent(model ?? s["agent.model"], timeoutMs, model ? "" : s["agent.planModel"]);
+    case "claude": return new ClaudeCliAgent(b.command, b.model, timeoutMs, b.plan);
+    case "codex": return new CodexCliAgent(b.command, b.model, timeoutMs, b.plan);
+    case "copilot": return new CopilotCliAgent(b.command, b.model, timeoutMs, b.plan);
+    case "sdk": return new SdkAgent(b.model, timeoutMs, b.plan);
   }
+}
+
+/** "model x, plans with y" for the status line. */
+function models(id: Provider, s: Settings): string {
+  const b = backend(id, s);
+  return `model ${b.model || (id === "sdk" ? "default" : "CLI default")}${b.plan ? `, plans with ${b.plan}` : ""}`;
 }
 
 /** What each provider needs, in the order `auto` tries them. */
@@ -66,7 +79,7 @@ function providers(s: Settings, timeoutMs: number) {
       label: "Claude Code CLI",
       available: () => hasCommand(s["agent.claudeCommand"]),
       make: () => adapterFor("claude", s, undefined, timeoutMs),
-      detail: `${s["agent.claudeCommand"]} -p, model ${s["agent.model"] || "CLI default"}, read-only tools, your Claude Code login`,
+      detail: `${s["agent.claudeCommand"]} -p, ${models("claude", s)}, read-only tools, your Claude Code login`,
       missing: `"${s["agent.claudeCommand"]}" not found. Install Claude Code and run it once to log in.`,
     },
     {
@@ -74,7 +87,7 @@ function providers(s: Settings, timeoutMs: number) {
       label: "Codex CLI",
       available: () => hasCommand(s["agent.codexCommand"]),
       make: () => adapterFor("codex", s, undefined, timeoutMs),
-      detail: `${s["agent.codexCommand"]} exec, read-only sandbox, model ${s["agent.codexModel"] || "CLI default"}${s["agent.codexPlanModel"] ? `, plans with ${s["agent.codexPlanModel"]}` : ""}, your codex login`,
+      detail: `${s["agent.codexCommand"]} exec, read-only sandbox, ${models("codex", s)}, your codex login`,
       missing: `"${s["agent.codexCommand"]}" not found. Install it (npm i -g @openai/codex) and run "codex login".`,
     },
     {
@@ -82,7 +95,7 @@ function providers(s: Settings, timeoutMs: number) {
       label: "GitHub Copilot CLI",
       available: () => hasCommand(s["agent.copilotCommand"]),
       make: () => adapterFor("copilot", s, undefined, timeoutMs),
-      detail: `${s["agent.copilotCommand"]} -p, read tool only, model ${s["agent.copilotModel"] || "CLI default"}${s["agent.copilotPlanModel"] ? `, plans with ${s["agent.copilotPlanModel"]}` : ""}, your GitHub login`,
+      detail: `${s["agent.copilotCommand"]} -p, read tool only, ${models("copilot", s)}, your GitHub login`,
       missing: `"${s["agent.copilotCommand"]}" not found. Install it (npm i -g @github/copilot) and log in once.`,
     },
     {
@@ -90,7 +103,7 @@ function providers(s: Settings, timeoutMs: number) {
       label: "Anthropic API",
       available: () => !!process.env.ANTHROPIC_API_KEY,
       make: () => adapterFor("sdk", s, undefined, timeoutMs),
-      detail: `model ${s["agent.model"]}, key from the ANTHROPIC_API_KEY environment variable`,
+      detail: `${models("sdk", s)}, key from the ANTHROPIC_API_KEY environment variable`,
       missing: "Set ANTHROPIC_API_KEY in the environment, then restart cognitune.",
     },
   ];
