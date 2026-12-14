@@ -46,7 +46,17 @@ function hasCommand(cmd: string): boolean {
   }
 }
 
-type Provider = "claude" | "codex" | "copilot" | "sdk";
+export type Provider = "claude" | "codex" | "copilot" | "sdk";
+
+/** The adapter for one provider; `model` replaces the configured writer model (a Test call). */
+export function adapterFor(id: Provider, s: Settings, model?: string, timeoutMs = s["agent.timeoutSec"] * 1000): Agent {
+  switch (id) {
+    case "claude": return new ClaudeCliAgent(s["agent.claudeCommand"], model ?? s["agent.model"], timeoutMs, model ? "" : s["agent.planModel"]);
+    case "codex": return new CodexCliAgent(s["agent.codexCommand"], model ?? s["agent.codexModel"], timeoutMs);
+    case "copilot": return new CopilotCliAgent(s["agent.copilotCommand"], model ?? s["agent.copilotModel"], timeoutMs);
+    case "sdk": return new SdkAgent(model ?? s["agent.model"], timeoutMs, model ? "" : s["agent.planModel"]);
+  }
+}
 
 /** What each provider needs, in the order `auto` tries them. */
 function providers(s: Settings, timeoutMs: number) {
@@ -55,7 +65,7 @@ function providers(s: Settings, timeoutMs: number) {
       id: "claude" as Provider,
       label: "Claude Code CLI",
       available: () => hasCommand(s["agent.claudeCommand"]),
-      make: () => new ClaudeCliAgent(s["agent.claudeCommand"], s["agent.model"], timeoutMs, s["agent.planModel"]),
+      make: () => adapterFor("claude", s, undefined, timeoutMs),
       detail: `${s["agent.claudeCommand"]} -p, model ${s["agent.model"] || "CLI default"}, read-only tools, your Claude Code login`,
       missing: `"${s["agent.claudeCommand"]}" not found. Install Claude Code and run it once to log in.`,
     },
@@ -63,7 +73,7 @@ function providers(s: Settings, timeoutMs: number) {
       id: "codex" as Provider,
       label: "Codex CLI",
       available: () => hasCommand(s["agent.codexCommand"]),
-      make: () => new CodexCliAgent(s["agent.codexCommand"], s["agent.codexModel"], timeoutMs),
+      make: () => adapterFor("codex", s, undefined, timeoutMs),
       detail: `${s["agent.codexCommand"]} exec, read-only sandbox, model ${s["agent.codexModel"] || "CLI default"}, your codex login`,
       missing: `"${s["agent.codexCommand"]}" not found. Install it (npm i -g @openai/codex) and run "codex login".`,
     },
@@ -71,7 +81,7 @@ function providers(s: Settings, timeoutMs: number) {
       id: "copilot" as Provider,
       label: "GitHub Copilot CLI",
       available: () => hasCommand(s["agent.copilotCommand"]),
-      make: () => new CopilotCliAgent(s["agent.copilotCommand"], s["agent.copilotModel"], timeoutMs),
+      make: () => adapterFor("copilot", s, undefined, timeoutMs),
       detail: `${s["agent.copilotCommand"]} -p, read tool only, model ${s["agent.copilotModel"] || "CLI default"}, your GitHub login`,
       missing: `"${s["agent.copilotCommand"]}" not found. Install it (npm i -g @github/copilot) and log in once.`,
     },
@@ -79,7 +89,7 @@ function providers(s: Settings, timeoutMs: number) {
       id: "sdk" as Provider,
       label: "Anthropic API",
       available: () => !!process.env.ANTHROPIC_API_KEY,
-      make: () => new SdkAgent(s["agent.model"], timeoutMs, s["agent.planModel"]),
+      make: () => adapterFor("sdk", s, undefined, timeoutMs),
       detail: `model ${s["agent.model"]}, key from the ANTHROPIC_API_KEY environment variable`,
       missing: "Set ANTHROPIC_API_KEY in the environment, then restart cognitune.",
     },

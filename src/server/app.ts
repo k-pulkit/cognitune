@@ -3,8 +3,9 @@ import { homedir } from "node:os";
 import { LENS_KINDS } from "../core/prompts.js";
 import { items, prune, remove, usage } from "../core/storage.js";
 import { type Store } from "../core/store.js";
-import type { Settings, YamlSchema } from "../core/types.js";
+import type { ModelProvider, Settings, YamlSchema } from "../core/types.js";
 import { browse } from "../core/workspace.js";
+import { listModels, testModel } from "../core/agent/models.js";
 
 import { filesRoutes } from "./routes/files.js";
 import { lensesRoutes } from "./routes/lenses.js";
@@ -45,6 +46,23 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
     const s = store.saveSettings(await body<Partial<Settings>>(c));
     resetAgent(); // re-pick the adapter with the new settings
     return c.json({ settings: s, agent: agent().info, home: store.home });
+  });
+
+  // The models a backend accepts, for the Settings pickers. A failed fetch is a list with `error`, not a failed request.
+  const PROVIDERS: ModelProvider[] = ["claude", "codex", "copilot", "sdk"];
+  const asProvider = (v: unknown) => (PROVIDERS.includes(v as ModelProvider) ? (v as ModelProvider) : null);
+  api.get("/agent/models", async (c) => {
+    const provider = asProvider(c.req.query("provider"));
+    if (!provider) return fail(c, 400, `provider must be one of ${PROVIDERS.join(", ")}`);
+    return c.json(await listModels(provider, store.settings(), { refresh: c.req.query("refresh") === "1" }));
+  });
+  api.post("/agent/models/test", async (c) => {
+    const b = await body<{ provider?: unknown; model?: unknown }>(c);
+    const provider = asProvider(b.provider);
+    const model = typeof b.model === "string" ? b.model.trim() : "";
+    if (!provider) return fail(c, 400, `provider must be one of ${PROVIDERS.join(", ")}`);
+    if (!model) return fail(c, 400, "type a model first");
+    return c.json(await testModel(provider, store.settings(), model));
   });
 
   api.get("/browse", (c) => {

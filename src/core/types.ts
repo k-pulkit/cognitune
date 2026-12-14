@@ -706,3 +706,19 @@ export interface StorageUsage {
 export type SkillScope = "user" | "project";
 export interface SkillStatus { scope: SkillScope; path: string; paths: string[]; installed: boolean; version?: string; current: boolean }
 export interface SkillsRead { version: string; skills: SkillStatus[] }
+
+/** A backend whose models Settings can list. */
+export type ModelProvider = "claude" | "codex" | "copilot" | "sdk";
+
+export interface ModelOption {
+  id: string;
+  label?: string;
+}
+
+/** What a backend accepts, and where the list came from. `error` set = the fetch failed; type a name instead. */
+export interface ModelList {
+  provider: ModelProvider;
+  source: "cli" | "api" | "aliases" | "suggested";
+  models: ModelOption[];
+  error?: string;
+}
