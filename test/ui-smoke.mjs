@@ -197,15 +197,22 @@ await shot("9-changes");
     const notes = page.locator("[data-guide-note]");
     await notes.first().waitFor({ timeout: 30000 });
     ok(await page.locator("[data-guide-summary]").getByText("Focus on the error paths").isVisible(), "the guide shows the steer it was made with");
-    ok(await page.locator("[data-skill-hint]").isVisible(), "under the first guide: a hint that the coding agent can write guides");
-    await page.locator("[data-skill-hint]").getByRole("button", { name: "Do not show again" }).click();
-    ok(!(await page.locator("[data-skill-hint]").count()), "the hint goes away when closed");
+    // The hint is for someone without the guide skill: with it installed (for you, in this machine's home), it stays hidden.
+    const skillInstalled = (await (await page.request.get(`${url}/api/skills?project=${pid}`)).json()).skills.some((s) => s.installed);
+    if (!skillInstalled) {
+      ok(await page.locator("[data-skill-hint]").isVisible(), "under the first guide: a hint that the coding agent can write guides");
+      await page.locator("[data-skill-hint]").getByRole("button", { name: "Do not show again" }).click();
+      ok(!(await page.locator("[data-skill-hint]").count()), "the hint goes away when closed");
+    } else ok(!(await page.locator("[data-skill-hint]").count()), "the guide skill is installed: no hint under the guide");
     ok((await page.locator("[data-guide-steer]").inputValue()) === "Focus on the error paths", "the steer box keeps the saved steer for Make again");
     ok((await notes.count()) === 3, "the guide's notes sit under lines of the diff");
     // A selection over two diff rows offers to ask about those lines (new side).
     const want = await page.locator("[data-new]:not([data-old])").first().evaluate((first) => {
       const rows = [...document.querySelectorAll("[data-new]:not([data-old])")].filter((e) => !e.closest(".guide-note"));
-      const a = rows[0], b = rows[1] ?? rows[0];
+      // Two added lines next to each other: the first two in the diff can sit in different hunks or files, and the
+      // commit this picks changes with every commit to this repo.
+      const i = rows.findIndex((r, k) => k + 1 < rows.length && Number(rows[k + 1].dataset.new) === Number(r.dataset.new) + 1);
+      const a = rows[Math.max(0, i)], b = i >= 0 ? rows[i + 1] : a;
       const r = document.createRange();
       r.setStart(a, 0);
       r.setEnd(b, b.childNodes.length);
@@ -415,7 +422,8 @@ await shot("9-changes");
   // Explore reads ?pick=&do=guide and then drops them from the address, so wait for the guide itself, not the URL.
   await page.waitForURL(/\/explore/, { timeout: 10000 });
   await page.locator("[data-guide-summary]").waitFor({ timeout: 10000 });
-  ok(await page.locator("[data-guide-note]").count() > 0, "activity: a guide question opens its guide");
+  // The summary can show before the notes under the code render: wait for a note, do not count at once.
+  ok(await page.locator("[data-guide-note]").first().waitFor({ timeout: 10000 }).then(() => true, () => false), "activity: a guide question opens its guide");
   // Refine: three ticked files, a steer, the agent's pick of two, then "Use these 2 files" ticks only those.
   await page.goto(`${url}/p/${pid}/explore?${["src/core/jobs.ts", "src/core/graph.ts", "src/core/names.ts"].map((f) => `pick=${encodeURIComponent(`${projects[0].root}/${f}`)}`).join("&")}&do=guide`);
   await page.locator("[data-guide-steer]").fill("How jobs run");
