@@ -145,3 +145,4 @@
 - [2026-12-13 23:53] code: Phase 14/Steps 2-3 [quick] done: review fixes; server list, cognitune status, "Which cognitune" in each skill; unit 238/238, smoke 132/132 and 127/127 real home; mode loop.
 - [2026-12-13 23:59] note: Release 0.13.0 prepared: agent lens and cards skills, server discovery, Changes ticked only, review fixes; unit 238/238; tag v0.13.0 waits for the user's push.
 - [2026-12-14 00:21] note: 0.13.0 published: npm latest, VS Code Marketplace, GitHub release; Open VSX skipped (PUBLISH_OPENVSX not set, never published there).
+- [2026-12-14 00:39] code: Phase 14/Step 4 [quick] done: launcher on PATH on skill install, skills use plain cognitune with JSON on stdin; Copilot unattended without --add-dir saved first try; unit 241/241, smoke 134/134 and 127/127 real home; mode loop.
