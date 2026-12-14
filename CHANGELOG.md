@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 (2026-12-13)
 
 - **Your agent writes lenses and cards too**: two new skills next to `cognitune-guide`, each installed on its
   own. `cognitune-lens` saves an explanation your coding agent gave you as a lens (`cognitune lens import`,
