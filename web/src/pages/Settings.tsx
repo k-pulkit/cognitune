@@ -27,6 +27,26 @@ const PROVIDERS: { id: Settings["agent.mode"]; label: string; text: string }[] =
   { id: "fake", label: "Demo", text: "Canned answers, no model." },
 ];
 
+/**
+ * Suggestions for the Copilot model field, from Copilot CLI 1.0.125's /model picker (2026-12-13).
+ * `copilot --help` lists no ids: claude-sonnet-5.5 was seen in Copilot's own logs and `auto` is in its
+ * help; the rest are the picker's names lowercased and hyphenated, so the field stays free text.
+ */
+const COPILOT_MODELS: { id: string; label: string }[] = [
+  { id: "auto", label: "Let Copilot pick" },
+  { id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5 (confirmed id)" },
+  { id: "gpt-5.6-luna", label: "GPT-5.6 Luna (Copilot's default)" },
+  { id: "mai-code-2", label: "MAI Code 2" },
+  { id: "mai-code-2-flash", label: "MAI Code 2 Flash" },
+  { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
+  { id: "gpt-6-luna", label: "GPT-6 Luna" },
+  { id: "gpt-5.3-codex", label: "GPT-5.3-Codex" },
+  { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
+  { id: "claude-haiku-5.5", label: "Claude Haiku 5.5" },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+  { id: "grok-4.7", label: "Grok 4.7" },
+];
+
 function JobsCard() {
   const jobs = useQuery({ queryKey: ["jobs"], queryFn: () => get<Job[]>("/jobs") });
   const list = (jobs.data ?? []).slice(0, 12);
@@ -188,10 +208,13 @@ export function SettingsPage() {
                 <input className="input font-mono" placeholder="CLI default" value={draft["agent.codexModel"]} onChange={(e) => set("agent.codexModel", e.target.value)} />
               </div>
             </Field>
-            <Field label="Copilot" hint="Command and model for the GitHub Copilot CLI. Empty model = its default.">
+            <Field label="Copilot" hint="Command and model for the GitHub Copilot CLI. Empty model = its default. The list holds suggestions from Copilot's /model picker; only claude-sonnet-5.5 is a confirmed id, so type any other id Copilot accepts.">
               <div className="flex gap-2">
                 <input className="input w-36 font-mono" value={draft["agent.copilotCommand"]} onChange={(e) => set("agent.copilotCommand", e.target.value)} />
-                <input className="input font-mono" placeholder="CLI default" value={draft["agent.copilotModel"]} onChange={(e) => set("agent.copilotModel", e.target.value)} />
+                <input className="input font-mono" placeholder="CLI default" list="copilot-models" value={draft["agent.copilotModel"]} onChange={(e) => set("agent.copilotModel", e.target.value)} />
+                <datalist id="copilot-models">
+                  {COPILOT_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </datalist>
               </div>
             </Field>
             <Field label="Timeout" hint="Seconds per model call.">
