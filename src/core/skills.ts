@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { jsonSchema, renderShape } from "./model.js";
 import { guideRules, lensSystem } from "./prompts.js";
 import { guide, lens } from "./tasks.js";
+import { GUIDE_MIN_NOTES } from "./guide-source.js";
 import type { SkillScope, SkillStatus } from "./types.js";
 
 export type { SkillScope, SkillStatus };
@@ -144,7 +145,8 @@ against the code and shows the guide inside the code in its Explore and Changes 
    file's number; give \`"side": "old"\` with the old number only for a deleted line.
 3. Write the JSON (shape below) to a file and keep it, for example \`/tmp/cognitune-guide-<topic>.json\`.
 4. Find out which cognitune project it goes into: ask the user unless they said, or unless only one
-   open project holds this folder. Then run, from the project folder:
+   open project holds this folder (if you cannot ask, add \`--project <the project folder>\`). Then run,
+   from the project folder:
 
    \`\`\`
    "${command}" guide import /tmp/cognitune-guide-<topic>.json [--project <id or folder>]
@@ -173,7 +175,9 @@ reader who is new to this code.
 ## How to write the notes
 
 These rules and the shape below are the ones cognitune gives its own model: "a line that is shown", "the
-right column" and "the FILE header" mean the file and the line numbers as you read them.
+right column" and "the FILE header" mean the file and the line numbers as you read them. The note count is for
+a typical selection: a short file needs fewer (at least ${GUIDE_MIN_NOTES}); never add a note only to reach a number.
+Where they speak of "term cards" or "the word budget you are given", skip it: those are for other cognitune pages.
 
 ${guideRules("files")}
 
@@ -229,9 +233,11 @@ cognitune checks every file and line you cite; it calls no model of its own.
 1. Read the files with line numbers. Write every path relative to the folder you run the command in.
 2. Write the JSON (shape below) to a file, for example \`/tmp/cognitune-lens-<topic>.json\`. Set \`question\` to
    what the user asked, in their words. Every deep dive names its \`file\` and the lines it explains
-   (\`startLine\`, \`endLine\`, 3-25 lines); the page shows those lines next to your text.
+   (\`startLine\`, \`endLine\`, 3-25 lines; or one \`line\`); the page shows those lines next to your text. Check
+   the file's length (\`wc -l\`) before you cite its last lines: a line past the end is refused.
 3. Find out which cognitune project it goes into: ask the user unless they said, or unless only one open
-   project holds this folder. Then run, from the project folder:
+   project holds this folder (if you cannot ask, add \`--project <the project folder>\`). Then run, from the
+   project folder:
 
    \`\`\`
    "${command}" lens import /tmp/cognitune-lens-<topic>.json [--project <id or folder>]
@@ -253,14 +259,17 @@ cognitune checks every file and line you cite; it calls no model of its own.
 ## How to write it
 
 These are the rules cognitune gives its own model. "The input" and "the numbers before |" mean the files and
-line numbers as you read them. Keep it as short as the question allows: a lens is read in a few minutes.
+line numbers as you read them; "the term cards" are the \`concepts\`, and the word budget is the one in the
+first paragraph. The limits on each field in the shape below come first: keep it as short as the question
+allows, since a lens is read in a few minutes.
 
 ${lensSystem("standard")}
 
 ## JSON shape
 
 Besides these: \`question\` (the question it answers; default: the title) and \`files\` (default: the files the
-deep dives and concepts cite).
+deep dives and concepts cite). The shape marks a deep dive's \`file\` and lines optional, but here they are
+required: every deep dive cites its \`file\` with \`startLine\` and \`endLine\` (or one \`line\`).
 
 \`\`\`
 ${renderShape(jsonSchema(lens()))}
@@ -309,9 +318,11 @@ sticks. You write the cards; cognitune checks any file and line you cite and cal
    ]}
    \`\`\`
 
-   \`file\` and \`line\` are optional; a \`line\` needs its \`file\`.
+   \`file\` and \`line\` are optional; a \`line\` needs its \`file\`. A front is cut at 2,000 characters and a back
+   at 4,000; keep both far shorter (a question, then 1-3 sentences).
 2. Find out which cognitune project they go into: ask the user unless they said, or unless only one open
-   project holds this folder. Then run, from the project folder:
+   project holds this folder (if you cannot ask, add \`--project <the project folder>\`). Then run, from the
+   project folder:
 
    \`\`\`
    "${command}" cards import /tmp/cognitune-cards-<topic>.json [--project <id or folder>]
