@@ -430,6 +430,8 @@ export interface Card {
   file?: string;
   line?: number;
   source?: { quizId?: string; lensId?: string; qid?: string };
+  /** "agent": written by a coding agent and saved with `cognitune cards import`. */
+  by?: "agent";
   fsrs: CardState;
   /** Last reviews, newest last (capped). */
   reviews: { at: string; rating: Rating }[];

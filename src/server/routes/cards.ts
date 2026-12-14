@@ -2,6 +2,7 @@ import { dueCards, makeCard, openMisconceptions, previewCard, rateCard } from ".
 import type { Card, Rating } from "../../core/types.js";
 import { Workspace } from "../../core/workspace.js";
 
+import { cardsImport } from "../../core/agent-import.js";
 import type { RouteCtx } from "./ctx.js";
 
 /** Review cards and weak spots (misconceptions). */
@@ -11,6 +12,8 @@ export function cardsRoutes(ctx: RouteCtx): void {
 
   const withPreview = (card: Card) => ({ ...card, next: previewCard(card) });
   api.get("/projects/:pid/cards/due", (c) => c.json(dueCards(store, project(c).id).map(withPreview)));
+  /** Cards a coding agent wrote (`cognitune cards import`): checked, duplicates skipped, saved at once, no model. */
+  api.post("/projects/:pid/cards/import", async (c) => c.json(cardsImport(store, project(c), await body<unknown>(c))));
   crud("cards", "cards", "card");
   crud("shelves", "shelves", "shelf");
   api.post("/projects/:pid/cards", async (c) => {

@@ -4,7 +4,8 @@ import { cleanDive } from "./lens-blocks.js";
 import type { Store } from "./store.js";
 import { newId } from "./store.js";
 import * as T from "./tasks.js";
-import type { Lens, Project } from "./types.js";
+import { makeCard } from "./insights.js";
+import type { Card, Lens, Project } from "./types.js";
 import { Workspace } from "./workspace.js";
 
 /**
@@ -129,4 +130,47 @@ export function lensExport(project: Project, l: Lens) {
     verdict: l.verdict, gotchas: l.gotchas, nextSteps: l.nextSteps?.map((n) => ({ ...n, file: rel(n.file) })),
     files: l.files.map((f) => ws.rel(f)),
   };
+}
+
+export interface CardsImported { added: Card[]; skipped: { front: string; why: string }[] }
+
+/** Case and spacing do not make a card new. */
+const sameText = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Review cards an agent wrote (a trap it hit, a fact the user will need again). Each has a front and a back, and may
+ * cite a file and line, checked like a lens's. A card whose front and file match one the project already has (or one
+ * earlier in the same batch) is skipped and reported: review should not repeat itself. Nothing is saved when any
+ * card is bad.
+ */
+export function cardsImport(store: Store, project: Project, reply: unknown): CardsImported {
+  const list = (reply as { cards?: unknown })?.cards;
+  if (!Array.isArray(list) || !list.length) throw new UserError('the cards JSON does not fit: give {"cards": [{"front", "back", "file"?, "line"?}, ...]}');
+  const ws = new Workspace(project);
+  const bad: string[] = [];
+  const cite = citer(ws, bad);
+  const made = list.map((x, i) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const where = `cards[${i}]`;
+    const front = str(o.front, 2000);
+    const back = str(o.back, 4000);
+    if (!front) bad.push(`${where}: give a front (the question or cue)`);
+    if (!back) bad.push(`${where}: give a back (the answer)`);
+    if (o.line !== undefined && !str(o.file)) bad.push(`${where}: a line needs its file`);
+    const file = cite(where, o.file, o.line);
+    return { front, back, file, line: file ? num(o.line) : undefined };
+  });
+  if (bad.length) throw new UserError(`fix these and send the cards again:\n${bad.join("\n")}`);
+  const key = (c: { front: string; file?: string }) => `${sameText(c.front)}\u0000${c.file ?? ""}`;
+  const seen = new Set(store.list(project.id, "cards").map(key));
+  const out: CardsImported = { added: [], skipped: [] };
+  for (const c of made) {
+    if (seen.has(key(c))) {
+      out.skipped.push({ front: c.front, why: "the project already has a card with this front" + (c.file ? " on this file" : "") });
+      continue;
+    }
+    seen.add(key(c));
+    out.added.push(store.put(project.id, "cards", { ...makeCard(project.id, { kind: "own", ...c }), by: "agent" }));
+  }
+  return out;
 }

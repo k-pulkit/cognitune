@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installSkill, lensSkillText, launcherPath, removeSkill, skillArchive, skillPath, skillPaths, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
+import { cardsSkillText, installSkill, lensSkillText, launcherPath, removeSkill, skillArchive, skillPath, skillPaths, skillStatus, skillText, writeLauncher } from "../src/core/skills.js";
 import { items, prune, usage } from "../src/core/storage.js";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
@@ -24,6 +24,14 @@ describe("cognitune-guide skill", () => {
     expect(t).toContain('"/h/bin/cognitune" lens import /tmp/cognitune-lens-<topic>.json [--project <id or folder>]');
     expect(t).toContain("Lead with the mental model");
     expect(t).toContain('"deepDives": [{');
+  });
+
+  it("cards skill text: when, how to write a card, the command", () => {
+    const t = cardsSkillText("1.2.3", "/h/bin/cognitune");
+    expect(t).toMatch(/^---\nname: cognitune-cards\n/);
+    expect(t).toContain("cognitune-skill-version: 1.2.3");
+    expect(t).toContain('"/h/bin/cognitune" cards import /tmp/cognitune-cards-<topic>.json [--project <id or folder>]');
+    expect(t).toContain("One idea per card");
   });
 
   it("each skill installs and removes on its own folder", () => {
@@ -75,7 +83,7 @@ describe("cognitune-guide skill", () => {
     const call = async (method: string, path: string) => (await api.request(path, { method })).json() as Promise<Record<string, unknown>>;
     const status = await call("GET", `/skills?project=${p.id}`);
     expect((status.skills as { name: string; scope: string }[]).map((s) => `${s.name}:${s.scope}`)).toEqual(
-      ["cognitune-guide:user", "cognitune-guide:project", "cognitune-lens:user", "cognitune-lens:project"],
+      ["cognitune-guide:user", "cognitune-guide:project", "cognitune-lens:user", "cognitune-lens:project", "cognitune-cards:user", "cognitune-cards:project"],
     );
     expect(await call("PUT", `/skills/project?project=${p.id}`)).toMatchObject({ installed: true, current: true });
     expect(existsSync(skillPath("cognitune-guide", "project", root))).toBe(true);

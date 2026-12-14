@@ -194,6 +194,25 @@ describe("cognitune guide import", () => {
     expect((await cmd(["import", f])).code).toBe(2);
   });
 
+  it("cards import from a subfolder: added and skipped", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cognitune-cmd4-"));
+    mkdirSync(join(dir, "lib"));
+    writeFileSync(join(dir, "lib", "r.ts"), "one\ntwo\n");
+    const f = join(dir, "lib", "c.json");
+    writeFileSync(f, JSON.stringify({ cards: [{ front: "Cap?", back: "Two.", file: "r.ts", line: 2 }, { front: "cap?", back: "dup", file: "r.ts" }] }));
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(await runCommand(["cards", "import", f, "--port", String(port), "--project", dir], join(dir, "lib"))).toBe(0);
+      const printed = out.mock.calls.join("\n");
+      expect(printed).toContain("added 1 card to review");
+      expect(printed).toContain('skipped "cap?"');
+    } finally {
+      out.mockRestore();
+    }
+    const p = store.projects().find((x) => x.root === dir)!;
+    expect(store.list(p.id, "cards").map((c) => c.file)).toEqual([join(dir, "lib", "r.ts")]);
+  });
+
   it("prints each bad note and exits 1", async () => {
     const r = await run([json([note(1), note(2), note(99)]), "--port", String(port)]);
     expect(r.code).toBe(1);

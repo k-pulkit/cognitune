@@ -26,6 +26,7 @@ export interface SkillDef {
 export const SKILLS: SkillDef[] = [
   { name: SKILL_NAME, what: "Guides: notes under the lines of code it wrote or changed", text: (v, c) => skillText(v, c) },
   { name: "cognitune-lens", what: "Lenses: an explanation it gave you, kept as a lesson tied to the code", text: (v, c) => lensSkillText(v, c) },
+  { name: "cognitune-cards", what: "Cards: traps and facts worth keeping, into your spaced review", text: (v, c) => cardsSkillText(v, c) },
 ];
 
 export const skillDef = (name: string): SkillDef => {
@@ -249,5 +250,65 @@ deep dives and concepts cite).
 \`\`\`
 ${renderShape(jsonSchema(lens()))}
 \`\`\`
+`;
+}
+
+/** The cognitune-cards SKILL.md: when a card is worth making, how to write one, and the command. */
+export function cardsSkillText(version: string, command: string): string {
+  return `---
+name: cognitune-cards
+description: Add review cards to cognitune - short question and answer pairs tied to this project's code, which come back in the user's spaced review - with one command. Use when a trap, an edge case or a fact about this code came up that the user will need again (something that surprised you or them, a rule that is easy to break), or when asked to "make cards", "add flashcards" or "put this in my review".
+---
+<!-- cognitune-skill-version: ${version} (installed by cognitune; Settings > Agent skills updates it) -->
+
+# cognitune cards
+
+A card is one question with its answer. cognitune shows it again in the user's review, spaced out so it
+sticks. You write the cards; cognitune checks any file and line you cite and calls no model of its own.
+
+## When
+
+- Something in this code surprised you or the user, or nearly broke: a trap, an edge case, an order that
+  matters, a value that must stay in step with another.
+- A fact the user will need again while working here (where a rule lives, what a flag really does).
+- Offer, then add them on a yes; add them straight away when the user asked for cards. A few good cards beat
+  many: 1-5 for one piece of work.
+- Not for what the code says plainly, and not for general knowledge with nothing in this project.
+
+## How to write a card
+
+- One idea per card. The front asks for it, the back gives it.
+- The front is a question the user could answer from memory: "Where is the retry cap set, and why not in
+  the worker?", not "Retries".
+- The back answers in 1-3 sentences and says why, not only what: the reason is what makes it stick.
+- Put identifiers and file names in backticks. Cite the place with \`file\` and \`line\` (relative to the folder
+  you run the command in) when there is one: review then links to it.
+
+## Steps
+
+1. Write the JSON to a file, for example \`/tmp/cognitune-cards-<topic>.json\`:
+
+   \`\`\`
+   {"cards": [
+     {"front": "the question", "back": "the answer and why", "file": "relative/path", "line": 42}
+   ]}
+   \`\`\`
+
+   \`file\` and \`line\` are optional; a \`line\` needs its \`file\`.
+2. Find out which cognitune project they go into: ask the user unless they said, or unless only one open
+   project holds this folder. Then run, from the project folder:
+
+   \`\`\`
+   "${command}" cards import /tmp/cognitune-cards-<topic>.json [--project <id or folder>]
+   \`\`\`
+
+3. It says how many cards it added and which it skipped (the user already has a card with that front on that
+   file). Tell the user both. Other answers:
+   - "fix these and send the cards again": fix each named card and run the same command again; nothing was saved.
+   - "more than one open project holds this folder": ask the user which, by the quoted names it lists,
+     then add \`--project <id>\`.
+   - "cognitune is not running": ask the user to start it, then run the same command again.
+
+The user edits or removes cards in cognitune's Review page.
 `;
 }

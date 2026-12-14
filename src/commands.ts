@@ -21,6 +21,9 @@ export const COMMANDS_HELP = `Commands:
                    default); every cited file and line is checked. --update replaces that lens.
   cognitune lens list | show <id> | delete <id>  [--project <id|folder>] [--port <n>]
                    The project's lenses; one lens as import takes it; delete moves it to the archive.
+  cognitune cards import [file|-] [--project <id|folder>] [--port <n>]
+                   Save review cards your coding agent wrote ({"cards": [{front, back, file?,
+                   line?}]}); cited lines are checked, a card you already have is skipped.
   cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
                    The skills that let Claude Code, Codex and Copilot write guides, lenses and
                    cards into cognitune, for you (~/.claude/skills, ~/.agents/skills) or with
@@ -41,6 +44,7 @@ export function runCommand(argv: string[], cwd = process.cwd()): Promise<number>
   };
   if (argv[0] === "guide" && ["import", "list", "show", "delete"].includes(argv[1])) return run(() => guideCommand(argv[1], argv.slice(2), cwd));
   if (argv[0] === "lens" && ["import", "list", "show", "delete"].includes(argv[1])) return run(() => lensCommand(argv[1], argv.slice(2), cwd));
+  if (argv[0] === "cards" && argv[1] === "import") return run(() => cardsCommand(argv.slice(2), cwd));
   if (argv[0] === "skills") return run(() => skills(argv.slice(1), cwd));
   return undefined;
 }
@@ -223,6 +227,34 @@ async function lensCommand(sub: string, args: string[], cwd: string): Promise<nu
     const lens = await call<{ id: string }>(`${at}/import`, { body: { reply: sent, files: sent.files, update: v.update } })
       .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
     console.log(`${v.update ? `replaced lens ${v.update}, ` : ""}saved in project ${project.name} (${root})\nhttp://127.0.0.1:${port}/p/${project.id}/lens/${lens.id}`);
+    return 0;
+  } catch (e) {
+    console.error((e as Error).message);
+    return 1;
+  }
+}
+
+/** `cognitune cards import`: review cards a coding agent wrote. */
+async function cardsCommand(args: string[], cwd: string): Promise<number> {
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string" }, project: { type: "string" } } });
+  const port = v.port ? Number(v.port) : defaultPort();
+  const reply = readJson(cwd, positionals[0]);
+  if (!reply) return 2;
+  const call = connect(port);
+  try {
+    const project = await pickProject(call, cwd, v.project, true);
+    if (typeof project === "number") return project;
+    const root = project.root;
+    const back = relative(root, cwd);
+    const cards = Array.isArray(reply.cards)
+      ? reply.cards.map((c) => (c && typeof c === "object" && typeof (c as { file?: unknown }).file === "string" && (c as { file: string }).file
+        ? { ...c, file: relative(root, resolve(cwd, (c as { file: string }).file)) } : c))
+      : reply.cards;
+    const r = await call<{ added: unknown[]; skipped: { front: string; why: string }[] }>(`/projects/${project.id}/cards/import`, { body: { cards } })
+      .catch((e: Error) => { throw back && !back.startsWith("..") ? new Error(e.message.split(`${back}${sep}`).join("")) : e; });
+    console.log(`added ${r.added.length} card${r.added.length === 1 ? "" : "s"} to review in project ${project.name} (${root})`);
+    for (const s of r.skipped) console.log(`skipped "${s.front}": ${s.why}`);
+    if (r.added.length) console.log(`http://127.0.0.1:${port}/p/${project.id}/review`);
     return 0;
   } catch (e) {
     console.error((e as Error).message);
