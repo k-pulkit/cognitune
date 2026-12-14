@@ -141,3 +141,5 @@
 - [2026-12-13 23:23] code: Phase 13/Steps 5-6 [quick] done: guide skill reading order follows the flow, docs, VS Code picker names each skill; unit 234/234, smoke 130/130 x2 and 125/125 real home; mode loop.
 - [2026-12-13 23:23] note: Skills tested by Haiku, Codex and Copilot against a test server: all 9 imports saved (one refused line, fixed on retry); skill text clarified from their feedback.
 - [2026-12-13 23:37] code: Phase 14/Step 1 [quick] done: Changes 'ticked only' toggle (user request); smoke 132/132, 127/127 real home; mode loop.
+- [2026-12-13 23:53] note: Tech-debt review since 0.12.4 (two reviewers, findings checked): 5 fixed before 0.13, 9 left for later in docs/TECH-DEBT.md.
+- [2026-12-13 23:53] code: Phase 14/Steps 2-3 [quick] done: review fixes; server list, cognitune status, "Which cognitune" in each skill; unit 238/238, smoke 132/132 and 127/127 real home; mode loop.

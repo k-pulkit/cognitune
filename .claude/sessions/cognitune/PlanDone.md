@@ -104,3 +104,5 @@ Append-only archive of finished phases.
 
 ## Phase 14 — Small requests
 - [x] Step 1 [quick]: Changes: show only the ticked files — why quick: one toggle on the file list. Outcome 2026-12-13: commit 78cf850; smoke 132/132 and 127/127 real home.
+- [x] Step 2 [quick]: the five fix-now items from the review before 0.13 — why quick: refactors and small fixes, no new behaviour. Outcome 2026-12-13: commits 72c9d60, dfe3b7e, 23e43a2, 1bd08f8, 086e8a5.
+- [x] Step 3 [quick]: agents find the running cognitune (user: Copilot got confused about the port) — why quick: a server list and one command. Outcome 2026-12-13: commit 803690f; Copilot rerun with a stale launcher found the server first try.
