@@ -38,6 +38,8 @@ interface Saved {
   mode?: "split" | "unified";
   /** Show the whole file, not only the changed parts. */
   whole?: boolean;
+  /** The file list shows only the ticked files. */
+  onlyTicked?: boolean;
 }
 
 const NEW_REFS = { base: "HEAD", head: "" };
@@ -92,6 +94,7 @@ export function ChangesPage() {
   const [extra, setExtra] = useState<string[]>(saved.current.view?.extra ?? []);
   const [mode, setMode] = useState<"split" | "unified">(saved.current.mode ?? "split");
   const [whole, setWhole] = useState(saved.current.whole ?? false);
+  const [onlyTicked, setOnlyTicked] = useState(saved.current.onlyTicked ?? false);
 
   // Use the remembered repo if it is still in the list, else the first one.
   const list = repos.data ?? [];
@@ -158,12 +161,13 @@ export function ChangesPage() {
     s.refs = { ...s.refs, [spec.repo]: { base: spec.base, head: spec.head } };
     s.mode = mode;
     s.whole = whole;
+    s.onlyTicked = onlyTicked;
     // Before the diff loads, `seen` still holds the last diff: keep its view as it was.
     if (seen.current.key === specKey(spec)) {
       s.view = { key: seen.current.key, active, picked: [...picked], paths: [...seen.current.paths], extra };
     }
     save(saveKey, s);
-  }, [saveKey, spec, active, picked, extra, mode, whole]);
+  }, [saveKey, spec, active, picked, extra, mode, whole, onlyTicked]);
 
   useReportFile(active);
   useRestoreFile(setActive);
@@ -190,7 +194,9 @@ export function ChangesPage() {
   const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, openAt, pin);
   const guideLinks = useGuideCodeLinks(guide);
   const codeBox = useRef<HTMLDivElement>(null);
-  const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, files.map((f) => f.path)) : []), [spec.repo, files]);
+  // "Ticked only" hides the unticked files from the list; unticking one there hides it too.
+  const shownFiles = useMemo(() => (onlyTicked ? files.filter((f) => picked.has(f.path)) : files), [files, picked, onlyTicked]);
+  const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, shownFiles.map((f) => f.path)) : []), [spec.repo, shownFiles]);
 
   if (repos.isLoading) return <div className="p-8"><Spinner /></div>;
   if (!list.length) {
@@ -238,17 +244,35 @@ export function ChangesPage() {
         </div>
       </div>
       <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted">
-        <span>{files.length} files</span>
-        <span className="text-good">+{files.reduce((s, f) => s + f.additions, 0)}</span>
-        <span className="text-bad">-{files.reduce((s, f) => s + f.deletions, 0)}</span>
-        <button className="ml-auto hover:text-ink" onClick={() => setPicked(picked.size === files.length ? new Set() : new Set(files.map((f) => f.path)))}>
-          {picked.size === files.length ? "none" : "all"}
-        </button>
+        <span>{onlyTicked ? `${shownFiles.length} of ${files.length} files` : `${files.length} files`}</span>
+        <span className="text-good">+{shownFiles.reduce((s, f) => s + f.additions, 0)}</span>
+        <span className="text-bad">-{shownFiles.reduce((s, f) => s + f.deletions, 0)}</span>
+        <span className="ml-auto" />
+        {(onlyTicked || picked.size < files.length) && (
+          <button
+            className={clsx("rounded px-1.5 hover:text-ink", onlyTicked && "bg-accent/12 text-accent")}
+            aria-pressed={onlyTicked} data-only-ticked
+            title={onlyTicked ? "Show every file in the diff" : "Hide the files you have not ticked"}
+            onClick={() => setOnlyTicked(!onlyTicked)}
+          >
+            ticked only
+          </button>
+        )}
+        {!onlyTicked && (
+          <button className="hover:text-ink" onClick={() => setPicked(picked.size === files.length ? new Set() : new Set(files.map((f) => f.path)))}>
+            {picked.size === files.length ? "none" : "all"}
+          </button>
+        )}
       </div>
       <div className="min-h-0 flex-1">
         {diff.isLoading && <div className="p-3"><Spinner /></div>}
         {diff.error && <div className="p-2"><ErrorNote error={(diff.error as Error).message} /></div>}
-        {files.length > 0 && (
+        {onlyTicked && files.length > 0 && !shownFiles.length && (
+          <p className="px-3 py-2 text-xs text-muted" data-only-ticked-empty>
+            No file is ticked. <button className="text-accent hover:underline" onClick={() => setOnlyTicked(false)}>Show all files</button>
+          </p>
+        )}
+        {shownFiles.length > 0 && (
           <FileTree
             key={specKey(spec)}
             roots={tree}

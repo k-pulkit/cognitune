@@ -10,6 +10,8 @@
 - **Settings > Agent skills** lists each skill on its own row, for you and for this project, with
   **Install all**. `cognitune skills` takes `--skill guide|lens|cards` (none means all); the VS Code
   sidebar's Agent skills row names each skill.
+- **Changes: ticked only**: a toggle above the file list hides the files you have not ticked (the count and
+  +/- totals follow), and shows them again. It appears once a file is unticked and is remembered per project.
 - **The guide skill** tells the agent to order a guide across files along the flow: entry point first, then
   each file in the order a call reaches it.
 - **A project opened through a symlinked folder**: `cognitune guide import` no longer calls its git repo

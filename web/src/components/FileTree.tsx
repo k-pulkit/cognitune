@@ -107,6 +107,7 @@ export function FileTree({
             openFile === n.path ? "bg-sel text-ink dark:text-white" : "hover:bg-raised",
           )}
           style={{ paddingLeft: depth * 12 + 8 }}
+          data-tree-file={n.kind === "file" ? n.path : undefined}
           onClick={() => {
             if (n.kind === "dir") setToggled((s) => {
               const next = new Set(s);

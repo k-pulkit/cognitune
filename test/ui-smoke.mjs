@@ -174,6 +174,32 @@ await page.getByPlaceholder("Type to filter").waitFor();
 await shot("12-combobox");
 await page.keyboard.press("Escape");
 await shot("9-changes");
+// "ticked only": the file list hides the files you have not ticked, and shows them again.
+{
+  const repoPath = (await (await page.request.get(`${url}/api/projects/${pid}/repos`)).json())[0].path;
+  let found;
+  for (let i = 0; i + 1 < Math.min(refs.commits.length, 10) && !found; i++) {
+    const pair = { base: refs.commits[i + 1].sha, head: refs.commits[i].sha };
+    const r = await page.request.get(`${url}/api/projects/${pid}/diff?repo=${encodeURIComponent(repoPath)}&base=${pair.base}&head=${pair.head}`);
+    const files = r.ok() ? await r.json() : [];
+    if (files.length >= 3) found = { pair, paths: files.map((f) => f.path) };
+  }
+  if (found) {
+    const { pair, paths } = found;
+    await page.goto(`${url}/p/${pid}/changes?${new URLSearchParams({ repo: repoPath, base: pair.base, head: pair.head, pick: paths[0] })}`);
+    const toggle = page.locator("[data-only-ticked]");
+    await toggle.waitFor();
+    const names = () => page.locator("[data-tree-file]").count();
+    const all = await names();
+    await toggle.click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-tree-file]").length === 1);
+    ok(all >= 3 && (await toggle.getAttribute("aria-pressed")) === "true", `"ticked only" hides the unticked files (${all} -> 1)`);
+    await toggle.click();
+    await page.waitForFunction((n) => document.querySelectorAll("[data-tree-file]").length === n, all);
+    ok(true, "and shows them all again");
+    await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
+  } else console.log("skip: ticked only (no recent commit with 3 files)");
+}
 // Guide: notes inside the diff. Take a recent commit small enough to guide, so this also runs on a clean tree.
 {
   const repoPath = (await (await page.request.get(`${url}/api/projects/${pid}/repos`)).json())[0].path;
