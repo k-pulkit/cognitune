@@ -10,6 +10,12 @@
 - **Settings > Agent skills** lists each skill on its own row, for you and for this project, with
   **Install all**. `cognitune skills` takes `--skill guide|lens|cards` (none means all); the VS Code
   sidebar's Agent skills row names each skill.
+- **Your agent finds the running cognitune**: each server lists itself while it runs, and `cognitune guide|lens|
+  cards` use the server the launcher names, else another running one that has the folder open. `cognitune status`
+  lists the running servers with their ports and projects; the skills tell the agent to use it instead of
+  looking for ports.
+- **Imports check cited lines against the whole file**: a line past 400 KB is no longer refused, and a binary
+  file is refused by name.
 - **Changes: ticked only**: a toggle above the file list hides the files you have not ticked (the count and
   +/- totals follow), and shows them again. It appears once a file is unticked and is remembered per project.
 - **The guide skill** tells the agent to order a guide across files along the flow: entry point first, then

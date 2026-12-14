@@ -305,6 +305,7 @@ cognitune guide list | show <id> | delete <id>
 cognitune lens import <file|-> [--update <id>] [--project <id|folder>]    # save a lens your agent wrote
 cognitune lens list | show <id> | delete <id>
 cognitune cards import <file|-> [--project <id|folder>]                   # add your agent's review cards
+cognitune status                                                          # the running servers and their projects
 cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
 ```
 

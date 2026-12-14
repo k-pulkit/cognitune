@@ -6,10 +6,12 @@ looks like. Bugs come first; the rest can wait until the area is touched again.
 
 Reviewed: 2026-12-01, at commit `6fb9b1e`. Updated 2026-12-11 after the Phase 4 cleanup (three code reviews; see
 [Status on 2026-12-11](#status-on-2026-12-11)), and again after the agent-guide work and its cleanup (see
-[After agent guides](#after-agent-guides-2026-12-11)).
+[After agent guides](#after-agent-guides-2026-12-11)), and on 2026-12-13 after the model pickers, Codex and Copilot
+structured replies, and the agent lens and cards skills (see [Before 0.13](#before-013-2026-12-13)).
 
 ## Contents
 
+- [Before 0.13 (2026-12-13)](#before-013-2026-12-13)
 - [After agent guides (2026-12-11)](#after-agent-guides-2026-12-11)
 - [Status on 2026-12-11](#status-on-2026-12-11)
 - [Bugs](#bugs)
@@ -21,6 +23,67 @@ Reviewed: 2026-12-01, at commit `6fb9b1e`. Updated 2026-12-11 after the Phase 4 
   - [Server](#server)
   - [Web app](#web-app)
 - [Test gaps](#test-gaps)
+
+## Before 0.13 (2026-12-13)
+
+A review of everything since 0.12.4 (about 1,800 lines): model pickers per backend, planning models and strict
+schemas for Codex, the lens and cards imports and their skills, Settings and VS Code skill pickers, and the
+Changes "ticked only" toggle. Two reviewers (server and CLI; web, extension and tests), each finding checked
+against the code.
+
+### Fixed before the release
+
+All five, in commits `72c9d60` (citations), `dfe3b7e` (one `onProject` helper and one path mapper per shape),
+`23e43a2` (`MODEL_PROVIDERS` and `BACKEND_SETTINGS` in `types.ts`), `1bd08f8` (`skillDef` by full or short
+name, a `UserError`) and `086e8a5` (the small ones). Found while testing the skills with Codex and Copilot: an
+agent whose launcher pointed at a stopped server guessed ports; servers now list themselves and the commands
+pick one, with `cognitune status` to see them.
+
+What was found:
+
+- **Citations in binary and large files** (`src/core/agent-import.ts`, `citer`): lines are counted from
+  `ws.read()`, which turns a binary file into the one line "(binary file)" and cuts a file at 400 KB. A citation
+  of line 1 of a binary file passes; a real line past the cut is refused. Fix: refuse a binary file by name, and
+  count lines of a cut file from the whole file.
+- **Three CLI commands, one skeleton** (`src/commands.ts`: `guideCommand`, `lensCommand`, `cardsCommand`): each
+  repeats parseArgs, port, `connect`, `pickProject`, the path mapping from the run folder and back, the error text
+  rewrite and the exit codes. Fix: one `withProject` helper; the lens shape's path fields mapped by one function
+  next to `lensImport`/`lensExport`, so a new field with a path cannot be missed.
+- **The backend list, four times** (`ModelProvider` in `types.ts`, `Provider` in `agent/index.ts`, `PROVIDERS` in
+  `server/app.ts`, `BACKENDS` in `SettingsModels.tsx`), and each backend's settings keys (command, model, plan
+  model) spelled out in `adapterFor`, `providers()` and the web table. Fix: one table in `types.ts` (id, label,
+  setting keys) that the server and web read; `ModelProvider` derived from `agent.mode`.
+- **Skill names: route and CLI disagree** (`routes/skills.ts`, `commands.ts` `skills`): the CLI takes `lens` or
+  `cognitune-lens`, the route only the full name, each with its own check. Fix: one `findSkill(input)` in
+  `skills.ts` that takes both and throws a `UserError`.
+- **Small ones**: the VS Code skills picker leaves the sidebar row stale when a request fails mid-loop (no
+  `finally`), and calls updates "Install all"; the model list in Settings is cached per backend, not per command,
+  so a changed command shows the old CLI's list until Refresh; Codex's `exec --help` probe runs synchronously and,
+  when it fails, again on every call; the `agent.planModel` comment still says "Claude CLI and API key only".
+
+### Later
+
+- `src/core/skills.ts` (340 lines) holds three SKILL.md templates; the "which project", "more than one project"
+  and "not running" blocks are written three times. Move the templates out, with one shared block.
+- `ModelInput` (`SettingsModels.tsx`) re-implements `Combobox` (filter, arrow keys, dismiss); its effect skips
+  its dependencies. Give `Combobox` a free-text mode instead.
+- Settings keys typed `keyof Settings` in the backend table need `as never` at each use; `Field` is passed in as
+  a prop instead of imported.
+- `agent/models.ts`: static Copilot and Claude lists dated 2026-12-13 will age; a failed fetch is cached until
+  Refresh; two first calls both run `codex debug models`; it imports `adapterFor` from `agent/index.ts` (a cycle
+  waiting to happen).
+- `CodexCliAgent.complete` nests three try blocks and matches the schema refusal with a regex on free text;
+  `strictSchema` gives up on `anyOf` and `$ref` (those tasks lose enforcement), and `stripNulls` would drop a
+  required field that is really null.
+- `lens import --update` makes a new lens id and archives the old one (as a refresh does): quizzes and cards that
+  name the old id lose the link, and follow-ups are not carried over.
+- `Workspace.spelled` calls `realpathSync` per root on every `guard` and `rel`; compute real roots once.
+- Skill names and import commands are written in the web (Settings footnote, Help, `GUIDE_SKILL`) and the
+  extension as well as in `SKILLS`; the server could send a short label and command with each status.
+- The extension's own `Skill` type (by design it does not import core; see below) now carries `name` too.
+- Tests: the smoke model list expects exactly 6 Claude aliases; some checks are `ok(true)` after a wait; the
+  Changes storage key is written by hand in the smoke test; `lensImport` and `cardsImport` tests share a
+  copied `setup()`.
 
 ## After agent guides (2026-12-11)
 
