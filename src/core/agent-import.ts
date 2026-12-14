@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { arr, num, now, str, strs } from "./clean.js";
 import { notFound, UserError } from "./errors.js";
 import { cleanDive } from "./lens-blocks.js";
@@ -16,11 +17,17 @@ import { Workspace } from "./workspace.js";
 
 /** Resolves a cited file and checks a line (or range) against it; problems go into `bad`. */
 function citer(ws: Workspace, bad: string[]) {
-  const lines = new Map<string, number>();
+  // Counted from the file itself, not ws.read(): that cuts a big file and shows a binary one as one line of text.
+  const lines = new Map<string, number | "binary">();
   const count = (abs: string) => {
     if (!lines.has(abs)) {
-      const text = ws.read(abs).text;
-      lines.set(abs, text.split("\n").length - (text.endsWith("\n") ? 1 : 0));
+      const buf = readFileSync(ws.guard(abs));
+      if (buf.subarray(0, 8000).includes(0)) lines.set(abs, "binary");
+      else {
+        let n = 0;
+        for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, i + 1)) n++;
+        lines.set(abs, n + (buf.length && buf[buf.length - 1] !== 10 ? 1 : 0));
+      }
     }
     return lines.get(abs)!;
   };
@@ -38,6 +45,10 @@ function citer(ws: Workspace, bad: string[]) {
       return undefined;
     }
     const n = count(abs);
+    if (n === "binary") {
+      bad.push(`${where}: ${rel} is a binary file; cite source code`);
+      return undefined;
+    }
     for (const v of at) {
       if (v === undefined || v === null) continue;
       const l = num(v);

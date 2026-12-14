@@ -60,6 +60,16 @@ describe("lens import (an agent's explanation)", () => {
     expect(store.list(p.id, "lenses")).toHaveLength(0);
   });
 
+  it("counts lines from the whole file (a big file is not cut) and refuses a binary file", async () => {
+    const { root, post } = setup();
+    writeFileSync(join(root, "src", "big.ts"), Array.from({ length: 30_000 }, (_, i) => `export const v${i} = ${i}; // padding to make the file large`).join("\n"));
+    writeFileSync(join(root, "src", "pic.bin"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 13, 10, 1, 2]));
+    const big = await post({ reply: reply({ concepts: [], deepDives: [{ title: "Near the end", file: "src/big.ts", startLine: 29_990, endLine: 30_000, body: "b" }] }) });
+    expect(big.status).toBe(200);
+    const bin = await post({ reply: reply({ concepts: [], deepDives: [{ title: "x", file: "src/pic.bin", line: 1, body: "b" }] }) });
+    expect(bin.data.error).toContain("deepDives[0]: src/pic.bin is a binary file");
+  });
+
   it("refuses a lens with no project file, and a reply that does not fit the shape", async () => {
     const { post } = setup();
     expect((await post({ reply: reply({ concepts: [], deepDives: [{ title: "a", body: "b" }] }) })).data.error).toContain("deepDives[0]: give the file");
