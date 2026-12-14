@@ -718,6 +718,8 @@ ok(true, "settings shows the model");
 await shot("10-settings");
 {
   // Model pickers: Claude Code's aliases feed the writer field; a name outside the list is allowed, with a hint.
+  // Open its tab: Settings opens on the first backend found, which on a machine with no CLIs is the fake Copilot.
+  await page.locator("[data-backend-tabs]").getByRole("button", { name: "Claude Code" }).click();
   const field = page.locator('[data-model-input="claude"]').first();
   await field.getByText(/Claude Code aliases/).waitFor();
   const input = field.locator("input");
