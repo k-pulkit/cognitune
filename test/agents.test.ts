@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,7 +28,8 @@ echo "reply from ${name}"
 
 const dir = mkdtempSync(join(tmpdir(), "cognitune-stubs-"));
 // Model CLIs run from <COGNITUNE_HOME>/agent, never from the repo (req.cwd).
-process.env.COGNITUNE_HOME = mkdtempSync(join(tmpdir(), "cognitune-home-"));
+// Its real path: a stub reports its folder with `pwd`, which on macOS resolves /var to /private/var.
+process.env.COGNITUNE_HOME = realpathSync(mkdtempSync(join(tmpdir(), "cognitune-home-")));
 const agentDir = join(process.env.COGNITUNE_HOME, "agent");
 const ranIn = (name: string) => readFileSync(join(dir, `${name}.cwd`), "utf8").trim();
 const settings = {

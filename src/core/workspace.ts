@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep, basename } from "node:path";
 import { importGraph } from "./graph.js";
 import type { DiffFile, DiffSpec, FileContent, GitRepo, Graph, Project, TreeNode } from "./types.js";
@@ -59,6 +59,15 @@ export function isGitRepo(dir: string): boolean {
 /** How bundle() starts its last line when a file did not fit. */
 const BUNDLE_CUT = "(Not included, too large for one prompt:";
 
+/** The real path (symlinks resolved), or the path itself when it does not exist. */
+function realOrSelf(p: string): string {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
 export class Workspace {
   constructor(readonly project: Project) {}
 
@@ -74,16 +83,33 @@ export class Workspace {
     return [this.project.root, ...this.project.contexts];
   }
 
+  /**
+   * `path` as an absolute path spelled from one of the project's folders. A path through a symlink (git gives the
+   * real path: macOS temp folders are /private/var, opened as /var) is matched by its real path and spelled from
+   * the folder the project was opened as. Unchanged when it is outside every folder.
+   */
+  private spelled(path: string): string {
+    const abs = resolve(path);
+    const inside = (p: string, r: string) => p === r || p.startsWith(r.endsWith(sep) ? r : r + sep);
+    if (this.roots.some((r) => inside(abs, r))) return abs;
+    const real = realOrSelf(abs);
+    for (const r of this.roots) {
+      const rr = realOrSelf(r);
+      if (inside(real, rr)) return real === rr ? r : join(r, relative(rr, real));
+    }
+    return abs;
+  }
+
   /** Throw unless `path` is inside one of the project's folders. Returns the absolute path. */
   guard(path: string): string {
-    const abs = resolve(path);
+    const abs = this.spelled(path);
     const ok = this.roots.some((r) => abs === r || abs.startsWith(r.endsWith(sep) ? r : r + sep));
     if (!ok) throw new UserError(`outside the project: ${path}`);
     return abs;
   }
 
   rel(path: string): string {
-    const abs = resolve(path);
+    const abs = this.spelled(path);
     for (const r of this.roots) {
       if (abs.startsWith(r + sep)) {
         const inner = relative(r, abs);

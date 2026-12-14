@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { installSkill, launcherPath, removeSkill, skillArchive, skillStatus, writeLauncher, type SkillStatus } from "./core/skills.js";
@@ -156,7 +156,9 @@ async function guideCommand(sub: string | undefined, args: string[], cwd: string
 /** The top folder of the git repo that holds `dir`, or undefined outside one (the server then says so). */
 function gitRoot(dir: string): string | undefined {
   try {
-    return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined;
+    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    // git answers with the real path (/private/var for a macOS temp folder opened as /var): say it the way `dir` does.
+    return top ? resolve(dir, relative(realpathSync(dir), top)) : undefined;
   } catch {
     return undefined;
   }
