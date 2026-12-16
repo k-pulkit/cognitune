@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2 (2026-12-15)
+
+- npm and VS Code Marketplace pages: the descriptions, keywords and the extension's README now lead with lenses,
+  guides and your coding agent writing them. Quizzes, the tutor, practice and review are described as features you
+  switch on, and the right-click menu, sidebar and commands tables match what a new install shows.
+
 ## 0.14.1 (2026-12-15)
 
 - README: every picture retaken from the demo repo with real model output. The feature section opens with what a

@@ -44,7 +44,7 @@ folder, choose **cognitune > Explain** or **Data flow** (or **Quiz me** and **As
 on), and the result opens in a panel beside your code. The sidebar and status bar show what is running.
 
 <p align="center">
-  <img alt="Right-click a file: the cognitune menu with Explain, Data flow, Quiz me, Ask the tutor" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-menu.png" height="330">
+  <img alt="Right-click a file: the cognitune menu with Explain, Data flow and Failure modes, plus Quiz me, Ask the tutor, Teach it back and Practice once those features are switched on" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-menu.png" height="330">
   <img alt="A data-flow lens open in VS Code beside the Explorer, with the status bar" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode.png" height="330">
   <br>
   <sub>Right-click, pick <b>Explain</b> or <b>Data flow</b>, and the lens opens in a panel. Real output on the demo repo, in VS Code connected to WSL.</sub>

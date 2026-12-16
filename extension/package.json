@@ -1,8 +1,8 @@
 {
   "name": "cognitune",
   "displayName": "cognitune",
-  "description": "Understand the code you (or an AI) wrote: lenses that explain, quizzes that prove you got it, review that keeps it. In a panel beside your code.",
-  "version": "0.14.1",
+  "description": "Understand the code you (or an AI) wrote: lenses that explain it, guides with notes between the lines, in a panel beside your code. Quizzes and spaced review when you want them.",
+  "version": "0.14.2",
   "publisher": "k-pulkit",
   "license": "MIT",
   "icon": "icon.png",
@@ -24,8 +24,9 @@
   "keywords": [
     "learning",
     "code understanding",
+    "code review",
+    "agent skills",
     "quiz",
-    "spaced repetition",
     "claude",
     "onboarding"
   ],

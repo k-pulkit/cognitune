@@ -1,7 +1,7 @@
 {
   "name": "cognitune",
-  "version": "0.14.1",
-  "description": "Understand any codebase: lenses that explain code through one question, quizzes that prove you got it, practice that makes you write it back.",
+  "version": "0.14.2",
+  "description": "Understand any codebase: lenses that explain code through one question, guides that leave notes between the lines, written by you or your coding agent. Quizzes, practice and spaced review when you want them.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -25,8 +25,10 @@
   "keywords": [
     "learning",
     "code-understanding",
-    "quiz",
     "lens",
+    "code-review",
+    "agent-skills",
+    "quiz",
     "claude",
     "ai"
   ],
