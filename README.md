@@ -40,8 +40,8 @@ npx cognitune ./my-repo     # your own code, with the coding CLI you already use
 
 **In VS Code**: install [cognitune from the Marketplace](https://marketplace.visualstudio.com/items?itemName=k-pulkit.cognitune),
 or the `.vsix` attached to each [release](https://github.com/k-pulkit/cognitune/releases). Right-click files or a
-folder, choose **cognitune > Explain**, **Quiz me** or **Ask the tutor**, and the result opens in a panel beside your
-code. The sidebar and status bar show what is due and what is running.
+folder, choose **cognitune > Explain** or **Data flow** (or **Quiz me** and **Ask the tutor**, once you switch them
+on), and the result opens in a panel beside your code. The sidebar and status bar show what is running.
 
 <p align="center">
   <img alt="Right-click a file: the cognitune menu with Explain, Data flow, Quiz me, Ask the tutor" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-menu.png" height="330">
@@ -66,32 +66,22 @@ Both run the same app with the same data, so progress made in one shows in the o
     <img alt="A lens about a retry queue: the idea in one sentence, why it matters, then the words you need first" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/lens.png" width="860">
   </picture>
   <br>
-  <sub>A lens: one question, answered about the files you picked. The screenshots are real model output on the bundled 100-line demo repo (Map and Progress show cognitune's own source).</sub>
+  <sub>A lens: one question, answered about the files you picked. Every screenshot is real model output on the bundled 100-line demo repo.</sub>
 </p>
 
 ## What you do in it
 
-**Out of the box it is lenses and guides**: Explore, Changes and Library, with the rest of what follows switched
-off. Turn on review cards, quizzes, practice, teach-back, tutor, walk-throughs, bug hunts, paths, Map, Today,
-Progress and notes in **Settings > Features**, one by one or all at once. A switch only changes what shows; your
-data is kept either way.
+A new install starts small: **guides, lenses, Changes and Library**. Everything else waits in **Settings >
+Features** until you want it, so the first thing you meet is a short list, not a dashboard.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/loop-dark.svg">
-    <img alt="The loop: 1. Read with a question (lens, tutor, walkthrough). 2. Prove it (quiz, teach-back, practice, bug hunt). 3. Keep it (review cards, weak spots, today). What you got wrong comes back." src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/loop-light.svg" width="860">
-  </picture>
-</p>
-
-### 1. Read with a question
+### Out of the box
 
 | | |
 |---|---|
 | **Guide** | Short notes from the model under the lines that matter, inside the code: in Explore as you read a file, and inside the diff in Changes. Pick Light, Standard or Thorough, steer it in your own words, and start from a 3-5 line brief. Step from note to note with ← and →. Select lines and **Ask about these lines**. Notes move with the code, and **Update** asks the model only about what changed. |
-| **From your agent** | Your coding agent (Claude Code, Codex or Copilot) writes into cognitune itself, with its own reasons: a guide for code it just wrote (`cognitune guide import`), a lens from an explanation it gave you (`cognitune lens import`), and review cards for traps it hit (`cognitune cards import`). cognitune checks every cited line against the code and sends a wrong one back. Install the skills from Settings > Agent skills, each on its own. |
 | **Lens** | Pick files, pick a question: *Explain*, *Data flow*, *Failure modes*, *Trace a run*, *History*, or your own. You get a lesson where every step shows its own lines of code. Ask a follow-up and the answer joins the same lens. |
-| **Tutor** | A Socratic chat. It gives a nudge first, then a hint, then more. Say "just tell me" any time. Click "line 50" in a reply and the code pane jumps there. |
-| **Walkthrough** | The file in reading order, one block at a time. Each block ends with a question you answer before you go on. |
+| **Changes** | A split diff of two git refs, or of your uncommitted work, with a guide's notes inside it. Good before you merge code you did not write. |
+| **Library** | Everything you made in one list, newest first, plus a tab per kind. Topic shelves that **Organize** fills for you, **Code changed** for what is out of date, and **Refresh** for what your agent just added. Beside any open file, **Related** lists what you made for it. |
 
 <p align="center">
   <img alt="Explore with a guide open: notes sit between the lines of queue.ts, each with a weight, and the brief and reading order on the right" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/guide.png" width="860">
@@ -100,42 +90,99 @@ data is kept either way.
 </p>
 
 <p align="center">
-  <img alt="The tutor answers with a nudge, then a hint. Line numbers in its replies are links into the code pane on the right." src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/tutor.png" width="860">
+  <img alt="The Changes page: an uncommitted change to queue.ts and worker.ts as a split diff, with the guide's notes inside the diff" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/changes.png" width="860">
   <br>
-  <sub><b>Tutor.</b> A nudge, then a hint. The blue line numbers jump the code pane.</sub>
+  <sub><b>Changes.</b> A guide reads your uncommitted change with you, note by note.</sub>
 </p>
 
 <table>
   <tr>
     <td width="50%"><img alt="A follow-up question answered inside the same lens, with file and line references" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/followup.png"></td>
-    <td width="50%"><img alt="A walkthrough block: worked example, a check question, the answer typed and the feedback" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/walk.png"></td>
+    <td width="50%"><img alt="The Library in the default view: All, Lenses and Guides tabs, lenses on topic shelves" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/library.png"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Follow-up.</b> Ask more; the answer is added to the lens.</sub></td>
-    <td align="center"><sub><b>Walkthrough.</b> Answer the check, then the next block.</sub></td>
+    <td align="center"><sub><b>Library.</b> Shelves by topic, or by code area.</sub></td>
   </tr>
 </table>
 
-### 2. Prove it
+### Your agent writes into it
+
+Your coding agent (Claude Code, Codex or Copilot) can save into cognitune itself, with its own reasons: a guide
+for code it just wrote (`cognitune guide import`), a lens from an explanation it gave you (`cognitune lens
+import`), and review cards for traps it hit (`cognitune cards import`). cognitune checks every cited line against
+the code and sends a wrong one back. Install the skills from **Settings > Agent skills**, each on its own.
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Claude Code asked how a failed job is retried: it loads the cognitune-lens skill, reads three files, runs cognitune lens import and answers with the link" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-skill.png"></td>
+    <td width="50%"><img alt="The lens that run saved, marked by your agent: How a failed job gets retried, with its three files" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-lens.png"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Ask your agent.</b> A real Claude Code run, trimmed: it uses the lens skill.</sub></td>
+    <td align="center"><sub><b>The lens it saved.</b> Marked "by your agent", ready to reread.</sub></td>
+  </tr>
+</table>
+
+### Later: switch on more
+
+When reading is not enough, turn on what you want to try, one switch at a time or **Everything** at once. A
+switch only changes what shows; your data is kept either way, and **Lens and guides** takes you back.
+
+<p align="center">
+  <img alt="Settings, Features: Explore, lenses, guides, Changes and Library are always on; switches for Review, Quizzes, Practice, Teach-back, Tutor, Walk-throughs, Bug hunts, Paths, Map, Today, Progress and Notes, with Review, Quizzes and Tutor ticked" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/features.png" width="760">
+  <br>
+  <sub><b>Settings > Features.</b> Here Review, Quizzes and Tutor are on.</sub>
+</p>
+
+What they add makes a loop: read with a question, prove it, keep it.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/loop-dark.svg">
+    <img alt="The loop: 1. Read with a question (lens, tutor, walkthrough). 2. Prove it (quiz, teach-back, practice, bug hunt). 3. Keep it (review cards, weak spots, today). What you got wrong comes back." src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/loop-light.svg" width="860">
+  </picture>
+</p>
+
+#### 1. Read with a question
 
 | | |
 |---|---|
-| **Quiz** | Free-text questions about behaviour and reasons, not names. Mark each answer *sure* or *guess*. The feedback names the line you got wrong. A wrong answer you were sure of is flagged first. |
+| **Tutor** | A Socratic chat. It gives a nudge first, then a hint, then more. Say "just tell me" any time. Click "line 50" in a reply and the code pane jumps there. |
+| **Walk-through** | The file in reading order, one block at a time. Each block ends with a question you answer before you go on. |
+
+<table>
+  <tr>
+    <td width="50%"><img alt="The tutor answers with a nudge, then a hint. Line numbers in its replies are links into the code pane on the right." src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/tutor.png"></td>
+    <td width="50%"><img alt="A walk-through block: a worked example, the check question, the answer typed and the feedback" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/walk.png"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Tutor.</b> A nudge, then a hint. Blue line numbers jump the code pane.</sub></td>
+    <td align="center"><sub><b>Walk-through.</b> Answer the check, then the next block.</sub></td>
+  </tr>
+</table>
+
+#### 2. Prove it
+
+| | |
+|---|---|
+| **Quizzes** | Free-text questions about behaviour and reasons, not names. Mark each answer *sure* or *guess*. The feedback names the line you got wrong. A wrong answer you were sure of is flagged first. |
 | **Teach-back** | Explain the code in your own words. Graded 1-5: what is right, what is missing, what is wrong. |
 | **Practice** | The key logic is cut out of a copy of your file. Write it back, with hints. |
-| **Bug hunt** | Bugs are planted in a copy of the file. Find them and say why. |
-| **Changes** | A split diff of two git refs, or of your uncommitted work, with a guide's notes inside it. Every activity above can run on the diff. Good before you merge code you did not write. |
+| **Bug hunts** | Bugs are planted in a copy of the file. Find them and say why. |
+
+Each of these runs on a diff in Changes too.
 
 <p align="center">
-  <img alt="A graded quiz: score, the question, the answer marked sure, feedback that corrects two line numbers, and a good answer to compare with" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/quiz.png" width="860">
+  <img alt="A graded quiz: 3 right and 1 wrong while sure, the first question with the answer, feedback citing lines and a good answer to compare with" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/quiz.png" width="860">
   <br>
-  <sub><b>Quiz.</b> The answer was right, the line numbers were off, and the feedback says so.</sub>
+  <sub><b>Quiz.</b> A wrong answer you were sure of is the one to look at first.</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img alt="Practice: two holes cut out of fail() in queue.ts, the hole's intent on the right, and Check my work" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/practice.png"></td>
-    <td width="50%"><img alt="A graded bug hunt: one planted bug found with the reason, one missed, the buggy and real lines side by side" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/hunt.png"></td>
+    <td width="50%"><img alt="Practice: two holes cut out of take() and fail() in queue.ts, checked: one right, one with an off-by-one" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/practice.png"></td>
+    <td width="50%"><img alt="A graded bug hunt: the planted bug found with the reason, and a false alarm explained" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/hunt.png"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Practice.</b> Write the missing logic back, then check your work.</sub></td>
@@ -143,46 +190,32 @@ data is kept either way.
   </tr>
 </table>
 
-<p align="center">
-  <img alt="The Changes page: an uncommitted change to queue.ts as a split diff, with the guide's notes inside the diff" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/changes.png" width="860">
-  <br>
-  <sub><b>Changes.</b> A guide reads the diff with you; then lens it, quiz yourself on it or ask the tutor about it.</sub>
-</p>
-
-### 3. Keep it
+#### 3. Keep it
 
 | | |
 |---|---|
 | **Weak spots** | A wrong answer is saved as the belief behind it: "you think X, but Y". The next quiz aims at exactly those. A right answer clears one. |
-| **Review cards** | Quiz misses become spaced-repetition cards (FSRS). Each card links back to the quiz or lens it came from. |
+| **Review** | Quiz misses become spaced-repetition cards (FSRS). Each card links back to the quiz or lens it came from. |
 | **Today** | Each project opens on what to do now: cards due, weak spots, files that changed, the next stop on your path. |
-| **Library** | Everything you made, on topic shelves that **Organize** fills for you. **Code changed** marks what is out of date. Beside any open file, **Related** lists what you made for it. |
 | **Map, Paths, Progress** | See how the repo hangs together, take an ordered tour of it, and see what you have proved and what is fading. |
+| **Notes** | Your own notes, pinned to lines in Explore. |
 
 <table>
   <tr>
-    <td width="50%"><img alt="Today: a suggested next step, 2 review cards due, two weak spots written as beliefs, and the next learning path stop" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/today.png"></td>
-    <td width="50%"><img alt="A review card made from a quiz miss: the question, what you wrote, the answer, and the Again, Hard, Good, Easy buttons" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/review.png"></td>
+    <td width="50%"><img alt="Today: a suggested next step, 2 review cards due, weak spots written as beliefs, and the next learning path stop" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/today.png"></td>
+    <td width="50%"><img alt="A review card made from a quiz miss, waiting for your answer before you reveal it" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/review.png"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Today.</b> What to do now, in about 10 minutes.</sub></td>
     <td align="center"><sub><b>Review.</b> Recall first, then reveal and rate.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img alt="The map: folders sized by their files, thicker arrows for more imports between them" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/map.png"></td>
-    <td width="50%"><img alt="Progress: folders rolled up with coverage bars, and cards for understood, fading, stale and seen" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/progress.png"></td>
+    <td width="50%"><img alt="The map of the demo repo: files as dots coloured by what you have proved, arrows for imports, most depended on listed at the side" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/map.png"></td>
+    <td width="50%"><img alt="Progress: cards for understood, fading, stale and seen, and folders rolled up with coverage bars" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/progress.png"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Map.</b> Repos and folders, then files. Click a folder to go in.</sub></td>
     <td align="center"><sub><b>Progress.</b> Per repo, folder and file: proved, fading or stale.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img alt="The Library: lenses on topic shelves, newest first, with a Code changed filter" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/library.png"></td>
-    <td width="50%"><img alt="Settings, Agent skills: the guide, lens and cards skills for Claude Code, Codex and Copilot, each installed for you or for this project" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/skills.png"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Library.</b> Shelves by topic, or by code area.</sub></td>
-    <td align="center"><sub><b>Agent skills.</b> Let your coding agent write guides, lenses and cards.</sub></td>
   </tr>
 </table>
 
