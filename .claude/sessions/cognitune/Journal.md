@@ -158,3 +158,4 @@
 - [2026-12-15 18:44] decision: (agent, mode loop) Library is one list whose kind filter grows with the features on; a project opens on Explore.
 - [2026-12-15 19:02] code: Phase 14/Steps 1-8 done: feature switches (lens and guides first), Library All list and Refresh, Explore ticked only, VS Code follows; unit 249/249, smoke 154/154; mode loop.
 - [2026-12-15 19:02] note: Phase review by a sonnet subagent found 6 bugs (Library empty flash, project open link to Today, ungated shelf quiz, ?do= lost while settings load, blank page on settings error, extension menus before a server starts) and soft dead ends; all fixed before commit 5e6b3a1.
+- [2026-12-15 19:05] note: Released 0.14.0 (lens and guides first); release and CI runs green, npm and Marketplace jobs succeeded.
