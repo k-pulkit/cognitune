@@ -151,3 +151,10 @@
 - [2026-12-14 02:33] note: Copilot model list folded into 0.13.1 before its push; tag v0.13.1 moved to the new release commit.
 - [2026-12-14 02:53] note: 0.13.1 published (npm latest, Marketplace, GitHub release); CI smoke failed on main (Settings opened on the fake Copilot tab with no CLIs), fixed in 240bb31, not pushed.
 - [2026-12-14 09:42] note: Released 0.13.2: model refresh shows progress and what changed, Settings shows the running version; unit 246/246, smoke 139/139, release and CI green.
+- [2026-12-15 18:44] plan: Phase 14 approved: 8 steps (5 build, 3 quick) to put lens and guides first, with switches for the rest, plus Explore's ticked-only toggle and a Library refresh button.
+- [2026-12-15 18:44] decision: (user) feature switches change presentation only; data and the server API stay as they are.
+- [2026-12-15 18:44] decision: (agent, mode loop) on by default: Explore and lens, guides, Changes, Library, the guide and lens skills; Review, cards, Quiz, Practice, Teach-back, Tutor, Walk, Hunt, Paths, Map, Today and Progress are off.
+- [2026-12-15 18:44] decision: (agent, mode loop) existing users keep on any feature that already holds their data; the rest gets the new defaults.
+- [2026-12-15 18:44] decision: (agent, mode loop) Library is one list whose kind filter grows with the features on; a project opens on Explore.
+- [2026-12-15 19:02] code: Phase 14/Steps 1-8 done: feature switches (lens and guides first), Library All list and Refresh, Explore ticked only, VS Code follows; unit 249/249, smoke 154/154; mode loop.
+- [2026-12-15 19:02] note: Phase review by a sonnet subagent found 6 bugs (Library empty flash, project open link to Today, ungated shelf quiz, ?do= lost while settings load, blank page on settings error, extension menus before a server starts) and soft dead ends; all fixed before commit 5e6b3a1.

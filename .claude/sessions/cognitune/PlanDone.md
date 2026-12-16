@@ -106,3 +106,13 @@ Append-only archive of finished phases.
 - [x] Step 1 [quick]: Changes: show only the ticked files — why quick: one toggle on the file list. Outcome 2026-12-13: commit 78cf850; smoke 132/132 and 127/127 real home.
 - [x] Step 2 [quick]: the five fix-now items from the review before 0.13 — why quick: refactors and small fixes, no new behaviour. Outcome 2026-12-13: commits 72c9d60, dfe3b7e, 23e43a2, 1bd08f8, 086e8a5.
 - [x] Step 3 [quick]: agents find the running cognitune (user: Copilot got confused about the port) — why quick: a server list and one command. Outcome 2026-12-13: commit 803690f; Copilot rerun with a stale launcher found the server first try.
+
+## Phase 14 — Lens and guides first
+- [x] Step 1 [quick]: Explore's file tree gets the "ticked only" toggle Changes has — why quick: the same toggle on a second list. Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 2 [quick]: Library gets a refresh button that loads items added since it opened (an agent's import, say) — why quick: one button and a refetch. Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 3 [build]: feature switches in settings, lens and guides on by default and the rest off, read in one place by the server and the web app; presentation only, data untouched — why: every later step keys off them. design: design/features.md (to write) Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 4 [build]: the web app follows the switches: nav, project landing page (Explore), lens and guide page buttons and panels, Explore's side tabs; a link to a turned-off page says so and links to Settings — why: the visible change. design: design/features.md Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 5 [build]: Library rework: one list of the kinds whose feature is on (newest first, a kind filter, search, the file filter kept) instead of 12 tabs — why: Library is where the clutter shows most. design: design/features.md Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 6 [build]: Settings > Features: a switch per feature, with "Lens and guides" and "Everything" presets — why: how users customise. design: design/features.md Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 7 [build]: the cards skill is offered only with Review on, and VS Code commands for turned-off features are hidden — why: no dead ends outside the web app. design: design/features.md Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+- [x] Step 8 [quick]: Help, README, CHANGELOG — why quick: docs only. Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.

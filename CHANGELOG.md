@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (2026-12-15)
 
 - **Lens and guides first**: a new install shows Explore, lenses, guides, Changes and Library, and nothing else.
   Review cards, quizzes, practice, teach-back, tutor, walk-throughs, bug hunts, paths, Map, Today, Progress and
