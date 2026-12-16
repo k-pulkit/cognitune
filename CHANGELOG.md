@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1 (2026-12-15)
+
+- README: every picture retaken from the demo repo with real model output. The feature section opens with what a
+  new install shows (guides, lenses, Changes, Library), then a real coding-agent run saving a lens through the
+  skill, then Settings > Features for the rest.
+
 ## 0.14.0 (2026-12-15)
 
 - **Lens and guides first**: a new install shows Explore, lenses, guides, Changes and Library, and nothing else.
