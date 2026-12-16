@@ -17,7 +17,8 @@
   <a href="#what-you-do-in-it"><b>What you do in it</b></a> ·
   <a href="#why-it-works"><b>Why it works</b></a> ·
   <a href="SETUP.md"><b>Setup</b></a> ·
-  <a href="CHANGELOG.md"><b>Changelog</b></a>
+  <a href="CHANGELOG.md"><b>Changelog</b></a> ·
+  <a href="CONTRIBUTING.md"><b>Contributing</b></a>
 </p>
 
 AI makes code faster to write and easier to not understand.
@@ -40,14 +41,14 @@ npx cognitune ./my-repo     # your own code, with the coding CLI you already use
 
 **In VS Code**: install [cognitune from the Marketplace](https://marketplace.visualstudio.com/items?itemName=k-pulkit.cognitune),
 or the `.vsix` attached to each [release](https://github.com/k-pulkit/cognitune/releases). Right-click files or a
-folder, choose **cognitune > Explain** or **Data flow** (or **Quiz me** and **Ask the tutor**, once you switch them
-on), and the result opens in a panel beside your code. The sidebar and status bar show what is running.
+folder, choose **cognitune > Explain** or **Data flow**, and the lens opens in a panel beside your code. The sidebar
+and status bar show what is running. The [extension's page](extension/README.md) has the details.
 
 <p align="center">
   <img alt="Right-click a file: the cognitune menu with Explain, Data flow and Failure modes, plus Quiz me, Ask the tutor, Teach it back and Practice once those features are switched on" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-menu.png" height="330">
-  <img alt="A data-flow lens open in VS Code beside the Explorer, with the status bar" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode.png" height="330">
+  <img alt="An Explain lens on queue.ts open in a panel beside the code, with the cognitune sidebar" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode.png" height="330">
   <br>
-  <sub>Right-click, pick <b>Explain</b> or <b>Data flow</b>, and the lens opens in a panel. Real output on the demo repo, in VS Code connected to WSL.</sub>
+  <sub>Right-click or use the sidebar, pick <b>Explain</b> or <b>Data flow</b>, and the lens opens in a panel. Real output on the demo repo.</sub>
 </p>
 
 Both run the same app with the same data, so progress made in one shows in the other.
@@ -62,7 +63,6 @@ Both run the same app with the same data, so progress made in one shows in the o
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/lens-dark.png">
     <img alt="A lens about a retry queue: the idea in one sentence, why it matters, then the words you need first" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/lens.png" width="860">
   </picture>
   <br>
@@ -113,13 +113,34 @@ for code it just wrote (`cognitune guide import`), a lens from an explanation it
 import`), and review cards for traps it hit (`cognitune cards import`). cognitune checks every cited line against
 the code and sends a wrong one back. Install the skills from **Settings > Agent skills**, each on its own.
 
+**It wrote the code? It leaves a guide.** Ask for a change and a guide in one go. The agent makes the change, then
+saves a guide on its own diff, so you read what it did with its reasons beside the lines. (The terminal pictures
+are trimmed renderings of real Claude Code runs on the demo repo.)
+
+<p align="center">
+  <img alt="Claude Code asked to let handlers mark an error as permanent: it edits queue.ts and worker.ts, loads the cognitune-guide skill, and runs cognitune guide import, which saves the guide and prints its link" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-guide.png" width="760">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Changes: the agent's diff of queue.ts with its guide notes inside it, Marker error class for handlers and fail takes a permanent flag, and the reading order on the right" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-guide-changes.png"></td>
+    <td width="50%"><img alt="Explore: a second guide from the same agent on queue.ts and worker.ts as they are now, with fail decides retry or dead and an attention note on size" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-guide-explore.png"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>In Changes</b>: its notes inside the diff it made, in the order to read them.</sub></td>
+    <td align="center"><sub><b>In Explore</b>: asked for a second guide on the whole files, for reading them top to bottom.</sub></td>
+  </tr>
+</table>
+
+**Asked how something works? It saves a lens.**
+
 <table>
   <tr>
     <td width="50%"><img alt="Claude Code asked how a failed job is retried: it loads the cognitune-lens skill, reads three files, runs cognitune lens import and answers with the link" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-skill.png"></td>
     <td width="50%"><img alt="The lens that run saved, marked by your agent: How a failed job gets retried, with its three files" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/agent-lens.png"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Ask your agent.</b> A real Claude Code run, trimmed: it uses the lens skill.</sub></td>
+    <td align="center"><sub><b>Ask your agent.</b> It uses the lens skill.</sub></td>
     <td align="center"><sub><b>The lens it saved.</b> Marked "by your agent", ready to reread.</sub></td>
   </tr>
 </table>
@@ -222,13 +243,13 @@ Each of these runs on a diff in Changes too.
 ## Use it when
 
 - You joined a team and must find your way in a repo you did not write.
-- An agent wrote the code and you must own it. Open **Changes** and quiz yourself on the diff.
+- An agent wrote the code and you must own it. Open **Changes** and read the guide on the diff (or quiz yourself on it).
 - You come back to your own code after six months.
 - You review a pull request and want to know what it does, not only that it looks fine.
 
 ## Why it works
 
-Three findings from learning research decide how every page behaves.
+Three findings from learning research decide how the features you switch on behave.
 
 | The finding | What cognitune does about it |
 |---|---|
@@ -333,7 +354,7 @@ Cleanup runs at start-up and every 6 hours, and only ever inside the cognitune f
 </details>
 
 <details>
-<summary><b>CLI and development</b></summary>
+<summary><b>CLI</b>: run it, and the commands your agent uses</summary>
 <br>
 
 ```
@@ -347,32 +368,7 @@ cognitune status                                                          # the 
 cognitune skills [status|install|remove] [--project] [--skill guide|lens|cards]
 ```
 
-```bash
-npm install
-npm run dev          # API on :4711 (tsx watch) + Vite on :5173 with hot reload
-npm test             # core and API tests (vitest, fake model, temp git repos)
-npm run typecheck
-npm run build        # dist/web (Vite) + dist/cli.js (tsup)
-
-# Browser smoke test over every page (needs a Chromium; set CHROME or have one in ~/.cache/ms-playwright)
-COGNITUNE_HOME=$(mktemp -d) COGNITUNE_AGENT=fake node dist/cli.js . --port 4799 --no-open &
-node test/ui-smoke.mjs [--dark] [--shots DIR]
-```
-
-Layout:
-
-```
-src/cli.ts              CLI: serves the API and the built web app
-src/server/app.ts       Hono routes under /api
-src/core/               no HTTP here: workspace (files, git), graph (imports), store, storage (limits, cache),
-                        tasks (each model task's prose and reply schema), model (one checked call), prompts,
-                        services (model work), insights (cards, progress, today), jobs, agent adapters
-demo/sample/            the small repo --demo opens
-web/src/                React + Vite + Tailwind: pages/, components/, lib/
-```
-
-Stack: TypeScript everywhere. Hono on Node 20+, zod, ts-fsrs. React 18, React Router, TanStack Query,
-Tailwind, Shiki (code), CodeMirror (practice editor), Mermaid (diagrams), d3-force (map).
+Building from source, tests and the code layout: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 </details>
 

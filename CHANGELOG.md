@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.3 (2026-12-15)
+
+- README and Marketplace page reorganized in the same order: what a new install shows, then your coding agent
+  writing into cognitune, then the features you switch on later. A real Claude Code run now shows an agent changing
+  code and saving a guide on its own diff, with that guide in Changes and in Explore.
+- Every screenshot is in light mode, including a retaken VS Code lens panel and progress notification.
+- Build, test and code-layout notes moved to CONTRIBUTING.md.
+
 ## 0.14.2 (2026-12-15)
 
 - npm and VS Code Marketplace pages: the descriptions, keywords and the extension's README now lead with lenses,

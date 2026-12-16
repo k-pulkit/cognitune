@@ -2,7 +2,7 @@
   "name": "cognitune",
   "displayName": "cognitune",
   "description": "Understand the code you (or an AI) wrote: lenses that explain it, guides with notes between the lines, in a panel beside your code. Quizzes and spaced review when you want them.",
-  "version": "0.14.2",
+  "version": "0.14.3",
   "publisher": "k-pulkit",
   "license": "MIT",
   "icon": "icon.png",
