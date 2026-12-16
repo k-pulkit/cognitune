@@ -160,3 +160,4 @@
 - [2026-12-15 19:02] note: Phase review by a sonnet subagent found 6 bugs (Library empty flash, project open link to Today, ungated shelf quiz, ?do= lost while settings load, blank page on settings error, extension menus before a server starts) and soft dead ends; all fixed before commit 5e6b3a1.
 - [2026-12-15 19:05] note: Released 0.14.0 (lens and guides first); release and CI runs green, npm and Marketplace jobs succeeded.
 - [2026-12-15 20:15] note: README pictures retaken from the demo with real model output (defaults first, agent-skill run, features later); released 0.14.1, npm and Marketplace jobs green.
+- [2026-12-15 22:02] note: Released 0.14.2 (npm and Marketplace text) and 0.14.3 (READMEs reorganized, agent-writes-a-guide example, light screenshots, CONTRIBUTING.md).
