@@ -1,3 +1,4 @@
+import { useFeatures } from "@/lib/features";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -59,7 +60,8 @@ export function Shell() {
   const nav = useNavigate();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
-  const due = useQuery({ queryKey: ["cards-due", pid], queryFn: () => get<Card[]>(`/projects/${pid}/cards/due`), enabled: !!pid, staleTime: 60_000 });
+  const features = useFeatures();
+  const due = useQuery({ queryKey: ["cards-due", pid], queryFn: () => get<Card[]>(`/projects/${pid}/cards/due`), enabled: !!pid && features.on("review"), staleTime: 60_000 });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => get<Project[]>("/projects"), enabled: !!pid, staleTime: 60_000 });
   const root = projects.data?.find((p) => p.id === pid)?.root;
   const skills = useSkills(pid);
@@ -95,14 +97,14 @@ export function Shell() {
           </NavLink>
           {pid ? (
             <>
-              <NavItem to={`/p/${pid}/today`} icon={<Sunrise className="h-6 w-6" strokeWidth={1.5} />} label="Today" />
+              {features.on("today") && <NavItem to={`/p/${pid}/today`} icon={<Sunrise className="h-6 w-6" strokeWidth={1.5} />} label="Today" />}
               <NavItem to={`/p/${pid}/explore`} icon={<Compass className="h-6 w-6" strokeWidth={1.5} />} label="Explore" />
               <NavItem to={`/p/${pid}/changes`} icon={<GitCompare className="h-6 w-6" strokeWidth={1.5} />} label="Changes" />
-              <NavItem to={`/p/${pid}/review`} icon={<Layers className="h-6 w-6" strokeWidth={1.5} />} label="Review" badge={due.data?.length} />
-              <NavItem to={`/p/${pid}/map`} icon={<MapIcon className="h-6 w-6" strokeWidth={1.5} />} label="Map" />
-              <NavItem to={`/p/${pid}/paths`} icon={<Route className="h-6 w-6" strokeWidth={1.5} />} label="Paths" />
+              {features.on("review") && <NavItem to={`/p/${pid}/review`} icon={<Layers className="h-6 w-6" strokeWidth={1.5} />} label="Review" badge={due.data?.length} />}
+              {features.on("map") && <NavItem to={`/p/${pid}/map`} icon={<MapIcon className="h-6 w-6" strokeWidth={1.5} />} label="Map" />}
+              {features.on("paths") && <NavItem to={`/p/${pid}/paths`} icon={<Route className="h-6 w-6" strokeWidth={1.5} />} label="Paths" />}
               <NavItem to={`/p/${pid}/library`} icon={<BookOpen className="h-6 w-6" strokeWidth={1.5} />} label="Library" />
-              <NavItem to={`/p/${pid}/progress`} icon={<BarChart3 className="h-6 w-6" strokeWidth={1.5} />} label="Progress" />
+              {features.on("progress") && <NavItem to={`/p/${pid}/progress`} icon={<BarChart3 className="h-6 w-6" strokeWidth={1.5} />} label="Progress" />}
             </>
           ) : (
             <NavItem to="/" end icon={<Home className="h-6 w-6" strokeWidth={1.5} />} label="Projects" />

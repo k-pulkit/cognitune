@@ -1,3 +1,4 @@
+import { FEATURES } from "@core/features";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -105,6 +106,12 @@ export function SettingsPage() {
   useEffect(() => {
     if (q.data && !draft) setDraft(q.data.settings);
   }, [q.data, draft]);
+  // /settings#features (the link on a switched-off page): jump to that section once the page is drawn.
+  const ready = !!draft;
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (ready && id) document.getElementById(`settings-${id}`)?.scrollIntoView({ block: "start" });
+  }, [ready]);
   const save = useMutation({
     mutationFn: (s: Settings) => put<Resp>("/settings", s),
     onSuccess: (r) => {
@@ -130,6 +137,10 @@ export function SettingsPage() {
         <p className="mt-1 text-sm text-muted">
           Saved in <span className="font-mono">{q.data.home}/settings.json</span>
         </p>
+
+        <Section id="features">
+          <FeaturesCard draft={draft} set={(k, v) => set(k, v)} setMany={(patch) => setDraft({ ...draft, ...patch })} />
+        </Section>
 
         <Section id="model">
           <div className={clsx("card mb-3 flex items-start gap-3 p-4", agent.ready ? "border-good/30" : "border-bad/30")}>
@@ -286,5 +297,35 @@ function VersionLine() {
     <p className="mt-8 text-center text-xs text-muted" data-settings-version>
       cognitune {h.data.version ?? "unknown"}
     </p>
+  );
+}
+
+/** Settings > Features: lens and guides are always on; each other part of cognitune is switched on here. */
+function FeaturesCard({ draft, set, setMany }: {
+  draft: Settings;
+  set: (k: keyof Settings, v: boolean) => void;
+  setMany: (patch: Partial<Settings>) => void;
+}) {
+  const all = (on: boolean) => setMany(Object.fromEntries(FEATURES.map((f) => [`features.${f.id}`, on])) as Partial<Settings>);
+  const count = FEATURES.filter((f) => draft[`features.${f.id}`]).length;
+  return (
+    <div className="card px-5" data-settings-features>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line py-3 text-[13.5px]">
+        <span className="flex-1 text-muted">
+          Explore, lenses, guides, Changes and Library are always on. Switch on what else you use; your data is kept either way.
+        </span>
+        <Button size="sm" variant={count === 0 ? "primary" : "secondary"} onClick={() => all(false)} data-feature-preset="core">Lens and guides</Button>
+        <Button size="sm" variant={count === FEATURES.length ? "primary" : "secondary"} onClick={() => all(true)} data-feature-preset="all">Everything</Button>
+      </div>
+      <div className="divide-y divide-line">
+        {FEATURES.map((f) => (
+          <label key={f.id} className="flex cursor-pointer items-center gap-3 py-2.5" data-feature-switch={f.id}>
+            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={draft[`features.${f.id}`]} onChange={(e) => set(`features.${f.id}`, e.target.checked)} />
+            <span className="w-32 shrink-0 text-sm font-medium">{f.label}</span>
+            <span className="text-xs text-muted">{f.about}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }

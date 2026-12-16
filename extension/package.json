@@ -64,7 +64,7 @@
       },
       {
         "command": "cognitune.quizChanges",
-        "title": "Quiz me on uncommitted changes",
+        "title": "Learn from uncommitted changes",
         "category": "cognitune",
         "icon": "$(git-compare)"
       },
@@ -222,6 +222,34 @@
         {
           "command": "cognitune.lensSelection",
           "when": "false"
+        },
+        {
+          "command": "cognitune.quiz",
+          "when": "cognitune.feature.quiz"
+        },
+        {
+          "command": "cognitune.tutor",
+          "when": "cognitune.feature.tutor"
+        },
+        {
+          "command": "cognitune.teach",
+          "when": "cognitune.feature.teach"
+        },
+        {
+          "command": "cognitune.walk",
+          "when": "cognitune.feature.walk"
+        },
+        {
+          "command": "cognitune.hunt",
+          "when": "cognitune.feature.hunt"
+        },
+        {
+          "command": "cognitune.practice",
+          "when": "cognitune.feature.practice"
+        },
+        {
+          "command": "cognitune.review",
+          "when": "cognitune.feature.review"
         }
       ],
       "cognitune.menu": [
@@ -243,29 +271,33 @@
         },
         {
           "command": "cognitune.quiz",
-          "group": "2_check@1"
+          "group": "2_check@1",
+          "when": "cognitune.feature.quiz"
         },
         {
           "command": "cognitune.tutor",
-          "group": "2_check@2"
+          "group": "2_check@2",
+          "when": "cognitune.feature.tutor"
         },
         {
           "command": "cognitune.teach",
-          "group": "2_check@3"
+          "group": "2_check@3",
+          "when": "cognitune.feature.teach"
         },
         {
           "command": "cognitune.walk",
           "group": "3_one@1",
-          "when": "!explorerResourceIsFolder && !listMultiSelection"
+          "when": "!explorerResourceIsFolder && !listMultiSelection && cognitune.feature.walk"
         },
         {
           "command": "cognitune.hunt",
           "group": "3_one@2",
-          "when": "!explorerResourceIsFolder && !listMultiSelection"
+          "when": "!explorerResourceIsFolder && !listMultiSelection && cognitune.feature.hunt"
         },
         {
           "command": "cognitune.practice",
-          "group": "3_one@3"
+          "group": "3_one@3",
+          "when": "cognitune.feature.practice"
         },
         {
           "command": "cognitune.lensFile",

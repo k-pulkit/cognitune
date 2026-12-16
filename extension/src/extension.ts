@@ -24,6 +24,8 @@ class Actions implements vscode.TreeDataProvider<vscode.TreeItem> {
   due: number | undefined;
   /** The cognitune-guide skill's state, as a few words ("installed", "update available"). */
   skills: string | undefined;
+  /** Feature switches from the server's settings (Settings > Features); off until read. */
+  features: Record<string, boolean> = {};
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   refresh() {
@@ -44,18 +46,47 @@ class Actions implements vscode.TreeDataProvider<vscode.TreeItem> {
     const file = fileEditor()?.document.uri;
     const name = file?.scheme === "file" ? file.path.split("/").pop() : undefined;
     const folder = vscode.workspace.workspaceFolders?.[0]?.name;
+    const on = (f: string) => !!this.features[f];
     return [
-      row("Today", "home", "cognitune.open", folder, "What to review, what changed, where to go next"),
+      on("today")
+        ? row("Today", "home", "cognitune.open", folder, "What to review, what changed, where to go next")
+        : row("Open cognitune", "home", "cognitune.open", folder, "Explore this project's code, lenses and guides"),
       row("Explain this file", "lightbulb", "cognitune.explain", name ?? "open a file first", "A lens on the open file; the result opens in the panel"),
-      row("Quiz me on this file", "checklist", "cognitune.quiz", name, "Questions that check you understood the open file"),
+      ...(on("quiz") ? [row("Quiz me on this file", "checklist", "cognitune.quiz", name, "Questions that check you understood the open file")] : []),
       row("Open this file in cognitune", "eye", "cognitune.lensFile", undefined, "Every lens and activity for the open file"),
-      row("Quiz me on uncommitted changes", "git-compare", "cognitune.quizChanges", undefined, "The diff of your working tree, ready for a lens or a quiz"),
-      row("Review cards", "mortar-board", "cognitune.review", this.due ? `${this.due} due` : this.due === 0 ? "none due" : undefined, "Spaced review of what you learned"),
+      row("Uncommitted changes", "git-compare", "cognitune.quizChanges", undefined, "The diff of your working tree, ready for a lens or a guide"),
+      ...(on("review") ? [row("Review cards", "mortar-board", "cognitune.review", this.due ? `${this.due} due` : this.due === 0 ? "none due" : undefined, "Spaced review of what you learned")] : []),
       row("Agent skills", "hubot", "cognitune.skills", this.skills, "Skills that let your coding agent (Claude Code, Codex, Copilot) write guides, lenses and review cards here"),
     ];
   }
 }
 const actions = new Actions();
+
+/**
+ * Read the feature switches from the server: the sidebar rows, and the context keys `cognitune.feature.<id>`
+ * that the menus' `when` clauses use (package.json). Called when the server comes up and when VS Code or
+ * the panel gets focus, so a change in Settings shows up without a reload.
+ */
+async function refreshFeatures(): Promise<void> {
+  try {
+    const r = await fetchJson<{ settings: Record<string, unknown> }>("/api/settings", { timeoutMs: 3000 });
+    const next: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(r.settings)) if (k.startsWith("features.")) next[k.slice(9)] = v === true;
+    if (JSON.stringify(next) === JSON.stringify(actions.features)) return;
+    await applyFeatures(next);
+    void extCtx.globalState.update(FEATURES_KEY, next);
+  } catch {
+    // No server yet: the rows and menus keep what they had (the last switches read, from activate).
+  }
+}
+
+/** The last switches read, kept so the menus are right at the next start, before any server runs. */
+const FEATURES_KEY = "cognitune.features";
+async function applyFeatures(next: Record<string, boolean>): Promise<void> {
+  actions.features = next;
+  for (const [id, on] of Object.entries(next)) await vscode.commands.executeCommand("setContext", `cognitune.feature.${id}`, on);
+  actions.refresh();
+}
 
 /**
  * The last file editor. With the cognitune panel focused there is no active text editor, but
@@ -159,6 +190,7 @@ function ensureServer(ctx: vscode.ExtensionContext): Promise<void> {
 async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
   if (await alive() && !(await replaceOlder(ctx))) {
     state.server = "on";
+    void refreshFeatures();
     return;
   }
   state.server = "starting";
@@ -166,6 +198,7 @@ async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
   try {
     await spawnServer(ctx);
     state.server = "on";
+    void refreshFeatures();
   } catch (e) {
     state.server = "off";
     throw e;
@@ -456,6 +489,7 @@ async function refreshStatus() {
   if (lostContact && (h.started === undefined || h.started !== serverId)) panelLostServer = true;
   serverId = h.started;
   state.server = "on";
+  void refreshFeatures(); // each health check: a switch changed in the panel's Settings shows up here too
   // Also: the panel loaded while a server was being swapped (another window chose "Restart"), so the
   // app never came up. Every server since the extension's first version sends "ready" within a second.
   if (panel && (panelLostServer || (!appReady && Date.now() - loadedAt > 10_000)))
@@ -578,10 +612,13 @@ const plural = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 export function activate(ctx: vscode.ExtensionContext) {
   extCtx = ctx;
+  const known = ctx.globalState.get<Record<string, boolean>>(FEATURES_KEY);
+  if (known) void applyFeatures(known);
   out = vscode.window.createOutputChannel("cognitune");
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
   ctx.subscriptions.push(out, status);
   ctx.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("editor.fontSize") && sendEditorSettings()));
+  ctx.subscriptions.push(vscode.window.onDidChangeWindowState((w) => w.focused && state.server === "on" && void refreshFeatures()));
 
   const reg = (name: string, fn: (arg?: unknown) => Promise<void>) => ctx.subscriptions.push(vscode.commands.registerCommand(name, fn));
 
@@ -596,7 +633,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     try {
       if (!(await stopServer())) return void vscode.window.showInformationMessage(OUTSIDE());
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "cognitune" }, () => ensureServer(ctx));
-      loadPanel(state.pid ? `/p/${state.pid}/today` : lastPath, "server restarted from the Restart command");
+      loadPanel(state.pid ? `/p/${state.pid}` : lastPath, "server restarted from the Restart command");
       void vscode.window.setStatusBarMessage("cognitune: server restarted", 3000);
     } catch (e) {
       void vscode.window.showErrorMessage(`cognitune: ${(e as Error).message}`, "Show log").then((a) => a && out.show());
@@ -662,7 +699,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     return undefined;
   }));
 
-  reg("cognitune.open", command(ctx, async (id) => `/p/${id}/today`));
+  reg("cognitune.open", command(ctx, async (id) => `/p/${id}`));
   reg("cognitune.review", command(ctx, async (id) => `/p/${id}/review`));
 
   // From the editor (title or context menu), the Explorer, or the palette (the active editor).

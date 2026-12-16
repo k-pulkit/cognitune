@@ -13,6 +13,7 @@ import { Empty, Button } from "./components/ui";
 import { EmbedBridge } from "./lib/embed";
 import { reportError, reportUncaught } from "./lib/report";
 import { ProjectProvider } from "./lib/project";
+import { Gate, ProjectHome } from "./components/Gate";
 import { ProjectsPage } from "./pages/Projects";
 import { ExplorePage } from "./pages/Explore";
 import { ChangesPage } from "./pages/Changes";
@@ -86,24 +87,24 @@ const router = createBrowserRouter([
           path: "/p/:pid",
           element: <ProjectRoute />,
           children: [
-            { index: true, element: <Navigate to="today" replace /> },
-            { path: "today", element: <TodayPage /> },
+            { index: true, element: <ProjectHome /> },
+            { path: "today", element: <Gate feature="today"><TodayPage /></Gate> },
             { path: "explore", element: <ExplorePage /> },
-            { path: "review", element: <ReviewPage /> },
-            { path: "map", element: <Suspense fallback={null}><MapPage /></Suspense> },
-            { path: "paths", element: <PathsPage /> },
-            { path: "paths/:id", element: <PathPage /> },
-            { path: "teach/:id", element: <TeachPage /> },
-            { path: "tutor/:id", element: <TutorPage /> },
-            { path: "walk/:id", element: <WalkPage /> },
-            { path: "hunt/:id", element: <HuntPage /> },
+            { path: "review", element: <Gate feature="review"><ReviewPage /></Gate> },
+            { path: "map", element: <Gate feature="map"><Suspense fallback={null}><MapPage /></Suspense></Gate> },
+            { path: "paths", element: <Gate feature="paths"><PathsPage /></Gate> },
+            { path: "paths/:id", element: <Gate feature="paths"><PathPage /></Gate> },
+            { path: "teach/:id", element: <Gate feature="teach"><TeachPage /></Gate> },
+            { path: "tutor/:id", element: <Gate feature="tutor"><TutorPage /></Gate> },
+            { path: "walk/:id", element: <Gate feature="walk"><WalkPage /></Gate> },
+            { path: "hunt/:id", element: <Gate feature="hunt"><HuntPage /></Gate> },
             { path: "changes", element: <ChangesPage /> },
             { path: "library", element: <LibraryPage /> },
-            { path: "progress", element: <ProgressPage /> },
+            { path: "progress", element: <Gate feature="progress"><ProgressPage /></Gate> },
             { path: "lens/:id", element: <LensPage /> },
             { path: "guide/:id", element: <GuideOpenPage /> },
-            { path: "quiz/:id", element: <QuizPage /> },
-            { path: "practice/:id", element: <Suspense fallback={null}><PracticePage /></Suspense> },
+            { path: "quiz/:id", element: <Gate feature="quiz"><QuizPage /></Gate> },
+            { path: "practice/:id", element: <Gate feature="practice"><Suspense fallback={null}><PracticePage /></Suspense></Gate> },
           ],
         },
         { path: "*", element: <Empty title="Page not found" /> },

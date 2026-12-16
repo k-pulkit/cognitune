@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { Bot, Code2, Cpu, GraduationCap, HardDrive, History, Palette } from "lucide-react";
+import { Bot, Code2, Cpu, GraduationCap, HardDrive, History, Palette, ToggleRight } from "lucide-react";
 
 /** The page's sections, in order: the bookmarks on the left and the headings. */
 export const SECTIONS = [
+  { id: "features", label: "Features", icon: ToggleRight },
   { id: "model", label: "Model", icon: Cpu },
   { id: "skills", label: "Agent skills", icon: Bot },
   { id: "appearance", label: "Appearance", icon: Palette },

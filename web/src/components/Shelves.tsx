@@ -1,3 +1,4 @@
+import { useFeatures } from "@/lib/features";
 import { useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,6 +77,7 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
   const shelves = useShelves(project.id);
   const organize = useJob();
   const quiz = useJob();
+  const quizOn = useFeatures().on("quiz");
   const viewKey = `cognitune.shelfView.${project.id}`; // one view choice for every tab
   const foldKey = `cognitune.shelfFold.${project.id}`;
   const [view, setView] = useState<"shelves" | "area">(() => remembered(viewKey, "shelves"));
@@ -185,10 +187,10 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
                 {g.about && <span className="hidden min-w-0 truncate text-[13px] text-muted md:inline">· {g.about}</span>}
                 {s && (
                   <span className="ml-auto flex shrink-0 items-center gap-0.5 opacity-60 transition group-hover:opacity-100">
-                    <IconBtn title="Quiz me on this shelf: one mixed quiz across its lenses" disabled={quiz.busy}
+                    {quizOn && <IconBtn title="Quiz me on this shelf: one mixed quiz across its lenses" disabled={quiz.busy}
                       onClick={() => quiz.run(`${base}/quizzes`, { shelfId: s.id }, (j) => nav(`/p/${project.id}/quiz/${j.resultId}`))}>
                       <ListChecks className="h-3.5 w-3.5" />
-                    </IconBtn>
+                    </IconBtn>}
                     <IconBtn title="Rework this shelf: everything on it, in every tab (except what you placed), goes back to Unshelved and is sorted again"
                       disabled={organize.busy} onClick={() => runOrganize(`${base}/shelves/${s.id}/rework`, s.id)}>
                       <Wand2 className="h-3.5 w-3.5" />

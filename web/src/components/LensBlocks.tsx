@@ -22,7 +22,7 @@ function range(d: DeepDive): [number, number] | null {
 type Concept = Lens["concepts"][number];
 
 /** A concept card. It lifts on hover; a long one is clipped, and the expand button (or a click on the text) pops it out to read. */
-export function ConceptCard({ c, onShow, onCard, code: base }: { c: Concept; onShow: () => void; onCard: () => void; code: CodeLinks }) {
+export function ConceptCard({ c, onShow, onCard, code: base }: { c: Concept; onShow: () => void; /** Without it (Review off) there is no "make a card" button. */ onCard?: () => void; code: CodeLinks }) {
   const [open, setOpen] = useState(false);
   const code = useMemo<CodeLinks>(() => ({ ...base, current: c.file, step: true }), [base, c.file]);
   const long = c.explain.length + (c.example?.length ?? 0) > 340;
@@ -47,9 +47,9 @@ export function ConceptCard({ c, onShow, onCard, code: base }: { c: Concept; onS
               {c.line ? `line ${c.line}` : "code"}
             </button>
           )}
-          <button className="self-center text-muted opacity-0 transition hover:text-accent group-hover:opacity-100" title="Make a review card" onClick={onCard}>
+          {onCard && <button className="self-center text-muted opacity-0 transition hover:text-accent group-hover:opacity-100" title="Make a review card" onClick={onCard}>
             <Layers className="h-4 w-4" />
-          </button>
+          </button>}
           <button
             className={clsx("self-center text-muted transition hover:text-accent", long ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
             title="Open to read" aria-label="Open to read" onClick={() => setOpen(true)}
@@ -69,7 +69,7 @@ export function ConceptCard({ c, onShow, onCard, code: base }: { c: Concept; onS
           onClose={() => setOpen(false)}
           footer={<>
             {c.file && <Button size="sm" variant="ghost" onClick={() => { setOpen(false); onShow(); }}>Show in the code</Button>}
-            <Button size="sm" onClick={() => { setOpen(false); onCard(); }}>Make a review card</Button>
+            {onCard && <Button size="sm" onClick={() => { setOpen(false); onCard(); }}>Make a review card</Button>}
           </>}
         >
           <div className="[&_.read-sm]:!text-[16px] [&_.read-sm]:!leading-[1.65]">{body(false)}</div>

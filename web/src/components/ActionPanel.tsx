@@ -6,7 +6,8 @@ import {
   Bug, Compass, Footprints, GraduationCap, Hammer, ListChecks, MessageCircleQuestion, MessagesSquare, PenLine, Plus, Sparkles, StickyNote, Target, Trash2, X,
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import type { DiffSpec, LensKind, Misconception, Note } from "@core/types";
+import type { DiffSpec, FeatureId, LensKind, Misconception, Note } from "@core/types";
+import { useFeatures } from "@/lib/features";
 import { del, get, post, useJob } from "@/lib/api";
 import type { GuideView } from "@/lib/guide";
 import { useProject } from "@/lib/project";
@@ -76,8 +77,16 @@ export function ActionPanel({
   const [picking, setPicking] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const nav = useNavigate();
-  const tiles = guide ? ACTIVITIES : ACTIVITIES.filter((a) => a.id !== "guide");
-  const [tab, setTab] = useState<Activity>(() => ([...tiles, NOTES].some((a) => a.id === params.get("do")) ? (params.get("do") as Activity) : "lens"));
+  const features = useFeatures();
+  // Lens and guide always; the rest only when switched on (Settings > Features).
+  const tiles = ACTIVITIES.filter((a) => (a.id === "guide" ? !!guide : a.id === "lens" || features.on(a.id as FeatureId)));
+  const notesOn = features.on("notes");
+  // The asked activity is kept as asked: while the settings load, or with its feature off, `shown` falls back
+  // to the lens tile, and it shows once the switch is read.
+  const [tab, setTab] = useState<Activity>(() => ([...ACTIVITIES, NOTES].some((a) => a.id === params.get("do")) ? (params.get("do") as Activity) : "lens"));
+  // A tab whose feature is off (an old ?do= link), or not read yet, falls back to the first tile.
+  const tile = [...tiles, ...(notesOn ? [NOTES] : [])].find((a) => a.id === tab) ?? tiles[0];
+  const shown = tile.id;
   const [kind, setKind] = useState(diff ? "change" : "explain");
   const [question, setQuestion] = useState("");
   /** Extra instruction for how the lens is written, on top of the lens kind or question. */
@@ -106,11 +115,11 @@ export function ActionPanel({
   const base = `/projects/${project.id}`;
   const p = `/p/${project.id}`;
   const noFiles = files.length === 0;
-  const oneFile = ONE_FILE.includes(tab);
+  const oneFile = ONE_FILE.includes(shown);
   const est = useQuery({
     queryKey: ["estimate", project.id, files],
     queryFn: () => post<{ tokens: number; cut: boolean }>(`${base}/estimate`, { files }),
-    enabled: !noFiles && !oneFile && tab !== "guide",
+    enabled: !noFiles && !oneFile && shown !== "guide",
     staleTime: 30_000,
   });
 
@@ -130,18 +139,17 @@ export function ActionPanel({
     job.run(`${base}/quizzes`, weakOnly ? { files: [], weak: true } : { files, diff, count: count ?? undefined }, (j) => nav(`${p}/quiz/${j.resultId}`));
   const one = (path: string, body: object, to: string) => job.run(`${base}/${path}`, body, (j) => nav(`${p}/${to}/${j.resultId}`));
 
-  const tile = [...tiles, NOTES].find((a) => a.id === tab) ?? tiles[0];
   const openWeak = weak.data?.length ?? 0;
 
   return (
     <div className="flex h-full flex-col bg-panel">
-      <div className="grid grid-cols-4 gap-1 border-b border-line p-2">
+      <div className={clsx("grid gap-1 border-b border-line p-2", tiles.length <= 2 ? "grid-cols-2" : tiles.length === 3 ? "grid-cols-3" : "grid-cols-4")}>
         {tiles.map((a) => (
           <button
             key={a.id}
             onClick={() => setTab(a.id)}
             title={a.hint}
-            className={tileClass(tab === a.id, "flex-col gap-0.5 px-1")}
+            className={tileClass(shown === a.id, "flex-col gap-0.5 px-1")}
           >
             <a.icon className="h-4 w-4" />
             {a.label}
@@ -149,20 +157,20 @@ export function ActionPanel({
         ))}
       </div>
       {/* Notes are yours, not something the model makes: a row of its own, apart from the tiles. */}
-      <div className="border-b border-line p-2">
+      {notesOn && <div className="border-b border-line p-2">
         <button
           onClick={() => setTab("notes")}
           title={NOTES.hint}
-          className={tileClass(tab === "notes", "w-full justify-center gap-2 px-2")}
+          className={tileClass(shown === "notes", "w-full justify-center gap-2 px-2")}
         >
           <NOTES.icon className="h-4 w-4" />
           {NOTES.label}
         </button>
-      </div>
+      </div>}
       <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
         <p className="-mb-1 text-xs text-muted">{tile.hint}.</p>
 
-        {!oneFile && tab !== "guide" && (
+        {!oneFile && shown !== "guide" && (
           <section>
             <div className="label flex items-center gap-1">
               <span>Context · {files.length}</span>
@@ -215,7 +223,7 @@ export function ActionPanel({
           </section>
         )}
 
-        {tab === "lens" && (
+        {shown === "lens" && (
           <>
             <section>
               <div className="label">Pick a lens</div>
@@ -305,7 +313,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "quiz" && (
+        {shown === "quiz" && (
           <>
             <section>
               <div className="label">Questions</div>
@@ -327,7 +335,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "teach" && (
+        {shown === "teach" && (
           <>
             <section>
               <div className="label">Explain it to a new teammate</div>
@@ -345,7 +353,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "tutor" && (
+        {shown === "tutor" && (
           <>
             <section>
               <div className="label">Your question</div>
@@ -363,7 +371,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "walk" && (
+        {shown === "walk" && (
           <>
             <p className="text-xs text-muted">The file in reading order, one block at a time. Answer a short check on each block before the next.</p>
             <Button variant="primary" className="w-full" icon={<Footprints className="h-4 w-4" />} disabled={!practiceFile || job.busy} onClick={() => one("walks", { file: practiceFile }, "walk")}>
@@ -372,7 +380,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "practice" && (
+        {shown === "practice" && (
           <>
             <section>
               <div className="label">Concept to practise <span className="normal-case tracking-normal">(optional)</span></div>
@@ -395,7 +403,7 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "hunt" && (
+        {shown === "hunt" && (
           <>
             <section>
               <div className="label">Difficulty</div>
@@ -408,12 +416,12 @@ export function ActionPanel({
           </>
         )}
 
-        {tab === "guide" && guide && (
+        {shown === "guide" && guide && (
           // Files the guide does not cover (Changes' extra context) stay ticked when a refined pick is used.
           <GuidePanel view={guide} diff={diff} onSetFiles={(paths) => setFiles([...paths, ...files.filter((f) => !guide.ctl.files.includes(f))])} />
         )}
 
-        {tab === "notes" && practiceFile && <NotesPanel file={practiceFile} line={focusLine} />}
+        {shown === "notes" && practiceFile && <NotesPanel file={practiceFile} line={focusLine} />}
 
         {job.busy && job.job && <JobProgress kind={job.job.kind} elapsed={job.elapsed} />}
         {job.error && <ErrorNote error={job.error} onClose={job.clearError} />}

@@ -156,6 +156,7 @@ export function Tabs<T extends string>({
       {tabs.map((t) => (
         <button
           key={t.value}
+          data-tab={t.value} aria-pressed={t.value === value}
           onClick={() => onChange(t.value)}
           className={clsx(
             "relative flex h-[35px] shrink-0 items-center gap-1.5 whitespace-nowrap border-r border-line px-3 text-[13px] transition",

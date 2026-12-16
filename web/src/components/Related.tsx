@@ -1,3 +1,5 @@
+import { useFeatures } from "@/lib/features";
+import type { FeatureId } from "@core/types";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -34,7 +36,12 @@ export function RelatedButton({ file }: { file: string }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const items = q.data ?? [];
+  // Only kinds whose feature is on (Settings > Features); lenses and guides always.
+  const features = useFeatures();
+  const KIND_FEATURE: Partial<Record<RelatedItem["kind"], FeatureId>> = {
+    quiz: "quiz", walk: "walk", practice: "practice", hunt: "hunt", teachback: "teach", tutor: "tutor", card: "review", note: "notes",
+  };
+  const items = (q.data ?? []).filter((it) => !KIND_FEATURE[it.kind] || features.on(KIND_FEATURE[it.kind]!));
 
   useDismiss(open, () => setOpen(false), [box, btn]);
 

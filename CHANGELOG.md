@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Lens and guides first**: a new install shows Explore, lenses, guides, Changes and Library, and nothing else.
+  Review cards, quizzes, practice, teach-back, tutor, walk-throughs, bug hunts, paths, Map, Today, Progress and
+  notes are switched on one by one in the new Settings > Features, or all at once with the "Everything" preset.
+  A switch only changes what shows: your data is kept, the API and agent commands keep working, and an old link
+  to a switched-off page says so and links to the switch. If you already have quizzes, cards or other data, the
+  features that hold it stay on after the update. A project opens on Explore when Today is off.
+- **Library is one list**: All lists every lens and guide (plus the kinds of the features you switched on),
+  newest first, with search; each kind keeps its own tab. A Refresh button loads what was added since the page
+  opened, such as a lens your coding agent imported.
+- **Explore's tree has "ticked only"**, as Changes has: the tree cut down to the ticked files.
+- **VS Code follows the switches**: the sidebar and the right-click menu offer only the activities that are on,
+  and the cards skill shows in Settings > Agent skills only with Review on (or while it is installed).
+
 ## 0.13.2 (2026-12-14)
 
 - **Refresh shows what it did**: the model list's refresh says "refreshing…" ("asking Copilot…" on the Copilot

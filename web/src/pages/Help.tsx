@@ -37,12 +37,12 @@ const GROUPS: Group[] = [
         steps: [
           "Open a folder (Projects page). cognitune only reads it. It never changes your files.",
           "Go to Explore. Tick the files you want to understand.",
-          "Pick an activity on the right: Lens to read, Quiz or Teach to test yourself.",
-          "Wrong answers become Weak spots and review cards. Today shows what to do next.",
+          "Pick an activity on the right: Lens to read, or Guide for short notes inside the code.",
+          "Out of the box only lenses and guides are on. Quizzes, review cards, Today, Map, Paths and the rest are in Settings > Features: switch on what you use.",
         ],
         examples: [
           "First visit: Projects > Open a folder > Explore > tick src/queue.ts > Lens > Explain > Make lens.",
-          "Then: Quiz on the same file. Miss a question, and it shows up on Today under Weak spots.",
+          "Then: tick the files of a change in Changes and pick Guide; its notes sit under the lines that matter.",
         ],
         notes: [
           "Each model call takes about 20 to 90 seconds. A bar shows progress; you can keep browsing.",
@@ -133,6 +133,7 @@ const GROUPS: Group[] = [
           "Understand one module: tick only src/queue.ts, Lens > Explain.",
           "Understand how two files connect: tick both, Lens > Data flow.",
           "A folder is ticked in one click; keep the selection small (1 to 5 files) for sharper answers.",
+          "ticked only (above the tree, once something is ticked) cuts the tree down to the ticked files and their folders; click it again for the whole tree.",
         ],
         notes: [
           "Context · 3 means three files are selected. Add lets you pick files from the project or from a context folder (docs, notes, a session folder).",
@@ -317,13 +318,14 @@ const GROUPS: Group[] = [
       {
         id: "library",
         title: "Library: everything you made",
-        what: "One place for every lens, quiz, practice, teach-back, walk, hunt, tutor chat, card, glossary term and note in this project.",
+        what: "One place for everything made in this project. All lists every lens and guide (and the kinds of any features you switched on), newest first.",
         steps: [
-          "Pick a tab. Use Search this tab to filter.",
+          "All is one list; the tabs after it show one kind each. A kind shows only when its feature is on (Settings > Features).",
+          "Search filters whatever is shown. Refresh loads what was added since the page opened, such as a lens your coding agent imported.",
           "Click an item to open it. Items you delete go to an archive and are removed after the keep time.",
           "Glossary is the list of terms the lenses defined, across all lenses.",
         ],
-        examples: ["Looking for the lens you made last week on the scheduler: Library > Lenses > search: scheduler."],
+        examples: ["Looking for the lens you made last week on the scheduler: Library > All > search: scheduler."],
       },
       {
         id: "progress",
@@ -376,8 +378,9 @@ const GROUPS: Group[] = [
       {
         id: "settings",
         title: "Settings",
-        what: "Which model runs, how text looks, and what cognitune keeps.",
+        what: "Which parts of cognitune show, which model runs, how text looks, and what cognitune keeps.",
         steps: [
+          "Features: Explore, lenses, guides, Changes and Library are always on. Switch on Review, Quizzes, Practice, Teach-back, Tutor, Walk-throughs, Bug hunts, Paths, Map, Today, Progress and Notes one by one, or use the presets Lens and guides and Everything. A switch only hides or shows: your data is kept, and turning it back on shows it again.",
           "Planning model (default claude-opus-5-5) plans lenses, quizzes, walks, practice, bug hunts and paths; the model above (default claude-sonnet-5-5) writes them. Plan first can be turned off for one-shot answers.",
           "Model: choose the agent (Auto, Claude Code CLI, Codex CLI, GitHub Copilot CLI, an Anthropic API key, or Demo). Auto uses the first one installed.",
           "Each model field lists what its backend accepts: Codex's own list, the API key's models, Claude Code's aliases, and for Copilot the models Copilot names when asked, grouped by provider. A fetched list is kept, across restarts, until you press refresh. You can still type any name; one outside the list gets a hint. Test (Copilot) sends one tiny request to check a name.",

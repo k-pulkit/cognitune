@@ -391,7 +391,22 @@ export interface Settings {
   "lsp.typescriptCommand": string;
   "lsp.yaml": boolean;
   "lsp.yamlCommand": string;
+  /** Feature switches (src/core/features.ts): presentation only, off by default. */
+  "features.review": boolean;
+  "features.quiz": boolean;
+  "features.practice": boolean;
+  "features.teach": boolean;
+  "features.tutor": boolean;
+  "features.walk": boolean;
+  "features.hunt": boolean;
+  "features.paths": boolean;
+  "features.map": boolean;
+  "features.today": boolean;
+  "features.progress": boolean;
+  "features.notes": boolean;
 }
+
+export type FeatureId = "review" | "quiz" | "practice" | "teach" | "tutor" | "walk" | "hunt" | "paths" | "map" | "today" | "progress" | "notes";
 
 export interface AgentInfo {
   mode: string;

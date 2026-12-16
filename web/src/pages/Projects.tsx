@@ -24,7 +24,7 @@ export function ProjectsPage() {
     mutationFn: (root: string) => post<Project>("/projects", { root }),
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ["projects"] });
-      nav(`/p/${p.id}/today`);
+      nav(`/p/${p.id}`); // Today when it is on, else Explore (ProjectHome)
     },
   });
   const forget = useMutation({

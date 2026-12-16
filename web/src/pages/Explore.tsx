@@ -1,4 +1,6 @@
+import { useFeatures } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckSquare, ExternalLink, FolderPlus, Layers, Square, X } from "lucide-react";
@@ -40,10 +42,11 @@ export function ExplorePage() {
     setSelected([]);
     setParams({}, { replace: true });
   }, [want, wantLine, setOpenFile, setSelected, setParams]);
+  const features = useFeatures();
   const notes = useQuery({
     queryKey: ["notes", project.id, openFile],
     queryFn: () => get<Note[]>(`/projects/${project.id}/notes?file=${encodeURIComponent(openFile!)}`),
-    enabled: !!openFile,
+    enabled: !!openFile && features.on("notes"),
   });
   const noteMarks = useMemo(
     () => (notes.data ?? []).filter((n) => n.line).map((n) => ({ from: n.line!, to: n.line!, cls: "note" })),
@@ -95,6 +98,10 @@ export function ExplorePage() {
   });
 
   const levels = useMemo(() => new Map((progress.data ?? []).map((p) => [p.path, p.level])), [progress.data]);
+  // "Ticked only": the tree keeps the ticked files and the folders above them. Off again once nothing is ticked.
+  const [onlyTicked, setOnlyTicked] = useState(false);
+  const showOnly = onlyTicked && selected.length > 0;
+  const shownTree = useMemo(() => (showOnly && tree.data ? keepTicked(tree.data, new Set(selected)) : tree.data), [showOnly, tree.data, selected]);
   // With nothing ticked, the open file is the context.
   const context = selected.length ? selected : openFile ? [openFile] : [];
   const ticked = openFile ? selected.includes(openFile) : false;
@@ -126,15 +133,25 @@ export function ExplorePage() {
       {selected.length > 0 && (
         <div className="flex items-center gap-2 border-b border-line bg-accent/5 px-3 py-1.5 text-xs">
           <span className="font-medium text-accent">{selected.length} ticked</span>
-          <button className="ml-auto text-muted hover:text-ink" onClick={() => setSelected([])}>clear</button>
+          <button
+            className={clsx("ml-auto rounded px-1.5 text-muted hover:text-ink", showOnly && "bg-accent/12 text-accent")}
+            aria-pressed={showOnly} data-only-ticked
+            title={showOnly ? "Show the whole tree" : "Hide the files you have not ticked"}
+            onClick={() => setOnlyTicked(!showOnly)}
+          >
+            ticked only
+          </button>
+          <button className="text-muted hover:text-ink" onClick={() => setSelected([])}>clear</button>
         </div>
       )}
       <div className="min-h-0 flex-1">
         {tree.isLoading && <div className="p-4"><Spinner /></div>}
         {tree.error && <div className="p-3"><ErrorNote error={(tree.error as Error).message} /></div>}
-        {tree.data && (
+        {shownTree && (
           <FileTree
-            roots={tree.data}
+            key={showOnly ? "ticked" : "all"}
+            openAll={showOnly}
+            roots={shownTree}
             onRefresh={() => {
               void tree.refetch();
               void progress.refetch();
@@ -178,9 +195,11 @@ export function ExplorePage() {
                 <Button size="sm" variant="ghost" icon={<ExternalLink className="h-3.5 w-3.5" />} title="Open this file in the editor, at the clicked line"
                   onClick={() => toEditor({ type: "reveal", path: openFile, line: focusLine ?? undefined })} />
               )}
-              <Button size="sm" variant="ghost" icon={<Layers className="h-3.5 w-3.5" />} title="Make a review card about this file (click a line first to pin it)" onClick={() => setCarding(true)}>
-                Card
-              </Button>
+              {features.on("review") && (
+                <Button size="sm" variant="ghost" icon={<Layers className="h-3.5 w-3.5" />} title="Make a review card about this file (click a line first to pin it)" onClick={() => setCarding(true)}>
+                  Card
+                </Button>
+              )}
             </MoreTools>
             <Button size="sm" variant={ticked ? "primary" : "secondary"} icon={ticked ? <CheckSquare className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />} onClick={() => toggle(openFile)}>
               {ticked ? "In context" : "Add to context"}
@@ -237,4 +256,18 @@ export function ExplorePage() {
       )}
     </>
   );
+}
+
+/** The tree cut down to the ticked files and the folders that hold them. */
+function keepTicked(nodes: TreeNode[], ticked: Set<string>): TreeNode[] {
+  const out: TreeNode[] = [];
+  for (const n of nodes) {
+    if (n.kind === "file") {
+      if (ticked.has(n.path)) out.push(n);
+    } else {
+      const children = keepTicked(n.children ?? [], ticked);
+      if (children.length) out.push({ ...n, children });
+    }
+  }
+  return out;
 }

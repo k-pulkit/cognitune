@@ -1,3 +1,4 @@
+import { useFeatures } from "@/lib/features";
 import { useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -79,6 +80,9 @@ export function LensPage() {
   const [withTicked, setWithTicked] = useState(true);
   const [view, setView] = useState<{ file: string; line?: number; to?: number } | null>(null);
   const [card, setCard] = useState<Partial<Card> | null>(null);
+  const features = useFeatures();
+  const quizOn = features.on("quiz");
+  const reviewOn = features.on("review");
   const [mode, setMode] = useState<"all" | "step">("all");
   const [step, setStep] = useState(0);
   const lens = useQuery({ queryKey: ["lens", project.id, id], queryFn: () => get<LensView>(`/projects/${project.id}/lenses/${id}`) });
@@ -299,7 +303,7 @@ export function LensPage() {
                   c={c}
                   code={codeBase}
                   onShow={() => show(c.file, c.line)}
-                  onCard={() => setCard({ kind: "concept", front: `What is "${c.term}" in this code, and why does it matter?`, back: c.explain, file: c.file ?? l.files[0], source: { lensId: l.id } })}
+                  onCard={reviewOn ? () => setCard({ kind: "concept", front: `What is "${c.term}" in this code, and why does it matter?`, back: c.explain, file: c.file ?? l.files[0], source: { lensId: l.id } }) : undefined}
                 />
               ))}
             </div>
@@ -455,16 +459,16 @@ export function LensPage() {
 
         <section className="mt-16 rounded-md border border-line bg-raised/40 p-6">
           <div className="text-[17px] font-semibold">Did it land?</div>
-          <p className="read mt-1 text-muted">Reading feels like understanding. A quiz on the same files tells you if it is.</p>
+          <p className="read mt-1 text-muted">Reading feels like understanding. {quizOn ? "A quiz on the same files tells you if it is." : "Try explaining it back before you move on."}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button
+            {quizOn && <Button
               variant="primary"
               icon={<ListChecks className="h-4 w-4" />}
               disabled={job.busy}
               onClick={() => job.run(`/projects/${project.id}/quizzes`, { lensId: l.id, files: l.files, diff: l.diff }, (j) => nav(`/p/${project.id}/quiz/${j.resultId}`))}
             >
               Quiz me on this
-            </Button>
+            </Button>}
             <Button
               variant="ghost"
               icon={<Trash2 className="h-4 w-4" />}

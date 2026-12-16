@@ -54,6 +54,18 @@ export const DEFAULT_SETTINGS: Settings = {
   "lsp.typescriptCommand": "",
   "lsp.yaml": true,
   "lsp.yamlCommand": "",
+  "features.review": false,
+  "features.quiz": false,
+  "features.practice": false,
+  "features.teach": false,
+  "features.tutor": false,
+  "features.walk": false,
+  "features.hunt": false,
+  "features.paths": false,
+  "features.map": false,
+  "features.today": false,
+  "features.progress": false,
+  "features.notes": false,
 };
 
 interface Collections {
@@ -137,7 +149,12 @@ export class Store {
   // ---- settings --------------------------------------------------------
 
   settings(): Settings {
-    return { ...DEFAULT_SETTINGS, ...this.read<Partial<Settings>>(join(this.home, "settings.json"), {}) };
+    return { ...DEFAULT_SETTINGS, ...this.rawSettings() };
+  }
+
+  /** settings.json as saved, without the defaults filled in. */
+  rawSettings(): Partial<Settings> {
+    return this.read<Partial<Settings>>(join(this.home, "settings.json"), {});
   }
 
   saveSettings(patch: Partial<Settings>): Settings {

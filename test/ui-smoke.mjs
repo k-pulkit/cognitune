@@ -46,6 +46,13 @@ const shot = async (name) => {
   await page.screenshot({ path: join(shots, `${name}${dark ? "-dark" : ""}.png`) });
 };
 
+// Feature switches: this run uses every page, so turn them all on; the core view is checked at the end, and
+// the switches are put back as they were (the server may be using the real home folder).
+const FEATURE_IDS = ["review", "quiz", "practice", "teach", "tutor", "walk", "hunt", "paths", "map", "today", "progress", "notes"];
+const featuresBefore = Object.fromEntries(Object.entries((await (await page.request.get(`${url}/api/settings`)).json()).settings).filter(([k]) => k.startsWith("features.")));
+const setFeatures = (on) => page.request.put(`${url}/api/settings`, { data: Object.fromEntries(FEATURE_IDS.map((f) => [`features.${f}`, on])) });
+await setFeatures(true);
+
 // Projects
 await page.goto(url);
 // The code toolbars start folded (« shows the rest); these checks use the tools, so open them once.
@@ -199,6 +206,21 @@ await shot("9-changes");
     ok(true, "and shows them all again");
     await page.evaluate((k) => sessionStorage.removeItem(k), `cognitune.changes.${pid}`);
   } else console.log("skip: ticked only (no recent commit with 3 files)");
+}
+// Explore's tree has "ticked only" too: two ticked files and the folders above them.
+{
+  const two = ["src/core/jobs.ts", "src/core/graph.ts"];
+  await page.goto(`${url}/p/${pid}/explore?${two.map((f) => `pick=${encodeURIComponent(`${projects[0].root}/${f}`)}`).join("&")}`);
+  const toggle = page.locator("[data-only-ticked]");
+  await toggle.waitFor();
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-tree-file]").length === 2);
+  const shown = await page.locator("[data-tree-file]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tree-file")).sort());
+  ok(shown.length === 2 && shown[0].endsWith("src/core/graph.ts") && shown[1].endsWith("src/core/jobs.ts"), `explore's "ticked only" shows just the ticked files (${shown.length})`);
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-tree-file]").length > 2);
+  ok(true, "and the whole tree comes back");
+  await page.getByRole("button", { name: "clear" }).click();
 }
 // Guide: notes inside the diff. Take a recent commit small enough to guide, so this also runs on a clean tree.
 {
@@ -774,6 +796,9 @@ await shot("24-text-sizes");
 
 // A lens an agent wrote (cognitune lens import): saved through the API, it opens like any lens, marked as the agent's.
 {
+  // Library is open while the agent imports: Refresh shows the new lens without reloading the page.
+  await page.goto(`${url}/p/${pid}/library`);
+  await page.locator("[data-library-refresh]").waitFor();
   const r = await page.request.post(`${url}/api/projects/${pid}/lenses/import`, { data: { reply: {
     question: "How does clean.ts trim text?", title: "Trimming text", tldr: "Every field is cut to a limit before it is saved.",
     summary: "So one long reply cannot bloat the store.",
@@ -781,6 +806,9 @@ await shot("24-text-sizes");
   } } });
   const lens = await r.json();
   ok(r.ok() && lens.by === "agent", "lens import saves an agent's explanation");
+  ok(!(await page.getByText("Trimming text").count()), "the open library does not show it yet");
+  await page.locator("[data-library-refresh]").click();
+  ok(await page.getByText("Trimming text").first().waitFor({ timeout: 10000 }).then(() => true, () => false), "library's refresh loads the new lens");
   await page.goto(`${url}/p/${pid}/lens/${lens.id}`);
   ok(await page.locator('[data-lens-by="agent"]').waitFor({ timeout: 10000 }).then(() => true, () => false), "an imported lens says it is by your agent");
   ok(await page.getByText("str cuts to a limit").first().isVisible(), "its deep dive shows");
@@ -791,7 +819,7 @@ await shot("24-text-sizes");
 await page.goto(`${url}/settings`);
 const nav = page.locator("[data-settings-nav]");
 await nav.getByRole("button", { name: "Storage" }).waitFor();
-ok((await nav.getByRole("button").count()) === 7, "settings has a bookmark per section");
+ok((await nav.getByRole("button").count()) === 8, "settings has a bookmark per section");
 await nav.getByRole("button", { name: "Storage" }).click();
 await page.waitForTimeout(900);
 ok(await page.locator('[data-settings-section="storage"]').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < 200; }), "a bookmark scrolls its section to the top");
@@ -821,6 +849,45 @@ if (!userSkill.path.startsWith((await import("node:os")).homedir())) {
   await page.locator('[data-skill-path="off"]').waitFor();
   ok(true, "settings takes it off PATH again");
 } else console.log("skip: agent skills (the server uses the real home folder)");
+
+// The core view: with every feature off, only lens and guide pages show; an old link says the feature is off.
+{
+  await setFeatures(false);
+  await page.goto(`${url}/p/${pid}`);
+  await page.waitForURL(/\/explore/);
+  ok(true, "with Today off a project opens on Explore");
+  const navLabels = await page.locator("nav a, aside a").evaluateAll((els) => els.map((e) => e.getAttribute("title") || e.textContent?.trim()).filter(Boolean));
+  const shownPages = ["Today", "Review", "Map", "Paths", "Progress"].filter((n) => navLabels.some((l) => l === n));
+  ok(shownPages.length === 0 && navLabels.includes("Explore") && navLabels.includes("Library"), `the nav shows only the core pages (${shownPages.join(", ") || "none extra"})`);
+  const tiles = await page.locator(".grid button[title]").evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+  ok(!tiles.some((t) => /Quiz|Teach|Tutor|Walk|Practice|Bug hunt/.test(t ?? "")), `Explore offers no switched-off activity (${tiles.join(", ")})`);
+  await page.goto(`${url}/p/${pid}/review`);
+  ok(await page.locator('[data-feature-off="review"]').waitFor({ timeout: 10000 }).then(() => true, () => false), "a link to a switched-off page says it is off");
+  ok(await page.getByRole("link", { name: "Settings > Features" }).isVisible(), "and links to the switch");
+  // Library: All, Lenses and Guides only; an old link to a switched-off tab opens All.
+  await page.goto(`${url}/p/${pid}/library?tab=quizzes`);
+  await page.locator("[data-library-refresh]").waitFor();
+  const libTabs = await page.locator("[data-tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tab")));
+  ok(libTabs.join(",") === "all,lenses,guides", `library shows only the kinds that are on (${libTabs.join(", ")})`);
+  ok((await page.locator('[data-tab][aria-pressed="true"]').getAttribute("data-tab")) === "all", "a link to a switched-off kind opens All");
+  // Settings > Features: the presets set every switch, and saving brings the pages back.
+  await page.goto(`${url}/settings#features`);
+  const card = page.locator("[data-settings-features]");
+  await card.waitFor();
+  await card.locator('[data-feature-preset="all"]').click();
+  ok((await card.locator("input:checked").count()) === FEATURE_IDS.length, "Everything switches every feature on");
+  await card.locator('[data-feature-preset="core"]').click();
+  ok((await card.locator("input:checked").count()) === 0, "Lens and guides switches them all off");
+  await card.locator('[data-feature-switch="quiz"] input').check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  const saved = (await (await page.request.get(`${url}/api/settings`)).json()).settings;
+  ok(saved["features.quiz"] === true && saved["features.review"] === false, "one switch saves on its own");
+  await page.goto(`${url}/p/${pid}/library`);
+  await page.locator("[data-library-refresh]").waitFor();
+  ok(await page.locator('[data-tab="quizzes"]').isVisible(), "and its kind shows in the library");
+  await page.request.put(`${url}/api/settings`, { data: featuresBefore });
+}
 
 await browser.close();
 const real = errors.filter((e) => !/favicon/.test(e));

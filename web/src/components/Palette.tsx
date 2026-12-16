@@ -1,3 +1,5 @@
+import { useFeatures } from "@/lib/features";
+import type { FeatureId } from "@core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
@@ -32,16 +34,20 @@ export function Palette({ pid, root, onClose, openFile }: { pid?: string; root?:
   const list = useRef<HTMLDivElement>(null);
   const tree = useQuery({ queryKey: ["tree-flat", pid], queryFn: () => get<TreeNode[]>(`/projects/${pid}/tree`), enabled: !!pid, staleTime: 60_000 });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => get<Project[]>("/projects") });
+  const features = useFeatures();
 
   const items = useMemo<Item[]>(() => {
     const go = (to: string) => () => nav(to);
     const out: Item[] = [];
     if (pid) {
       const p = `/p/${pid}`;
-      for (const [label, to] of [["Today", "today"], ["Explore", "explore"], ["Changes", "changes"], ["Review cards", "review"], ["Map", "map"], ["Learning paths", "paths"], ["Library", "library"], ["Progress", "progress"]]) {
+      // Pages and activities of a switched-off feature are left out (Settings > Features).
+      const pages: [string, string, FeatureId?][] = [["Today", "today", "today"], ["Explore", "explore"], ["Changes", "changes"], ["Review cards", "review", "review"], ["Map", "map", "map"], ["Learning paths", "paths", "paths"], ["Library", "library"], ["Progress", "progress", "progress"]];
+      for (const [label, to] of pages.filter(([, , f]) => !f || features.on(f))) {
         out.push({ id: `go-${to}`, label, group: "Go to", run: go(`${p}/${to}`) });
       }
-      for (const [label, act] of [["Lens on the open file", "lens"], ["Quiz me on the open file", "quiz"], ["Teach it back", "teach"], ["Ask the tutor", "tutor"], ["Walk through the open file", "walk"], ["Practice on the open file", "practice"], ["Bug hunt in the open file", "hunt"], ["Notes on the open file", "notes"]]) {
+      const acts: [string, string][] = [["Lens on the open file", "lens"], ["Quiz me on the open file", "quiz"], ["Teach it back", "teach"], ["Ask the tutor", "tutor"], ["Walk through the open file", "walk"], ["Practice on the open file", "practice"], ["Bug hunt in the open file", "hunt"], ["Notes on the open file", "notes"]];
+      for (const [label, act] of acts.filter(([, a]) => a === "lens" || features.on(a as FeatureId))) {
         out.push({ id: `do-${act}`, label, group: "Do", run: go(`${p}/explore?do=${act}`) });
       }
       if (tree.data && root) {
@@ -50,9 +56,9 @@ export function Palette({ pid, root, onClose, openFile }: { pid?: string; root?:
     }
     out.push({ id: "go-help", label: "Help (Ctrl H)", group: "Go to", run: go("/help") });
     out.push({ id: "go-settings", label: "Settings", group: "Go to", run: go("/settings") });
-    for (const pr of projects.data ?? []) out.push({ id: `p-${pr.id}`, label: pr.name, hint: pr.root, group: "Projects", run: go(`/p/${pr.id}/today`) });
+    for (const pr of projects.data ?? []) out.push({ id: `p-${pr.id}`, label: pr.name, hint: pr.root, group: "Projects", run: go(`/p/${pr.id}`) });
     return out;
-  }, [pid, root, tree.data, projects.data, nav, openFile]);
+  }, [pid, root, tree.data, projects.data, nav, openFile, features]);
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);

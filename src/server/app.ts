@@ -1,3 +1,4 @@
+import { migrateFeatures } from "../core/features.js";
 import { join } from "node:path";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -24,6 +25,8 @@ export { VERSION };
 
 /** JSON API under /api. The CLI mounts the built web app next to it. */
 export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
+  // First start with feature switches: features that already hold data stay on (design/features.md).
+  migrateFeatures(store);
   const ctx = makeCtx(store, opts);
   const { api, jobs, project, agent, resetAgent, fail, body } = ctx;
   // ---- app -------------------------------------------------------------

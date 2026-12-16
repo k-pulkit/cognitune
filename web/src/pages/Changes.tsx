@@ -72,7 +72,7 @@ export function ChangesPage() {
   const saveKey = `cognitune.changes.${project.id}`;
   const saved = useRef<Saved>(load<Saved>(saveKey, { refs: {} }));
   const refsOf = (repo: string) => saved.current.refs[repo] ?? NEW_REFS;
-  // ?repo=<path>: "Quiz me on uncommitted changes" from VS Code's source control view names the repo.
+  // ?repo=<path>: "Learn from uncommitted changes" from VS Code's source control view names the repo.
   // With &base=&head=&pick=..., a saved guide's own diff and ticked files (see guideHref).
   const [params, setParams] = useSearchParams();
   const wantRepo = params.get("repo");

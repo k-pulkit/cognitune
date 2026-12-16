@@ -71,6 +71,11 @@ Both run the same app with the same data, so progress made in one shows in the o
 
 ## What you do in it
 
+**Out of the box it is lenses and guides**: Explore, Changes and Library, with the rest of what follows switched
+off. Turn on review cards, quizzes, practice, teach-back, tutor, walk-throughs, bug hunts, paths, Map, Today,
+Progress and notes in **Settings > Features**, one by one or all at once. A switch only changes what shows; your
+data is kept either way.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/loop-dark.svg">

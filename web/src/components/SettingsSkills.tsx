@@ -1,3 +1,4 @@
+import { useFeatures } from "@/lib/features";
 import { useState } from "react";
 import clsx from "clsx";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
   const [params] = useSearchParams();
   const pid = params.get("project") ?? undefined;
   const skills = useSkills(pid);
+  const reviewOn = useFeatures().on("review");
   const [open, setOpen] = useState(() => localStorage.getItem(SKILLS_OPEN_KEY));
   const act = useMutation({
     mutationFn: async ({ list, remove }: { list: SkillStatus[]; remove?: boolean }) => {
@@ -39,7 +41,8 @@ export function AgentSkillsCard({ available }: { available: Record<string, boole
   });
   if (!skills.data) return null;
   const { version } = skills.data;
-  const all = skills.data.skills;
+  // The cards skill feeds Review: listed only when Review is on, or while it is installed (so it can be removed).
+  const all = skills.data.skills.filter((s) => s.name !== "cognitune-cards" || reviewOn || s.installed);
   const names = [...new Set(all.map((s) => s.name))];
   const of = (name: string, scope: "user" | "project") => all.find((s) => s.name === name && s.scope === scope);
   const mine = all.filter((s) => s.scope === "user");
