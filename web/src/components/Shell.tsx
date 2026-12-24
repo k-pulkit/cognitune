@@ -7,7 +7,7 @@ import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { sectionFor } from "@/pages/Help";
 import type { AgentInfo, Card, Project } from "@core/types";
 import { get } from "@/lib/api";
-import { useTheme, type ThemePref } from "@/lib/theme";
+import { THEME_CHOICES, THEME_LABEL, useTheme, type ThemePref } from "@/lib/theme";
 import { useZoom } from "@/lib/zoom";
 import { useHistoryNav, useHistoryRecorder } from "@/lib/history";
 import { useSkills } from "@/lib/skills";
@@ -48,7 +48,7 @@ function NavItem({ to, icon, label, end, badge, dot }: { to: string; icon: React
   );
 }
 
-const NEXT: Record<ThemePref, ThemePref> = { system: "light", light: "dark", dark: "system" };
+const nextTheme = (p: ThemePref) => THEME_CHOICES[(THEME_CHOICES.indexOf(p) + 1) % THEME_CHOICES.length];
 
 /** App frame: a slim rail on the left, the page on the right. */
 export function Shell() {
@@ -136,8 +136,8 @@ export function Shell() {
           <Command className="h-3 w-3" /> Ctrl K
         </button>
         <ZoomControl />
-        <button onClick={() => setPref(NEXT[pref])} title={`Theme: ${pref} (click to change)`} className="flex items-center gap-1 px-1.5 hover:bg-raised">
-          <ThemeIcon className="h-3 w-3" /> <span className="capitalize">{pref}</span>
+        <button onClick={() => setPref(nextTheme(pref))} title={`Theme: ${THEME_LABEL[pref]} (click to change)`} className="flex items-center gap-1 px-1.5 hover:bg-raised">
+          <ThemeIcon className="h-3 w-3" /> <span>{THEME_LABEL[pref]}</span>
         </button>
       </footer>
       {palette && (

@@ -161,3 +161,4 @@
 - [2026-12-15 19:05] note: Released 0.14.0 (lens and guides first); release and CI runs green, npm and Marketplace jobs succeeded.
 - [2026-12-15 20:15] note: README pictures retaken from the demo with real model output (defaults first, agent-skill run, features later); released 0.14.1, npm and Marketplace jobs green.
 - [2026-12-15 22:02] note: Released 0.14.2 (npm and Marketplace text) and 0.14.3 (READMEs reorganized, agent-writes-a-guide example, light screenshots, CONTRIBUTING.md).
+- [2026-12-24 16:10] code: Phase 15/Step 1 [build] done: the VS Code panel takes the active theme's UI and syntax colours, live, with a VS Code theme choice; the browser is unchanged; phase review found one bug (a diagram went blank on a theme change), fixed; 263/263 tests, UI smoke 148/148 in light and dark; mode loop.

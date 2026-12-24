@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- In VS Code, the panel now matches your colour theme: background, text, borders, diagrams and the theme's own syntax
+  colours, and it follows when you switch themes. Settings > Appearance > Theme has "VS Code" (the default there),
+  System, Light and Dark. A theme whose file cannot be read (some remote setups, old .tmTheme themes) keeps the
+  built-in code colours. In the browser nothing changes.
+
 ## 0.14.3 (2026-12-15)
 
 - README and Marketplace page reorganized in the same order: what a new install shows, then your coding agent

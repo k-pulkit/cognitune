@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
+import { COLOR_IDS, findTheme, readSyntax, type ThemeEntry } from "./theme";
 
 /**
  * cognitune in VS Code: the same app the `cognitune` CLI serves, shown in a panel.
@@ -367,11 +368,37 @@ function page(origin: string, path: string): string {
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const app = document.getElementById("app");
+  const toApp = (data) => app.contentWindow.postMessage(data, ${JSON.stringify(origin)});
+  // The theme's colours: VS Code sets them as variables on this page and updates them on a theme change.
+  const IDS = ${JSON.stringify(COLOR_IDS)};
+  let sent = "";
+  function sendColors(always) {
+    const css = getComputedStyle(document.documentElement);
+    const colors = {};
+    for (const id of IDS) {
+      const v = css.getPropertyValue("--vscode-" + id).trim();
+      if (v) colors[id] = v;
+    }
+    const has = (c) => document.body.classList.contains(c);
+    const kind = has("vscode-high-contrast-light") ? "hc-light" : has("vscode-high-contrast") ? "hc-dark" : has("vscode-light") ? "light" : "dark";
+    const now = JSON.stringify([kind, colors]);
+    if (!always && now === sent) return;
+    sent = now;
+    toApp({ cognitune: { type: "colors", kind, colors } });
+  }
+  let timer;
+  const watch = new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(sendColors, 30);
+  });
+  watch.observe(document.documentElement, { attributes: true });
+  watch.observe(document.body, { attributes: true });
   window.addEventListener("message", (e) => {
     if (!e.data || !e.data.cognitune) return;
+    if (e.source === app.contentWindow && e.data.cognitune.type === "ready") sendColors(true);
     // From the app (the iframe): pass up to the extension. Anything else came from the extension.
     if (e.source === app.contentWindow) vscode.postMessage(e.data);
-    else if (e.origin.startsWith("vscode-webview:")) app.contentWindow.postMessage(e.data, ${JSON.stringify(origin)});
+    else if (e.origin.startsWith("vscode-webview:")) toApp(e.data);
   });
 </script>
 </body></html>`;
@@ -383,11 +410,28 @@ function sendEditorSettings() {
   void panel?.webview.postMessage({ cognitune: { type: "editor", fontSize } });
 }
 
+/** The active theme's syntax colours, read from its file; null makes the app use its own. */
+function sendSyntax() {
+  if (!panel) return;
+  const get = (section: string, key: string) => vscode.workspace.getConfiguration(section).get<unknown>(key);
+  const chosen = get("workbench", "colorTheme");
+  const preferred = ["preferredDarkColorTheme", "preferredLightColorTheme", "preferredHighContrastColorTheme", "preferredHighContrastLightColorTheme"].map((k) => get("workbench", k));
+  const wanted = (get("window", "autoDetectColorScheme") ? [...preferred, chosen] : [chosen, ...preferred]).filter((n): n is string => typeof n === "string");
+  const entries = vscode.extensions.all.flatMap((e) =>
+    ((e.packageJSON?.contributes?.themes ?? []) as Omit<ThemeEntry, "root">[]).filter((t) => typeof t?.path === "string").map((t) => ({ ...t, root: e.extensionPath })),
+  );
+  const entry = findTheme(entries, wanted, vscode.window.activeColorTheme.kind);
+  const theme = readSyntax(entry, get("editor", "tokenColorCustomizations"));
+  if (!theme) out.appendLine(`no syntax colours for the theme "${wanted[0]}": ${entry ? "its file could not be read" : "it was not found"}; using the built-in ones`);
+  void panel.webview.postMessage({ cognitune: { type: "syntax", theme } });
+}
+
 /** "Open this file at this line", sent by the app's "open in editor" buttons. */
 async function onAppMessage(m: { type?: string; path?: unknown; line?: unknown } | undefined) {
   if (m?.type === "ready") {
     appReady = true;
     sendEditorSettings();
+    sendSyntax();
     return;
   }
   // The app moved to another page: a reload (a restarted server) comes back there, not to the page
@@ -618,6 +662,9 @@ export function activate(ctx: vscode.ExtensionContext) {
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
   ctx.subscriptions.push(out, status);
   ctx.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("editor.fontSize") && sendEditorSettings()));
+  ctx.subscriptions.push(vscode.window.onDidChangeActiveColorTheme(() => sendSyntax()));
+  const THEME_SETTINGS = ["workbench.colorTheme", "workbench.preferredDarkColorTheme", "workbench.preferredLightColorTheme", "window.autoDetectColorScheme", "editor.tokenColorCustomizations"];
+  ctx.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => THEME_SETTINGS.some((s) => e.affectsConfiguration(s)) && sendSyntax()));
   ctx.subscriptions.push(vscode.window.onDidChangeWindowState((w) => w.focused && state.server === "on" && void refreshFeatures()));
 
   const reg = (name: string, fn: (arg?: unknown) => Promise<void>) => ctx.subscriptions.push(vscode.commands.registerCommand(name, fn));

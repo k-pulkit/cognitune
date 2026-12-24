@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import type { BundledLanguage } from "shiki";
-import { CODE_THEMES, shiki } from "@/lib/shiki";
+import { shiki } from "@/lib/shiki";
+import { useCodeThemes } from "@/lib/theme";
 
 /** Plain-text fallback above this size; shiki gets slow on huge files. */
 const MAX_HIGHLIGHT_LINES = 4000;
@@ -41,6 +42,8 @@ export function CodeView({
   /** A line the user clicked is already in view; do not scroll to it. */
   const clicked = useRef<number | null>(null);
 
+  const themes = useCodeThemes();
+
   useEffect(() => {
     let live = true;
     const mark = (local: number) => {
@@ -59,7 +62,7 @@ export function CodeView({
         const language = (ALIAS[lang] ?? lang) as BundledLanguage;
         const out = await s.codeToHtml(text, {
           lang: language in s.bundledLanguages ? language : "text",
-          themes: CODE_THEMES,
+          themes,
           defaultColor: false,
           transformers: [{ line(node, n) { node.properties["data-line"] = n; const c = mark(n); if (c) this.addClassToHast(node, c); } }],
         });
@@ -69,7 +72,7 @@ export function CodeView({
     return () => {
       live = false;
     };
-  }, [text, lang, focusLine, marks, firstLine]);
+  }, [text, lang, focusLine, marks, firstLine, themes]);
 
   useEffect(() => {
     // The highlighter re-renders after a click too, so keep the guard until another line is focused.

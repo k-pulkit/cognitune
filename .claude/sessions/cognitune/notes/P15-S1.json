@@ -1,0 +1,15 @@
+{
+ "step": "P15/S1",
+ "brief": "",
+ "repo": ".",
+ "next_id": 1,
+ "commits": [],
+ "order": [],
+ "notes": [],
+ "route": [],
+ "committed": [],
+ "base": "6be4549",
+ "version": 1,
+ "tests": "263/263 tests, UI smoke 148/148 in light and dark",
+ "summary": "the VS Code panel takes the active theme's UI and syntax colours, live, with a VS Code theme choice; the browser is unchanged; phase review found one bug (a diagram went blank on a theme change), fixed"
+}

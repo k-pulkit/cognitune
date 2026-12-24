@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { GuideNote } from "@core/types";
-import { CODE_THEMES, shiki } from "@/lib/shiki";
+import { shiki } from "@/lib/shiki";
+import { useCodeThemes } from "@/lib/theme";
 import { GuideNoteRow } from "./GuideNote";
 import type { LineRange } from "./AskOnSelect";
 
@@ -82,6 +83,7 @@ interface SideLines {
  */
 function useHighlightedLines(rows: Row[], lang: string): SideLines {
   const [lines, setLines] = useState<SideLines>({ old: new Map(), new: new Map() });
+  const themes = useCodeThemes();
   useEffect(() => {
     const oldSide = rows.filter((r) => r.kind === "ctx" || r.kind === "del");
     const newSide = rows.filter((r) => r.kind === "ctx" || r.kind === "add");
@@ -96,7 +98,7 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
         const side = async (part: Row[], num: (r: Row) => number | undefined) => {
           const out = new Map<number, string>();
           if (!part.length) return out;
-          const html = await s.codeToHtml(part.map((r) => r.text).join("\n"), { lang, themes: CODE_THEMES, defaultColor: false });
+          const html = await s.codeToHtml(part.map((r) => r.text).join("\n"), { lang, themes, defaultColor: false });
           const found = new DOMParser().parseFromString(html, "text/html").querySelectorAll(".line");
           part.forEach((r, i) => {
             const n = num(r);
@@ -111,7 +113,7 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
     return () => {
       live = false;
     };
-  }, [rows, lang]);
+  }, [rows, lang, themes]);
   return lines;
 }
 

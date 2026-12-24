@@ -89,6 +89,20 @@ ok(true, "one-step-at-a-time mode");
 await page.getByRole("button", { name: "All steps" }).click();
 await page.locator(".prose-g svg").first().waitFor({ timeout: 15000 }).catch(() => {});
 ok((await page.locator(".prose-g svg").count()) > 0, "mermaid diagram rendered");
+// A pie chart draws the same SVG twice, so a theme change that keeps the colours must not lose it.
+{
+  const p = await browser.newPage({ colorScheme: "light" });
+  await p.route(/\/api\/.*lenses\//, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/```mermaid\\n[\s\S]*?```/g, '```mermaid\\npie\\n  \\"a\\" : 3\\n  \\"b\\" : 5\\n```') });
+  });
+  await p.goto(page.url());
+  await p.locator(".md-figure svg").first().waitFor();
+  await p.locator('button[title^="Theme:"]').click(); // System to Light: both light here
+  await p.waitForTimeout(800);
+  ok((await p.locator(".md-figure svg").count()) > 0, "a diagram stays when the theme choice changes");
+  await p.close();
+}
 await page.getByRole("button", { name: "open file" }).nth(1).click();
 await page.locator(".code-view .line.hl").first().waitFor();
 ok(true, "a step opens the whole file at its line");
@@ -154,7 +168,8 @@ await page.goto(`${url}/p/${pid}/progress`);
 await page.locator("tbody tr", { hasText: /^src/ }).first().click();
 await page.waitForURL(/[?&]in=src/);
 await page.getByPlaceholder("Search in here").fill("prompts");
-await page.getByText("core/prompts.ts").first().waitFor();
+// "prompts.ts" when src/core is the only touched folder: the drill then goes straight into it.
+await page.locator("tbody tr", { hasText: /prompts\.ts/ }).first().waitFor();
 ok(true, "progress drills into a folder and finds the file");
 await shot("8-progress");
 await page.goto(`${url}/p/${pid}/changes`);

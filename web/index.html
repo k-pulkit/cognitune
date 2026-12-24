@@ -8,9 +8,15 @@
     <script>
       // Set the theme before first paint, so there is no flash.
       try {
-        const t = localStorage.getItem("cognitune.theme") || "system";
-        const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
+        const root = document.documentElement;
+        const old = localStorage.getItem("cognitune.theme") || "system";
+        // Inside VS Code (an iframe) the default is VS Code's own theme: start with its last colours.
+        const inPanel = window.parent !== window;
+        const t = !inPanel ? old : localStorage.getItem("cognitune.theme.panel") || (old === "system" ? "vscode" : old);
+        const last = t === "vscode" && JSON.parse(localStorage.getItem("cognitune.theme.vscode") || "null");
+        if (last) for (const k in last.tokens) root.style.setProperty("--" + k, last.tokens[k]);
+        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        root.classList.toggle("dark", last ? last.dark : dark);
       } catch {}
     </script>
   </head>

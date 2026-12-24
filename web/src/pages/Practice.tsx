@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CodeMirror from "@uiw/react-codemirror";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { languages } from "@codemirror/language-data";
 import { LanguageDescription } from "@codemirror/language";
 import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state";
@@ -19,7 +18,7 @@ import { useCodeIntel } from "@/lib/lsp/useCodeIntel";
 import { fileUri } from "@/lib/lsp/workspace";
 import { del, get, put, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
-import { useIsDark } from "@/lib/theme";
+import { useEditorTheme } from "@/lib/editorTheme";
 import { CodeView } from "@/components/CodeView";
 import { Split } from "@/components/Split";
 import { Badge, Button, Empty, ErrorNote, JobProgress, Spinner, VerdictBadge } from "@/components/ui";
@@ -124,7 +123,7 @@ export function PracticePage() {
   const { project, rel } = useProject();
   const qc = useQueryClient();
   const nav = useNavigate();
-  const dark = useIsDark();
+  const editorTheme = useEditorTheme();
   const job = useJob();
   const pr = useQuery({ queryKey: ["practice", project.id, id], queryFn: () => get<Practice>(`/projects/${project.id}/practice/${id}`) });
   const p = pr.data;
@@ -321,7 +320,7 @@ export function PracticePage() {
             key={cur}
             value={curFile ? texts[cur] ?? curFile.attempt : repoFile.data?.text ?? ""}
             onChange={onChange}
-            theme={dark ? oneDark : "light"}
+            theme={editorTheme}
             extensions={extensions}
             height="100%"
             onCreateEditor={(v) => {

@@ -6,7 +6,7 @@ import { Check, Cpu, History } from "lucide-react";
 import type { AgentInfo, Job, Settings } from "@core/types";
 import { get, put, relTime } from "@/lib/api";
 import { Button, ErrorNote, Segmented } from "@/components/ui";
-import { useReadingFont, useTheme } from "@/lib/theme";
+import { THEME_CHOICES, THEME_LABEL, useReadingFont, useTheme } from "@/lib/theme";
 import { setSize, setZoom, stepZoom, useSizes } from "@/lib/zoom";
 import { LANGUAGES } from "@core/lsp/languages";
 import { StorageCard } from "@/components/SettingsStorage";
@@ -205,7 +205,7 @@ export function SettingsPage() {
         <Section id="appearance">
           <div className="card divide-y divide-line px-5">
             <Field label="Theme">
-              <Segmented value={pref} onChange={setPref} options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+              <Segmented value={pref} onChange={setPref} options={THEME_CHOICES.map((value) => ({ value, label: THEME_LABEL[value] }))} />
             </Field>
             <TextSizes />
             <Field label="Reading font" hint="For lessons, feedback and tutor replies. Buttons and labels stay in the system UI font.">

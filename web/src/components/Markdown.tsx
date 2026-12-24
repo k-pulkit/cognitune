@@ -1,9 +1,10 @@
-import { type CSSProperties, createContext, memo, useContext, useEffect, useId, useMemo, useState } from "react";
+import { type CSSProperties, createContext, memo, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { type CodeRef, linkifyCode, parseCodeHref } from "@/lib/lines";
-import { useIsDark } from "@/lib/theme";
-import { CODE_THEMES, shiki } from "@/lib/shiki";
+import { useCodeThemes, useLook } from "@/lib/theme";
+import { shiki } from "@/lib/shiki";
+import { hex, type Rgb } from "@/lib/vscodeTheme";
 
 const FENCE_ALIAS: Record<string, string> = { sh: "bash", yml: "yaml", ts: "typescript", js: "javascript", py: "python" };
 
@@ -14,6 +15,7 @@ function escapeHtml(s: string) {
 /** A fenced code block in lens/quiz/explainer prose, highlighted the same way as the main file viewer. */
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [html, setHtml] = useState(`<pre><code>${escapeHtml(code)}</code></pre>`);
+  const themes = useCodeThemes();
   useEffect(() => {
     let live = true;
     const language = FENCE_ALIAS[lang] ?? lang;
@@ -21,7 +23,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
       .then(async (s) => {
         const out = await s.codeToHtml(code, {
           lang: language in s.bundledLanguages ? language : "text",
-          themes: CODE_THEMES,
+          themes,
           defaultColor: false,
         });
         if (live) setHtml(out);
@@ -30,21 +32,21 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
     return () => {
       live = false;
     };
-  }, [lang, code]);
+  }, [lang, code, themes]);
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-/** Mermaid colours from the app tokens (index.css), so diagrams match the page in both themes. */
-const LIGHT_VARS = {
-  background: "#fdf6e3", mainBkg: "#eee8d5", primaryColor: "#eee8d5", primaryTextColor: "#586e75", primaryBorderColor: "#268bd2",
-  nodeBorder: "#268bd2", lineColor: "#839496", secondaryColor: "#eee8d5", tertiaryColor: "#eee8d5", textColor: "#586e75",
-  edgeLabelBackground: "#fdf6e3", clusterBkg: "#eee8d5", clusterBorder: "#ddd6c1", fontSize: "14px",
-};
-const DARK_VARS = {
-  background: "#1f1f1f", mainBkg: "#2a2d2e", primaryColor: "#2a2d2e", primaryTextColor: "#cccccc", primaryBorderColor: "#3794ff",
-  nodeBorder: "#3794ff", lineColor: "#9d9d9d", secondaryColor: "#2a2d2e", tertiaryColor: "#2a2d2e", textColor: "#cccccc",
-  edgeLabelBackground: "#1f1f1f", clusterBkg: "#2a2d2e", clusterBorder: "#2b2b2b", fontSize: "14px",
-};
+/** Mermaid colours from the app tokens now on the page, so diagrams match it in every theme. */
+function mermaidVars() {
+  const css = getComputedStyle(document.documentElement);
+  const c = (token: string) => hex(css.getPropertyValue(`--${token}`).trim().split(/\s+/).map(Number) as Rgb);
+  const [bg, raised, ink, muted, accent, line] = ["bg", "raised", "ink", "muted", "accent", "line"].map(c);
+  return {
+    background: bg, mainBkg: raised, primaryColor: raised, primaryTextColor: ink, primaryBorderColor: accent,
+    nodeBorder: accent, lineColor: muted, secondaryColor: raised, tertiaryColor: raised, textColor: ink,
+    edgeLabelBackground: bg, clusterBkg: raised, clusterBorder: line, fontSize: "14px",
+  };
+}
 
 let mermaidPromise: Promise<typeof import("mermaid").default> | null = null;
 const loadMermaid = () => (mermaidPromise ??= import("mermaid").then((m) => m.default));
@@ -52,7 +54,10 @@ const loadMermaid = () => (mermaidPromise ??= import("mermaid").then((m) => m.de
 /** Renders a mermaid block to SVG; shows the source if it does not parse. */
 export function Mermaid({ code }: { code: string }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const dark = useIsDark();
+  const look = useLook();
+  // Text, so only a real change of colours draws again. The page has the new colours before `look` changes.
+  const vars = useMemo(() => JSON.stringify(mermaidVars()), [look]);
+  const draws = useRef(0);
   const [svg, setSvg] = useState("");
   const [bad, setBad] = useState(false);
   useEffect(() => {
@@ -63,11 +68,12 @@ export function Mermaid({ code }: { code: string }) {
         theme: "base",
         securityLevel: "strict",
         fontFamily: "system-ui, -apple-system, Segoe UI, Ubuntu, sans-serif",
-        themeVariables: dark ? DARK_VARS : LIGHT_VARS,
+        themeVariables: JSON.parse(vars),
         flowchart: { useMaxWidth: true, curve: "basis", nodeSpacing: 30, rankSpacing: 40, padding: 8, htmlLabels: true },
       });
       try {
-        const out = await m.render(`m${id}${dark ? "d" : "l"}`, code);
+        // A new id each time: mermaid first removes the element that has it, which would be the diagram on screen.
+        const out = await m.render(`m${id}-${++draws.current}`, code);
         if (live) {
           setSvg(out.svg);
           setBad(false);
@@ -79,7 +85,7 @@ export function Mermaid({ code }: { code: string }) {
     return () => {
       live = false;
     };
-  }, [code, dark, id]);
+  }, [code, vars, id]);
   const [big, setBig] = useState(false);
   useEffect(() => {
     if (!big) return;
