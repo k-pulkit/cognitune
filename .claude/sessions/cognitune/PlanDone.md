@@ -116,3 +116,6 @@ Append-only archive of finished phases.
 - [x] Step 6 [build]: Settings > Features: a switch per feature, with "Lens and guides" and "Everything" presets — why: how users customise. design: design/features.md Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
 - [x] Step 7 [build]: the cards skill is offered only with Review on, and VS Code commands for turned-off features are hidden — why: no dead ends outside the web app. design: design/features.md Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
 - [x] Step 8 [quick]: Help, README, CHANGELOG — why quick: docs only. Outcome 2026-12-15: commit 5e6b3a1; unit 249/249, smoke 154/154.
+
+## Phase 15 — Match VS Code's theme
+- [x] Step 1 [build]: inside VS Code the panel takes the active theme's UI and syntax colours, live, with a "VS Code" theme choice (default there); the browser keeps System, Light and Dark; unreadable themes fall back to the built-in code colours — why: the panel looks foreign beside a custom theme. no tasks: one behavior end to end. Outcome 2026-12-24: 263/263 tests, UI smoke 148/148 in light and dark, commit 62480c8

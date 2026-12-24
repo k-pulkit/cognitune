@@ -1229,3 +1229,42 @@ Status: REVIEW, last batch committed (mode loop; design: design/structured-repli
 - `src/core/agent/codex.ts`: `canEnforceSchemas` from `exec --help`; schema file per call; refused schema → `NativeOutputError`.
 - Real check: Codex lens + light guide on the demo through an argument-logging wrapper: 5/5 calls carried `--output-schema`, 0 refused, 6-note guide.
 - Tests: test/strict.test.ts 7/7; unit suite unchanged otherwise. Bug check (reread): none. Commit 6a4cc0f.
+
+## 2026-12-24 — Phase 15 / Step 1 [build] — Match VS Code's theme
+Repo: .
+Status: REVIEW, approved
+
+### Approach
+The webview page has VS Code's `--vscode-*` variables. Its relay script sends a fixed list of them to the app on
+"ready" and whenever they change. The app maps them to its 15 tokens, with contrast fallbacks, and sets them on <html>.
+The extension reads the active theme's file (with its includes and the user's token overrides) and sends the
+syntax rules; Shiki and the practice editor use them. Nothing arrives in a browser, so nothing changes there.
+
+### Code
+- `extension/src/theme.ts` new (agent): JSONC, includes, overrides, picking the active theme. No `vscode` import.
+- `extension/src/extension.ts` `page()`, `sendEditorSettings()` (agent): send colours and syntax.
+- `web/src/lib/vscodeTheme.ts` new (agent): variables → tokens, contrast.
+- `web/src/lib/theme.ts` (agent): one shared store, the `vscode` choice, `useCodeThemes()`.
+- CodeView, DiffView, Markdown, Practice, Shell, Settings (agent): use it.
+
+### Edge cases
+- opened in a browser → no "VS Code" choice; a stored one falls back to System
+- syntax file is dark while the UI is light (a theme preview) → built-in code colours
+- include loop, missing file, bad JSON → null, fallback
+- transparent or missing colours → blended on the background, or derived from it
+
+### Tests
+- `test/vscodeTheme.test.ts`: mapping, blending, contrast floor, JSONC, include order, overrides, active theme
+- every theme VS Code ships, in a real VS Code; browser keeps the default tokens
+
+### BUILD notes
+- Main symbols: `readSyntax`, `findTheme` (extension/src/theme.ts), `tokensFrom` (web/src/lib/vscodeTheme.ts), `useLook`, `useCodeThemes` (web/src/lib/theme.ts).
+- Checked with the real extension in a throwaway VS Code: 30 themes. Not checked: WSL, SSH, containers.
+- Phase review: a diagram went blank when the theme choice changed but its colours did not (same mermaid id). Fixed, with a smoke check.
+- The smoke test's Progress check also failed on the released code (it wanted `core/prompts.ts`, the page shows `prompts.ts`); loosened.
+
+### Report
+**What you get:** the panel in VS Code looks like the rest of VS Code: UI, diagrams and syntax colours, live. Commit 62480c8.
+**Try it:** reload the window, open cognitune, switch the colour theme. Settings > Appearance > Theme picks System, Light or Dark instead.
+**Know this:** an earlier Light or Dark pick in the panel stays. Unreadable theme files (some remote setups, .tmTheme) keep the built-in code colours. Not tested on WSL, SSH or containers.
+**Read in this order:** `extension/src/theme.ts` → `web/src/lib/vscodeTheme.ts` → `web/src/lib/theme.ts` → their tests

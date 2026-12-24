@@ -1,15 +1,70 @@
 {
  "step": "P15/S1",
- "brief": "",
+ "brief": "The panel's page sends VS Code's theme variables to the app, and the extension sends the syntax rules it reads from the theme's file. The app maps both to its own colours. A browser gets neither, so it keeps the default themes.",
  "repo": ".",
- "next_id": 1,
- "commits": [],
- "order": [],
- "notes": [],
- "route": [],
- "committed": [],
+ "next_id": 3,
+ "commits": [
+  "62480c8"
+ ],
+ "order": [
+  {
+   "file": "extension/src/theme.ts",
+   "why": "finds and reads the theme file"
+  },
+  {
+   "file": "web/src/lib/vscodeTheme.ts",
+   "why": "maps colours, keeps them readable"
+  },
+  {
+   "file": "web/src/lib/theme.ts",
+   "why": "the theme choice and what the page shows"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "file": "web/src/lib/theme.ts",
+   "line": 27,
+   "side": "new",
+   "anchor": "function readPref(): ThemePref {",
+   "title": "The panel has its own key",
+   "weight": "core",
+   "flags": [],
+   "text": "The old key was written even when nobody chose, so its \"system\" is not a choice in the panel. Light and Dark picks are kept.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-24T21:10:49Z",
+   "kind": "decision"
+  },
+  {
+   "id": "n2",
+   "file": "extension/src/theme.ts",
+   "line": 120,
+   "side": "new",
+   "anchor": "}",
+   "title": "Theme file may be unreadable",
+   "weight": "attention",
+   "flags": [],
+   "text": "VS Code has no API for syntax colours. On remote setups the file may be elsewhere; the app then uses its built-in code colours. Not tested there.",
+   "links": [],
+   "stale": false,
+   "at": "2026-12-24T21:10:49Z",
+   "kind": "risk"
+  }
+ ],
+ "route": [
+  "n1",
+  "n2"
+ ],
+ "committed": [
+  "n1",
+  "n2"
+ ],
  "base": "6be4549",
- "version": 1,
  "tests": "263/263 tests, UI smoke 148/148 in light and dark",
- "summary": "the VS Code panel takes the active theme's UI and syntax colours, live, with a VS Code theme choice; the browser is unchanged; phase review found one bug (a diagram went blank on a theme change), fixed"
+ "summary": "the VS Code panel takes the active theme's UI and syntax colours, live, with a VS Code theme choice; the browser is unchanged; phase review found one bug (a diagram went blank on a theme change), fixed",
+ "checks": {
+  "62480c8:1": "What happens to code colours when the theme's file cannot be read?"
+ },
+ "version": 1
 }
