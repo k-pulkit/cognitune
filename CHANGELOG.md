@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 (2026-12-24)
 
 - In VS Code, the panel now matches your colour theme: background, text, borders, diagrams and the theme's own syntax
   colours, and it follows when you switch themes. Settings > Appearance > Theme has "VS Code" (the default there),

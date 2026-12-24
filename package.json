@@ -1,6 +1,6 @@
 {
   "name": "cognitune",
-  "version": "0.14.3",
+  "version": "0.15.0",
   "description": "Understand any codebase: lenses that explain code through one question, guides that leave notes between the lines, written by you or your coding agent. Quizzes, practice and spaced review when you want them.",
   "license": "MIT",
   "type": "module",
