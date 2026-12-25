@@ -172,3 +172,4 @@
 - [2026-12-24 23:17] decision: (user) tapping Alt twice opens a search bar in the centre: a question to the same running agent, answered with short cards that point at code and at each other; for exploring, never saved, not a guide.
 - [2026-12-24 23:24] decision: (user) answers have an In pane / In code switch: in code, each card sits under the lines it is about, in Explore and in the diff.
 - [2026-12-24 23:36] code: Phase 16/Steps 1-5 [build] done: names, hover, where used, the Alt helper, Alt twice, answers in pane or in code; phase review found five bugs, fixed; 290/290 tests; mode loop.
+- [2026-12-24 23:54] note: 0.16.0 released: npm, VS Code Marketplace and GitHub.
