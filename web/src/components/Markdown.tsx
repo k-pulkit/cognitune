@@ -148,13 +148,30 @@ const BASE: Components = {
   a: function Link({ href, children: c }) {
     const code = useContext(CodeClick);
     const target = code && parseCodeHref(href);
-    if (target) return <CodeLink target={target} open={code!.open}>{c}</CodeLink>;
+    if (target) return <CodeLink target={target} open={code!.open} title={code!.title?.(target)}>{c}</CodeLink>;
     const onLineClick = useContext(LineClick);
     const ref = onLineClick && /^codeline:(\d+)-(\d+)$/.exec(href ?? "");
     if (ref) return <button type="button" className="codeline" onClick={() => onLineClick(Number(ref[1]), Number(ref[2]))}>{c}</button>;
-    return <a href={href} target="_blank" rel="noreferrer">{c}</a>;
+    return <WebLink href={href}>{c}</WebLink>;
   },
+  img: Picture,
 };
+
+/**
+ * A picture is a link, never loaded by itself: text a model wrote after reading a hostile file could otherwise
+ * send what it read to any server inside the image address.
+ */
+function Picture({ src, alt }: { src?: string; alt?: string }) {
+  if (src && /^data:image\//i.test(src)) return <img src={src} alt={alt ?? ""} />;
+  return <WebLink href={src}>{alt || src || "image"}</WebLink>;
+}
+
+/** Docs from libraries and model text are not ours: only web, mail and in-page links open. */
+function WebLink({ href, children: c }: { href?: string; children: React.ReactNode }) {
+  const scheme = /^\s*([a-z][a-z0-9+.-]*):/i.exec(href ?? "")?.[1].toLowerCase();
+  if (scheme && !["http", "https", "mailto"].includes(scheme)) return <>{c}</>;
+  return <a href={href} target="_blank" rel="noreferrer">{c}</a>;
+}
 
 const keepUrl = (url: string) => url;
 
@@ -170,13 +187,15 @@ export interface CodeLinks {
   /** `current` is this block's own file (a lens step or concept): bare lines stay on it. */
   step?: boolean;
   open: (ref: CodeRef, e: React.MouseEvent) => void;
+  /** The tooltip of a link; default: its file and lines. */
+  title?: (ref: CodeRef) => string | undefined;
 }
 const CodeClick = createContext<CodeLinks | undefined>(undefined);
 
-function CodeLink({ target, open, children: c }: { target: CodeRef; open: CodeLinks["open"]; children: React.ReactNode }) {
+function CodeLink({ target, open, title, children: c }: { target: CodeRef; open: CodeLinks["open"]; title?: string; children: React.ReactNode }) {
   const at = target.from === target.to ? `line ${target.from}` : `lines ${target.from}-${target.to}`;
   return (
-    <button type="button" className="codeline" title={`${target.file}, ${at}`} onClick={(e) => open(target, e)}>
+    <button type="button" className="codeline" title={title ?? `${target.file}, ${at}`} onClick={(e) => open(target, e)}>
       {c}
     </button>
   );
@@ -220,9 +239,10 @@ const INLINE: Components = {
   a: function InlineLink({ href, children: c }) {
     const code = useContext(CodeClick);
     const target = code && parseCodeHref(href);
-    if (target) return <CodeLink target={target} open={code!.open}>{c}</CodeLink>;
-    return <a href={href} target="_blank" rel="noreferrer">{c}</a>;
+    if (target) return <CodeLink target={target} open={code!.open} title={code!.title?.(target)}>{c}</CodeLink>;
+    return <WebLink href={href}>{c}</WebLink>;
   },
+  img: Picture,
 };
 
 /**

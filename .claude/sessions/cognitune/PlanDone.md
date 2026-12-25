@@ -119,3 +119,22 @@ Append-only archive of finished phases.
 
 ## Phase 15 — Match VS Code's theme
 - [x] Step 1 [build]: inside VS Code the panel takes the active theme's UI and syntax colours, live, with a "VS Code" theme choice (default there); the browser keeps System, Light and Dark; unreadable themes fall back to the built-in code colours — why: the panel looks foreign beside a custom theme. no tasks: one behavior end to end. Outcome 2026-12-24: 263/263 tests, UI smoke 148/148 in light and dark, commit 62480c8
+
+## Phase 16 — Reading help in Explore and Changes
+- [x] Step 1 [build]: click or select a name and every use in the file is highlighted with a count and next/previous, on both sides of a diff — why: the first thing a reader misses from VS Code design: [reading-help](design/reading-help.md) Outcome 2026-12-24: 290/290 tests, released in 0.16.0.
+  - [x] 1.1 find the name at a click or selection, and every whole-word use
+  - [x] 1.2 highlight them and show the count strip, kept through redraws
+- [x] Step 2 [build]: hover shows the type and docs from the language server, in Explore and on a diff's current side — why: reading without opening the definition design: [reading-help](design/reading-help.md) Outcome 2026-12-24: 290/290 tests, released in 0.16.0.
+  - [x] 2.1 open the read file in the shared language server connection
+  - [x] 2.2 hover card, and the install button when the server is missing
+- [x] Step 3 [build]: "where used" lists every use in the project and jumps to it; go to definition — why: follow code across files design: [reading-help](design/reading-help.md) Outcome 2026-12-24: 290/290 tests, released in 0.16.0.
+  - [x] 3.1 uses from the language server, with a whole-word text search as fallback
+  - [x] 3.2 list and definition, jumping in Explore and Changes
+- [x] Step 4 [build]: Alt on a hovered name starts the agent helper: a warm session with the agent from Settings (Claude, Codex, Copilot, API) streams a short explanation into the card; nothing runs before Alt — why: meaning, not only types, fast enough to use while reading design: [reading-help](design/reading-help.md) Outcome 2026-12-24: 290/290 tests, released in 0.16.0.
+  - [x] 4.1 warm sessions per agent, one per project, closed when idle, with a cache
+  - [x] 4.2 the answer streams into the card, with follow-up questions
+  - [x] 4.3 Settings: a preference order of agents for normal use and one for the helper, which moves on when an agent fails
+  - [x] 4.4 short notes on nearby lines with an answer, gone when the card closes
+- [x] Step 5 [build]: Alt twice opens a search bar in the centre; the same agent answers a question about the project with cards that link to code and to each other — why: exploring by asking, without making a lens or a guide design: [reading-help](design/reading-help.md) Outcome 2026-12-24: 290/290 tests, released in 0.16.0.
+  - [x] 5.1 answers in the pane or in the code, in Explore and in the diff
+  - [x] 5.2 questions from Changes come with the diff

@@ -13,6 +13,8 @@ import { shortPath } from "@/lib/path";
 import { ActionPanel } from "@/components/ActionPanel";
 import { CardDialog } from "@/components/CardDialog";
 import { NotedCode } from "@/components/NotedCode";
+import { useCodeAnswers } from "@/lib/codeAnswers";
+import { CodeNames } from "@/components/CodeNames";
 import { GuideAskLayer } from "@/components/AskOnSelect";
 import { GuideControls, GuideStaleLine, GuideFocus, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
@@ -177,6 +179,7 @@ export function ExplorePage() {
     [noteMarks, barKey],
   );
   const codeBox = useRef<HTMLDivElement>(null);
+  const answers = useCodeAnswers(openFile);
   const center = (
     <div className="flex h-full flex-col">
       {openFile ? (
@@ -213,13 +216,14 @@ export function ExplorePage() {
               <GuideLinks.Provider value={guideLinks}><GuideFocus.Provider value={{ id: guide.current, set: guide.setCurrent }}>
               <NotedCode
                 text={file.data.text} lang={file.data.lang} focusLine={focusLine} marks={marks} onLineClick={(n) => setOpenFile(openFile, n)}
-                notes={guide.notesIn(openFile)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
+                notes={guide.notesIn(openFile)} answers={answers} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
                 onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy}
               />
               </GuideFocus.Provider></GuideLinks.Provider>
             )}
             {file.data?.truncated && <div className="p-3 text-xs text-warn">File cut at 400 KB.</div>}
           </div>
+          <CodeNames root={codeBox} file={openFile} text={file.data?.text} onGo={setOpenFile} />
         </>
       ) : (
         <Empty icon={<Compass className="h-6 w-6" />} title="Pick a file to read">

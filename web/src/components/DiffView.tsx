@@ -1,8 +1,10 @@
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, isValidElement, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { GuideNote } from "@core/types";
 import { shiki } from "@/lib/shiki";
 import { useCodeThemes } from "@/lib/theme";
+import type { CodeAnswer } from "@/lib/codeAnswers";
+import { CodeAnswerRow } from "./CodeAnswerRow";
 import { GuideNoteRow } from "./GuideNote";
 import type { LineRange } from "./AskOnSelect";
 
@@ -122,7 +124,9 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
  * `fullPatch` is the same diff with the whole file as context: it gives the colours, and with
  * `whole` it is what is shown.
  */
-export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle, bars, onAsk, askBusy, focus }: {
+export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text", notes, flash, onJump, isFolded, onToggle, bars, onAsk, askBusy, focus, answers }: {
+  /** The helper's answers, under their lines of the new side. */
+  answers?: CodeAnswer[];
   /** A line (new side) a code link went to: scrolled to and marked once it is drawn; `n` is new per click. */
   focus?: { line: number; n: number };
   patch: string; fullPatch?: string; whole?: boolean; mode: "split" | "unified"; lang?: string;
@@ -184,6 +188,7 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
     ];
   };
   const cards = (list: GuideNote[]) => list.map((n) => <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} onAsk={onAsk && ((q) => onAsk(n, q))} askBusy={askBusy} />);
+  const saidAt = (r: Row | undefined) => (r && r.kind !== "del" && r.kind !== "hunk" ? (answers ?? []).filter((a) => a.line === r.right).map((a) => <CodeAnswerRow key={a.id} answer={a} />) : []);
   const barred = (r: Row) => !!bars?.some((b) => {
     const n = b.side === "old" ? (r.kind !== "add" ? r.left : undefined) : (r.kind !== "del" ? r.right : undefined);
     return n !== undefined && n >= b.from && n <= b.to;
@@ -206,6 +211,7 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
                 <span className={TEXT}>{rowText(r)}</span>
               </div>
               {cards(notesAt(r))}
+              {saidAt(r)}
             </Fragment>
           ),
         )}
@@ -214,7 +220,7 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
   }
 
   // In a pair, a context row is the same row on both sides: take its notes once.
-  const pairNotes = (p: Pair) => cards(p.left && p.left === p.right ? notesAt(p.left) : [...notesAt(p.left), ...notesAt(p.right)]);
+  const pairNotes = (p: Pair) => [...cards(p.left && p.left === p.right ? notesAt(p.left) : [...notesAt(p.left), ...notesAt(p.right)]), ...saidAt(p.right)];
   return <SplitDiff rows={splitRows(rows)} text={rowText} under={pairNotes} barred={barred} />;
 }
 
@@ -278,7 +284,7 @@ function SplitDiff({ rows, text, under, barred }: { rows: Pair[]; text: (r: Row)
             [
               cell(s.left, 0, `${i}l`), cell(s.right, 1, `${i}r`),
               // Above the divider (z-10), on the panel colour, so the note reads as one block across both sides.
-              ...under(s).map((n, k) => <div key={`${i}n${k}`} className="relative z-20 col-span-2 bg-panel">{n}</div>),
+              ...under(s).map((n, k) => <div key={`${i}n${isValidElement(n) ? n.key : k}`} className="relative z-20 col-span-2 bg-panel">{n}</div>),
             ]
           ),
         )}

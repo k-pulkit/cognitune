@@ -79,6 +79,7 @@ Features** until you want it, so the first thing you meet is a short list, not a
 | | |
 |---|---|
 | **Guide** | Short notes from the model under the lines that matter, inside the code: in Explore as you read a file, and inside the diff in Changes. Pick Light, Standard or Thorough, steer it in your own words, and start from a 3-5 line brief. Step from note to note with ← and →. Select lines and **Ask about these lines**. Notes move with the code, and **Update** asks the model only about what changed. |
+| **Reading help** | Click a name to light up its uses, list them across the project or go to its definition; rest on it for its type and docs. Press **Alt** and your agent explains it on the spot, with short notes on nearby lines. Press **Alt twice** to ask about the whole project, or about the change you are reviewing, and get cards that open the code. **In pane** keeps answers in their own card; **In code** puts each one under the lines it is about. In Explore and in Changes; nothing is saved, and no agent runs before the first Alt. |
 | **Lens** | Pick files, pick a question: *Explain*, *Data flow*, *Failure modes*, *Trace a run*, *History*, or your own. You get a lesson where every step shows its own lines of code. Ask a follow-up and the answer joins the same lens. |
 | **Changes** | A split diff of two git refs, or of your uncommitted work, with a guide's notes inside it. Good before you merge code you did not write. |
 | **Library** | Everything you made in one list, newest first, plus a tab per kind. Topic shelves that **Organize** fills for you, **Code changed** for what is out of date, and **Refresh** for what your agent just added. Beside any open file, **Related** lists what you made for it. |
@@ -94,6 +95,25 @@ Features** until you want it, so the first thing you meet is a short list, not a
   <br>
   <sub><b>Changes.</b> A guide reads your uncommitted change with you, note by note.</sub>
 </p>
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Alt twice in Explore: a bar in the middle of the window answers What happens to a job that keeps failing, with numbered cards that show their code and link to each other" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-cards.png"></td>
+    <td width="50%"><img alt="Alt twice in Changes, with In code on: a question about an uncommitted change, and a part of the answer under its lines in the diff" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-in-code.png"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Alt twice.</b> Ask about the project. The answer is cards with their code, linked to each other.</sub></td>
+    <td><sub><b>In code.</b> Ask about the change in front of you: each part of the answer sits under its own lines.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="Alt on inFlight in queue.ts: its type from the language server, a short explanation from the agent, and notes on three other lines" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/explain-name.png"></td>
+    <td width="50%"><img alt="A clicked name: every use of take in queue.ts is highlighted, and the list below shows its uses across the project" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/name-uses.png"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Alt on a name.</b> Its type, then your agent's explanation and notes on nearby lines.</sub></td>
+    <td><sub><b>Click a name.</b> Its uses light up, with a list across the project.</sub></td>
+  </tr>
+</table>
 
 <table>
   <tr>

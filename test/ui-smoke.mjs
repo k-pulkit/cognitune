@@ -172,6 +172,95 @@ await page.getByPlaceholder("Search in here").fill("prompts");
 await page.locator("tbody tr", { hasText: /prompts\.ts/ }).first().waitFor();
 ok(true, "progress drills into a folder and finds the file");
 await shot("8-progress");
+// Reading help: a name's uses, the agent on Alt (the fake one), and the ask bar on Alt twice.
+{
+  const root = (await (await page.request.get(`${url}/api/projects`)).json()).find((p) => p.id === pid).root;
+  await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(`${root}/src/core/helper.ts`)}`);
+  const word = async (w, n = 0) => {
+    const at = () => page.evaluate(([w, n]) => {
+      let k = 0;
+      for (const row of document.querySelectorAll("[data-line]")) {
+        const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+          const i = t.data.search(new RegExp(`\\b${w}\\b`));
+          if (i < 0 || k++ < n) continue;
+          const r = document.createRange();
+          r.setStart(t, i);
+          r.setEnd(t, i + w.length);
+          row.scrollIntoView({ block: "center" });
+          const b = r.getBoundingClientRect();
+          return [b.x + b.width / 2, b.y + b.height / 2];
+        }
+      }
+      return null;
+    }, [w, n]);
+    await page.waitForFunction((w) => [...document.querySelectorAll("[data-line]")].some((e) => e.textContent.includes(w)), w);
+    await page.waitForTimeout(600);
+    await at();
+    await page.waitForTimeout(150);
+    return at();
+  };
+  let p = await word("MAX_TURNS");
+  await page.mouse.click(...p);
+  await page.locator("[data-name-strip]").waitFor();
+  const count = await page.locator("[data-name-count]").textContent();
+  ok(/^1 of 2 here$/.test(count), `clicking a name counts its uses (${count})`);
+  ok((await page.evaluate(() => (CSS.highlights.get("name-use")?.size ?? 0) + (CSS.highlights.get("name-now")?.size ?? 0))) === 2, "and lights them up");
+  await page.getByRole("button", { name: "Where used" }).click();
+  await page.locator("[data-name-uses] button.font-mono").first().waitFor();
+  ok((await page.locator("[data-name-uses] button.font-mono").count()) >= 2, "Where used lists them by text without a language server");
+  await page.keyboard.press("Escape");
+  ok((await page.locator("[data-name-strip]").count()) === 0, "Escape clears the name");
+  p = await word("MAX_TURNS");
+  await page.mouse.move(p[0], p[1], { steps: 3 });
+  await page.waitForTimeout(500);
+  ok((await page.locator("[data-name-card]").count()) === 0, "without a server, resting on a name shows nothing");
+  await page.keyboard.press("Alt");
+  await page.locator("[data-name-help] input").waitFor();
+  ok(/Fake help/.test(await page.locator("[data-name-help]").textContent()), "Alt asks the agent");
+  ok((await page.locator("[data-line-note]").count()) === 1, "its note sits on the next line");
+  await shot("reading-help");
+  await page.keyboard.press("Escape");
+  ok((await page.locator("[data-name-card], [data-line-note]").count()) === 0, "Escape clears the card and the note");
+  await page.mouse.move(5, 5);
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.up("Alt");
+  await page.keyboard.press("Alt");
+  await page.waitForTimeout(100);
+  ok((await page.locator("[data-ask-bar]").count()) === 0, "Alt with another key is not a tap");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Alt");
+  await page.keyboard.press("Alt");
+  const bar = page.locator("[data-ask-bar]");
+  await bar.locator("input").fill("where does it start?");
+  await page.keyboard.press("Enter");
+  await bar.locator("[data-ask-card]").nth(1).waitFor();
+  ok((await bar.locator("[data-ask-card]").count()) === 2, "Alt twice opens the ask bar; the answer is cards");
+  await bar.getByRole("button", { name: "card 2" }).first().click();
+  ok(/accent/.test(await bar.locator('[data-ask-card="0:2"]').getAttribute("class")), "a card links to another card");
+  await shot("ask-bar");
+  await bar.locator('[data-ask-card="0:1"] button[title="Open in the code"]').click();
+  await page.locator('[data-ask-bar="corner"]').waitFor();
+  ok(true, "opening a card's code moves the bar to the corner");
+  await page.keyboard.press("Escape");
+  ok((await bar.count()) === 0, "Escape closes the bar");
+  // The same answers inside the code, then back.
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await bar.locator('[data-answers-where] button', { hasText: "In code" }).click();
+  const inCode = page.locator('[data-code-answer="ask:1"]');
+  await inCode.waitFor();
+  ok(/It leads to/.test(await inCode.textContent()), "In code puts a card under its lines");
+  await inCode.getByRole("button", { name: "Next card" }).click();
+  await page.locator('[data-code-answer="ask:2"]').waitFor();
+  ok(true, "its arrows go to the next card's code");
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  ok((await page.locator("[data-code-answer]").count()) === 0, "closing the bar takes the cards out of the code");
+  await page.evaluate(() => localStorage.setItem("cognitune.answersInCode", "0"));
+}
+
 await page.goto(`${url}/p/${pid}/changes`);
 await page.getByText(/files$/).first().waitFor();
 ok(true, "changes page loads");

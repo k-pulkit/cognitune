@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import type { Server } from "node:http";
 import { createApi } from "./server/app.js";
 import { attachLsp, stopAllLsp } from "./server/lsp.js";
+import { stopHelpers } from "./server/routes/helper.js";
 import { Store } from "./core/store.js";
 import { COMMANDS_HELP, runCommand } from "./commands.js";
 import { writeLauncher } from "./core/skills.js";
@@ -106,6 +107,7 @@ const app = new Hono();
 app.post("/api/shutdown", (c) => {
   if (c.req.header("x-cognitune") !== "shutdown") return c.json({ error: "missing x-cognitune header" }, 400);
   stopAllLsp();
+  stopHelpers();
   setTimeout(() => process.exit(0), 100);
   return c.json({ ok: true });
 });

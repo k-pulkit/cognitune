@@ -17,6 +17,7 @@ import { cardsRoutes } from "./routes/cards.js";
 import { guidesRoutes } from "./routes/guides.js";
 import { activitiesRoutes } from "./routes/activities.js";
 import { orientationRoutes } from "./routes/orientation.js";
+import { helperRoutes } from "./routes/helper.js";
 import { skillsRoutes } from "./routes/skills.js";
 import { makeCtx } from "./routes/ctx.js";
 
@@ -129,5 +130,6 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   guidesRoutes(ctx);
   orientationRoutes(ctx);
   skillsRoutes(ctx);
+  helperRoutes(ctx);
   return api;
 }

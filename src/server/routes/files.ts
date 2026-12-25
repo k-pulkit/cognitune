@@ -1,5 +1,6 @@
 import type { DiffSpec } from "../../core/types.js";
 import { projectNames } from "../../core/nameIndex.js";
+import { textUses, withText } from "../../core/uses.js";
 import { lspRoutes } from "../lsp.js";
 import { Workspace } from "../../core/workspace.js";
 
@@ -25,6 +26,13 @@ export function filesRoutes(ctx: RouteCtx): void {
       }
     });
     return c.json(projectNames(ws, exclude));
+  });
+  // Where a name is written: a whole-word search, or the text of the places a language server gave.
+  api.get("/projects/:pid/uses", (c) => c.json(textUses(new Workspace(project(c)), c.req.query("name") ?? "", c.req.query("from") || undefined)));
+  api.post("/projects/:pid/uses", async (c) => {
+    const { at } = await body<{ at?: { path?: unknown; line?: unknown; col?: unknown }[] }>(c);
+    const places = (Array.isArray(at) ? at : []).slice(0, 5000).flatMap((a) => (typeof a?.path === "string" ? [{ path: a.path, line: Number(a.line), col: Number(a.col) }] : []));
+    return c.json(withText(new Workspace(project(c)), places));
   });
   api.get("/projects/:pid/repos", (c) => c.json(new Workspace(project(c)).repos()));
   api.get("/projects/:pid/refs", (c) => c.json(new Workspace(project(c)).refs(c.req.query("repo") || undefined)));

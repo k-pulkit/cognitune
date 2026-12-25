@@ -50,6 +50,18 @@ In the panel, **open in editor** on any file jumps to it here at that line.
   - `cognitune · Lens 23s`: a job running, with a timer.
   - `🎓 cognitune`: ready. Click to open.
 
+### Reading help in the panel
+
+In Explore and in Changes, click a name to light up its uses and list them across the project, and rest
+on it for its type and docs. Press **Alt** on a name and your agent explains it in place. Press **Alt
+twice**, or **Ask** in the status bar, to ask about the project or the change you are reviewing.
+Answers stay in a card, or with **In code** sit under the lines they are about. Nothing is saved, and no
+agent runs before you ask.
+
+![Asking about an uncommitted change: each part of the answer sits under its lines in the diff](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-in-code.png)
+
+![Alt on a name: its type, then the agent's short explanation with notes on other lines](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/explain-name.png)
+
 ## Your coding agent writes into it
 
 **Agent skills** in the sidebar installs skills for Claude Code, Codex and Copilot. Ask your agent

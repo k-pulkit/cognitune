@@ -2,7 +2,7 @@ import { useFeatures } from "@/lib/features";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BarChart3, BookOpen, HelpCircle, Command, Compass, FolderGit2, GitCompare, Home, Layers, Map as MapIcon, Monitor, Moon, Route, Settings, Sun, Sunrise } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, BookOpen, HelpCircle, Command, Compass, FolderGit2, GitCompare, Home, Layers, Map as MapIcon, Monitor, Moon, Route, Settings, Sparkles, Sun, Sunrise } from "lucide-react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { sectionFor } from "@/pages/Help";
 import type { AgentInfo, Card, Project } from "@core/types";
@@ -13,6 +13,7 @@ import { useHistoryNav, useHistoryRecorder } from "@/lib/history";
 import { useSkills } from "@/lib/skills";
 import { Palette, ShortcutHelp } from "./Palette";
 import { JobsStatus } from "./Activity";
+import { openAsk } from "@/lib/reading";
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -135,6 +136,7 @@ export function Shell() {
         >
           <Command className="h-3 w-3" /> Ctrl K
         </button>
+        {pid && <button onClick={openAsk} title="Ask your agent about this project (press Alt twice)" className="flex items-center gap-1 px-1.5 hover:bg-raised"><Sparkles className="h-3 w-3" /> Ask</button>}
         <ZoomControl />
         <button onClick={() => setPref(nextTheme(pref))} title={`Theme: ${THEME_LABEL[pref]} (click to change)`} className="flex items-center gap-1 px-1.5 hover:bg-raised">
           <ThemeIcon className="h-3 w-3" /> <span>{THEME_LABEL[pref]}</span>

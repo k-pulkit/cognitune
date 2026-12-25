@@ -1,5 +1,7 @@
 import { Fragment, type ComponentProps, useMemo } from "react";
 import type { GuideNote } from "@core/types";
+import type { CodeAnswer } from "@/lib/codeAnswers";
+import { CodeAnswerRow } from "./CodeAnswerRow";
 import { CodeView } from "./CodeView";
 import { GuideNoteRow } from "./GuideNote";
 
@@ -10,7 +12,9 @@ type CodeProps = Omit<ComponentProps<typeof CodeView>, "firstLine" | "className"
  * HTML, so the file is cut after each line that has a note and the notes sit between the pieces.
  * Each piece is highlighted on its own: a comment that spans a cut loses its colour after it.
  */
-export function NotedCode({ notes, flash, onJump, isFolded, onToggle, onAsk, askBusy, ...code }: CodeProps & {
+export function NotedCode({ notes, flash, onJump, isFolded, onToggle, onAsk, askBusy, answers, ...code }: CodeProps & {
+  /** The helper's answers, under their lines. */
+  answers?: CodeAnswer[];
   notes?: GuideNote[];
   flash?: { id: string; n: number };
   onJump?: (id: string) => void;
@@ -30,15 +34,17 @@ export function NotedCode({ notes, flash, onJump, isFolded, onToggle, onAsk, ask
     for (const n of notes ?? []) {
       if (n.side === "new" && n.line >= 1 && n.line <= lines.length) byLine.set(n.line, [...(byLine.get(n.line) ?? []), n]);
     }
-    const out: { from: number; text: string; after: GuideNote[] }[] = [];
+    const said = new Map<number, CodeAnswer[]>();
+    for (const a of answers ?? []) if (a.line >= 1 && a.line <= lines.length) said.set(a.line, [...(said.get(a.line) ?? []), a]);
+    const out: { from: number; text: string; after: GuideNote[]; said: CodeAnswer[] }[] = [];
     let from = 1;
-    for (const line of [...byLine.keys()].sort((a, b) => a - b)) {
-      out.push({ from, text: lines.slice(from - 1, line).join("\n"), after: byLine.get(line)! });
+    for (const line of [...new Set([...byLine.keys(), ...said.keys()])].sort((a, b) => a - b)) {
+      out.push({ from, text: lines.slice(from - 1, line).join("\n"), after: byLine.get(line) ?? [], said: said.get(line) ?? [] });
       from = line + 1;
     }
-    if (from <= lines.length || !out.length) out.push({ from, text: lines.slice(from - 1).join("\n"), after: [] });
+    if (from <= lines.length || !out.length) out.push({ from, text: lines.slice(from - 1).join("\n"), after: [], said: [] });
     return out;
-  }, [notes, lines]);
+  }, [notes, answers, lines]);
 
   if (pieces.length === 1) return <CodeView {...code} />;
   return (
@@ -50,6 +56,7 @@ export function NotedCode({ notes, flash, onJump, isFolded, onToggle, onAsk, ask
           {p.after.map((n) => (
             <GuideNoteRow key={n.id} note={n} folded={isFolded?.(n) ?? false} flash={flash?.id === n.id ? flash.n : undefined} onToggle={onToggle && (() => onToggle(n))} onJump={onJump} onAsk={onAsk && ((q) => onAsk(n, q))} askBusy={askBusy} />
           ))}
+          {p.said.map((a) => <CodeAnswerRow key={a.id} answer={a} />)}
         </Fragment>
       ))}
     </div>

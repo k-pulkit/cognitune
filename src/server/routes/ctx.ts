@@ -1,10 +1,10 @@
 import { Hono, type Context } from "hono";
-import { makeAgent, type Agent } from "../../core/agent/index.js";
+import { makeAgent } from "../../core/agent/index.js";
 import { Jobs } from "../../core/jobs.js";
 import { Learn } from "../../core/services.js";
 import { prune } from "../../core/storage.js";
 import { type Collection, type Store } from "../../core/store.js";
-import type { AgentInfo, Graph, Job, JobKind, Project } from "../../core/types.js";
+import type { Graph, Job, JobKind, Project } from "../../core/types.js";
 import { Workspace } from "../../core/workspace.js";
 import { notFound, UserError } from "../../core/errors.js";
 
@@ -51,10 +51,15 @@ export function makeCtx(store: Store, opts: { pruneEveryMs?: number } = {}) {
   };
   const hubs = (p: Project) => graphOf(p).nodes.filter((n) => n.fanIn > 0).sort((a, b) => b.fanIn - a.fanIn).map((n) => n.path);
   const offline = () => new Learn(store, { name: "none", complete: async () => "" });
-  let current: { agent: Agent | null; info: AgentInfo } | null = null;
+  let current: ReturnType<typeof makeAgent> | null = null;
+  /** Run when the model settings change (a running helper must not keep the old model). */
+  const onAgentReset: (() => void)[] = [];
   const agent = () => (current ??= makeAgent(store.settings()));
   /** After a settings change: the next call picks the adapter again. */
-  const resetAgent = () => { current = null; };
+  const resetAgent = () => {
+    current = null;
+    for (const f of onAgentReset) f();
+  };
 
   const fail = (c: Context, status: 400 | 404 | 503, error: string) => c.json({ error }, status);
 
@@ -111,7 +116,7 @@ export function makeCtx(store: Store, opts: { pruneEveryMs?: number } = {}) {
     });
     api.delete(`/projects/:pid/${name}/:id`, (c) => c.json({ ok: store.archive(project(c).id, col, c.req.param("id")) }));
   };
-  return { api, store, jobs, resetAgent, project, startJob, agent, offline, fail, body, filesLabel, clip, titleOf, crud, graphOf, hubs };
+  return { api, store, jobs, resetAgent, onAgentReset, project, startJob, agent, offline, fail, body, filesLabel, clip, titleOf, crud, graphOf, hubs };
 }
 
 export type RouteCtx = ReturnType<typeof makeCtx>;

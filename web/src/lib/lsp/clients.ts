@@ -34,6 +34,8 @@ export class Connection {
   constructor(private readonly url: string) {
     let ws!: AppWorkspace;
     this.client = new LSPClient({
+      // The default 3 s is short for the first answer on a big project, and for "find references".
+      timeout: 20_000,
       workspace: (c) => (ws = new AppWorkspace(c)),
       sanitizeHTML: (html) => DOMPurify.sanitize(html),
     });

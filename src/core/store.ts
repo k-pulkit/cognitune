@@ -27,6 +27,9 @@ import { UserError } from "./errors.js";
 
 export const DEFAULT_SETTINGS: Settings = {
   "agent.mode": "auto",
+  "agent.order": "claude,codex,copilot,sdk",
+  "helper.order": "",
+  "helper.idleMin": 5,
   "agent.model": "claude-sonnet-5-5",
   "agent.planModel": "claude-opus-5-5",
   "generate.plan": true,

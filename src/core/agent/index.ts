@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { BACKEND_SETTINGS, type AgentInfo, type ModelProvider, type Settings } from "../types.js";
+import { BACKEND_SETTINGS, providerOrder, type AgentInfo, type ModelProvider, type Settings } from "../types.js";
 import { ClaudeCliAgent } from "./claude.js";
 import { CodexCliAgent } from "./codex.js";
 import { CopilotCliAgent } from "./copilot.js";
@@ -47,6 +47,10 @@ function hasCommand(cmd: string): boolean {
 }
 
 export type Provider = ModelProvider;
+export interface HelperChoice {
+  id: Provider | "fake";
+  label: string;
+}
 
 /** One backend's command, writer and planner from settings; `model` (a Test call) writes alone, with no planner. */
 function backend(id: Provider, s: Settings, model?: string) {
@@ -71,7 +75,7 @@ function models(id: Provider, s: Settings): string {
   return `model ${b.model || (id === "sdk" ? "default" : "CLI default")}${b.plan ? `, plans with ${b.plan}` : ""}`;
 }
 
-/** What each provider needs, in the order `auto` tries them. */
+/** What each provider needs. */
 function providers(s: Settings, timeoutMs: number) {
   return [
     {
@@ -111,19 +115,24 @@ function providers(s: Settings, timeoutMs: number) {
 
 /**
  * Pick the adapter from settings. CLIs use their own saved login, so cognitune never asks for or
- * stores a key. `auto` tries Claude Code, then Codex, then Copilot, then ANTHROPIC_API_KEY.
+ * stores a key. `auto` takes the first one found, in the order set in settings. `helpers` are the
+ * providers the reading helper may use, best first: its own order when one is set.
  */
-export function makeAgent(s: Settings): { agent: Agent | null; info: AgentInfo } {
+export function makeAgent(s: Settings): { agent: Agent | null; info: AgentInfo; helpers: HelperChoice[] } {
   const mode = process.env.COGNITUNE_AGENT || s["agent.mode"];
   const timeoutMs = s["agent.timeoutSec"] * 1000;
-  const all = providers(s, timeoutMs);
+  const order = providerOrder(s["agent.order"]);
+  const all = providers(s, timeoutMs).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const available = Object.fromEntries(all.map((p) => [p.id, p.available()]));
   if (mode === "fake") {
-    return { agent: new FakeAgent(), info: { mode, name: "fake", ready: true, detail: "Canned answers for tests and demos.", available } };
+    return { helpers: [{ id: "fake", label: "fake" }], agent: new FakeAgent(), info: { mode, name: "fake", ready: true, detail: "Canned answers for tests and demos.", available } };
   }
   const pick = mode === "auto" ? all.find((p) => available[p.id]) : all.find((p) => p.id === mode && available[p.id]);
-  if (pick) return { agent: pick.make(), info: { mode, name: pick.label, ready: true, detail: pick.detail, available } };
+  const found = all.filter((p) => available[p.id]);
+  const own = s["helper.order"] ? providerOrder(s["helper.order"]) : null;
+  const helpers = (own ? found.sort((a, b) => own.indexOf(a.id) - own.indexOf(b.id)) : mode === "auto" ? found : pick ? [pick] : []).map(({ id, label }) => ({ id, label }));
+  if (pick) return { helpers, agent: pick.make(), info: { mode, name: pick.label, ready: true, detail: pick.detail, available } };
   const wanted = all.find((p) => p.id === mode);
   const detail = wanted ? wanted.missing : "No model found. Install Claude Code, Codex or Copilot CLI, or set ANTHROPIC_API_KEY, then restart.";
-  return { agent: null, info: { mode, name: "none", ready: false, detail, available } };
+  return { helpers, agent: null, info: { mode, name: "none", ready: false, detail, available } };
 }

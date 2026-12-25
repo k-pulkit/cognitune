@@ -1268,3 +1268,16 @@ syntax rules; Shiki and the practice editor use them. Nothing arrives in a brows
 **Try it:** reload the window, open cognitune, switch the colour theme. Settings > Appearance > Theme picks System, Light or Dark instead.
 **Know this:** an earlier Light or Dark pick in the panel stays. Unreadable theme files (some remote setups, .tmTheme) keep the built-in code colours. Not tested on WSL, SSH or containers.
 **Read in this order:** `extension/src/theme.ts` → `web/src/lib/vscodeTheme.ts` → `web/src/lib/theme.ts` → their tests
+
+# 2026-12-24
+## Phase 16 / Steps 1-5 [build] — Reading help in Explore and Changes
+Repo: .
+Status: done (mode loop). How it works: [design/reading-help.md](design/reading-help.md).
+
+### BUILD notes
+- Main symbols: `usesIn` (web/src/lib/codeNames.ts), `CodeNames` (web/src/components/CodeNames.tsx), `AskBar`, `useCodeAnswers` (web/src/lib/codeAnswers.ts), `Helper` (src/core/helper.ts), `startLive` (src/core/agent/live.ts).
+- Checked live with Copilot and Codex, and with the TypeScript language server. Claude starts with the right flags, but its answers are untested: the CLI login had expired.
+- Copilot asks permission even for searches in a folder from --add-dir, so its requests are answered by path.
+- Phase review, fixed: pictures in model text loaded by themselves; closing the helper mid-answer started the next agent; a failed Claude turn passed as an answer; Escape in the corner bar; a slow Alt+arrow counted as a tap.
+- Left: the POST routes check no Origin, so a page that knows a project id could start a question (it cannot read the answer).
+- Not checked: the Alt key inside the VS Code panel. The status bar's Ask button does the same as Alt twice.

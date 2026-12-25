@@ -4,6 +4,7 @@ import { Button } from "@/components/ui";
 import { ReviseToast } from "@/components/Revise";
 import { SelectionBox, SelectionButton } from "@/components/SelectionPopover";
 import { useSelectionPopover } from "@/lib/useSelectionPopover";
+import { numbersOf } from "@/lib/codeNames";
 import type { GuideView } from "@/lib/guide";
 
 /** Lines of one file on one side of a diff (plain files are always "new"). */
@@ -15,16 +16,6 @@ export interface LineRange {
 
 /** At most this many lines in one question (the server refuses more). */
 export const ASK_MAX_LINES = 80;
-
-/** The old and new line numbers of a code line element (a CodeView line, or a diff row or cell). */
-function numbersOf(el: HTMLElement): { old?: number; new?: number } {
-  if (el.dataset.line !== undefined) {
-    const view = el.closest<HTMLElement>("[data-first-line]");
-    return { new: Number(el.dataset.line) + Number(view?.dataset.firstLine ?? 1) - 1 };
-  }
-  const num = (v?: string) => (v ? Number(v) : undefined);
-  return { old: num(el.dataset.old), new: num(el.dataset.new) };
-}
 
 /** Whether the range holds some of the element's text (not just touches its edge, as a triple click's end does). */
 function holdsText(r: Range, el: HTMLElement): boolean {

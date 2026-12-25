@@ -1,0 +1,96 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { Store } from "../src/core/store.js";
+import { createApi } from "../src/server/app.js";
+import { cardOf, linkCards, splitCards } from "../web/src/lib/askCards.js";
+import { splitHelp } from "../web/src/lib/helpNotes.js";
+import { isName, wordAt, wordsIn } from "../web/src/lib/codeNames.js";
+
+process.env.COGNITUNE_AGENT = "fake";
+
+describe("names in code", () => {
+  it("finds the name around an offset, its end included", () => {
+    expect(wordAt("  const total = a;", 10)).toEqual({ name: "total", col: 8 });
+    expect(wordAt("  const total = a;", 13)).toEqual({ name: "total", col: 8 });
+    expect(wordAt("a = 10;", 5)).toBeNull();
+    expect(wordAt("$el.größe", 5)).toEqual({ name: "größe", col: 4 });
+  });
+  it("matches whole words only", () => {
+    expect(wordsIn("tokens + this.tokens + tokensLeft", "tokens")).toEqual([0, 14]);
+    expect(isName("take")).toBe(true);
+    expect(isName("take()")).toBe(false);
+  });
+});
+
+describe("the helper's notes on other lines", () => {
+  const text = "It caps the refill.\n@12 grows here\n@15: checked here\n@13 itself\n@80 too far\n@999 no such line";
+  it("takes them out of the answer, near the name only", () => {
+    expect(splitHelp(text, 13, 200, true)).toEqual({ text: "It caps the refill.", notes: [{ line: 12, text: "grows here" }, { line: 15, text: "checked here" }] });
+  });
+  it("waits for a note that is still being written", () => {
+    expect(splitHelp("Yes.\n@1", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
+    expect(splitHelp("Yes.\n@12 grows he", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
+  });
+  it("keeps at most 4", () => {
+    expect(splitHelp([1, 2, 3, 4, 5, 6].map((n) => `@${n} x`).join("\n"), 9, 20, true).notes).toHaveLength(4);
+  });
+});
+
+describe("cards in an answer about the project", () => {
+  const full = "It starts in [1].\n## 1. The entry\n`src/server.ts:4-9`\nCalls [2].\n## The bucket\nsrc/bucket.ts:11\nTakes one.\n## Why\nNo code here.";
+  it("reads titles, places and text", () => {
+    expect(splitCards(full)).toEqual({ intro: "It starts in [1].", cards: [
+      { title: "The entry", path: "src/server.ts", from: 4, to: 9, text: "Calls [2]." },
+      { title: "The bucket", path: "src/bucket.ts", from: 11, to: 11, text: "Takes one." },
+      { title: "Why", text: "No code here." },
+    ] });
+  });
+  it("is safe on every prefix of an answer", () => {
+    for (let i = 0; i <= full.length; i++) expect(splitCards(full.slice(0, i)).intro).not.toMatch(/\n#/);
+  });
+  it("links [n] to a card that exists, and leaves code and links alone", () => {
+    const out = linkCards("see [2], a[9] and [1](http://x)", 2);
+    expect(out).toContain("a[9] and [1](http://x)");
+    expect(cardOf(decodeURIComponent(/code:([^@]+)@/.exec(out)![1]))).toBe(2);
+  });
+});
+
+describe("uses and helper routes", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "cognitune-uses-")));
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "src/a.ts"), "import { take } from './b';\ntake(taken);\n");
+  writeFileSync(join(root, "src/b.ts"), "export const take = 1;\n");
+  writeFileSync(join(root, "README.md"), "take it\n");
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const api = createApi(new Store(mkdtempSync(join(tmpdir(), "cognitune-home-"))));
+  const json = { "content-type": "application/json" };
+  const project = async () => (await (await api.request("/projects", { method: "POST", headers: json, body: JSON.stringify({ root }) })).json()).id as string;
+  const post = (path: string, b: unknown) => api.request(path, { method: "POST", headers: json, body: JSON.stringify(b) });
+
+  it("lists every place a word stands in code, the open file first", async () => {
+    const pid = await project();
+    const r = await (await api.request(`/projects/${pid}/uses?name=take&from=${encodeURIComponent(join(root, "src/b.ts"))}`)).json();
+    expect(r.uses.map((u: { path: string; line: number; col: number }) => [u.path.slice(root.length + 1), u.line, u.col])).toEqual([["src/b.ts", 1, 13], ["src/a.ts", 1, 9], ["src/a.ts", 2, 0]]);
+    expect((await api.request(`/projects/${pid}/uses?name=${encodeURIComponent("a|b")}`)).status).toBe(400);
+  });
+
+  it("adds the text to a server's places and leaves out files beyond the project", async () => {
+    const pid = await project();
+    const r = await (await post(`/projects/${pid}/uses`, { at: [{ path: join(root, "src/a.ts"), line: 2, col: 0 }, { path: "/etc/hosts", line: 1, col: 0 }] })).json();
+    expect(r.uses).toEqual([{ path: join(root, "src/a.ts"), line: 2, col: 0, text: "take(taken);" }]);
+  });
+
+  it("streams the helper's answer as JSON lines", async () => {
+    const pid = await project();
+    const r = await post(`/projects/${pid}/helper`, { file: join(root, "src/a.ts"), name: "take", line: 2 });
+    const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    expect(lines[0]).toEqual({ by: "fake" });
+    expect(lines.map((l) => l.text ?? "").join("")).toBe("Fake help 1: `take` holds a value used on this line.\n@3 A fake note on the next line.");
+    expect(lines.at(-1)).toEqual({ done: true });
+    expect((await post(`/projects/${pid}/helper`, { file: "/etc/hosts", name: "x", line: 1 })).status).toBeGreaterThanOrEqual(400);
+    expect((await post(`/projects/${pid}/helper`, { file: join(root, "src/a.ts"), name: "take", line: 0 })).status).toBe(400);
+  });
+});

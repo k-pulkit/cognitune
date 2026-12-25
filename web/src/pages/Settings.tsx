@@ -12,6 +12,7 @@ import { LANGUAGES } from "@core/lsp/languages";
 import { StorageCard } from "@/components/SettingsStorage";
 import { AgentSkillsCard } from "@/components/SettingsSkills";
 import { Section, SectionNav } from "@/components/SettingsNav";
+import { AgentOrder } from "@/components/AgentOrder";
 import { BackendSettings } from "@/components/SettingsModels";
 
 interface Resp {
@@ -21,7 +22,7 @@ interface Resp {
 }
 
 const PROVIDERS: { id: Settings["agent.mode"]; label: string; text: string }[] = [
-  { id: "auto", label: "Auto", text: "Claude Code, then Codex, then Copilot, then API key." },
+  { id: "auto", label: "Auto", text: "The first one found, in the order below." },
   { id: "claude", label: "Claude Code CLI", text: "claude -p with read-only tools. Default." },
   { id: "codex", label: "Codex CLI", text: "codex exec in the read-only sandbox." },
   { id: "copilot", label: "GitHub Copilot CLI", text: "copilot -p with only the read tool." },
@@ -180,6 +181,20 @@ export function SettingsPage() {
                   );
                 })}
               </div>
+            </Field>
+            {draft["agent.mode"] === "auto" && (
+              <Field label="Order for Auto" hint="Lenses, guides, quizzes and replies use the first of these that is found.">
+                <AgentOrder name="agent" value={draft["agent.order"]} onChange={(v) => set("agent.order", v)} available={agent.available ?? {}} />
+              </Field>
+            )}
+            <Field label="Reading helper" hint="Explains a name in the code when you rest on it and press Alt. It keeps an agent running while you use it. If one fails, the next in the order answers.">
+              <div className="w-full space-y-2">
+                <Segmented value={draft["helper.order"] ? "own" : "same"} onChange={(v) => set("helper.order", v === "own" ? draft["agent.order"] : "")} options={[{ value: "same", label: "Same as above" }, { value: "own", label: "Its own order" }]} />
+                {draft["helper.order"] && <AgentOrder name="helper" value={draft["helper.order"]} onChange={(v) => set("helper.order", v)} available={agent.available ?? {}} />}
+              </div>
+            </Field>
+            <Field label="Stop the helper after" hint="Minutes without a question. Letting go of Alt does not stop it, so the next answer is quick.">
+              <input type="number" min={1} max={120} className="input w-32" data-helper-idle value={draft["helper.idleMin"]} onChange={(e) => set("helper.idleMin", Number(e.target.value))} />
             </Field>
           </div>
           <div className="mb-2 mt-6 text-xs font-medium uppercase tracking-wide text-muted">Each backend</div>

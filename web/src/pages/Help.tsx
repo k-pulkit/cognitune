@@ -70,6 +70,9 @@ const GROUPS: Group[] = [
           "Alt + ← / → : back and forward through pages and the files opened on them",
           "Ctrl/Cmd + = / - / 0 : zoom in, out, back to 100%",
           "? : shortcut list",
+          "Alt, resting on a name in the code : your agent explains it",
+          "Alt twice : ask your agent about the project",
+          "F12 / Shift + F12, on a name you clicked : its definition / where it is used",
           "[ and ] : fold or show the left and right panes",
           "Space : Review, show the answer",
           "1 2 3 4 : Review, rate again / hard / good / easy",
@@ -138,6 +141,25 @@ const GROUPS: Group[] = [
         notes: [
           "Context · 3 means three files are selected. Add lets you pick files from the project or from a context folder (docs, notes, a session folder).",
           "[ and ] fold the side panes to give the code more room.",
+        ],
+      },
+      {
+        id: "reading",
+        title: "Reading help: names, uses and your agent",
+        what: "Follow a name through the code, in Explore and in Changes.",
+        steps: [
+          "Click or select a name: every use in the code shown lights up. The strip below counts them and steps through them.",
+          "Where used lists every use in the project. Definition (or Ctrl/Cmd + click) goes to where the name is made.",
+          "Rest on a name to see its type and docs.",
+          "Press Alt on it: your agent explains it in a few sentences and may leave short notes on nearby lines. Ask more in the card. Escape clears it all.",
+          "Press Alt twice, anywhere in the project: a bar opens for any question about the code. The answer comes as cards that open their code and point at each other. In Changes the agent also gets the diff, so you can ask what a change does.",
+          "In pane or In code, on any answer: keep it in its own card, or put each part under the lines it is about.",
+        ],
+        notes: [
+          "Types, definitions and exact uses need the language server for Python, TypeScript or YAML: one click installs it. Without it, Where used searches the text.",
+          "In Changes these answers are for the current version of a file, so they work when To is the working tree.",
+          "No agent runs before the first Alt. It then stays ready until it has been unused for a few minutes. Settings > Model sets that time, and which agent answers.",
+          "Nothing here is saved. To keep an explanation, make a Lens or a Guide.",
         ],
       },
       {

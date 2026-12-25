@@ -351,6 +351,12 @@ export interface FileProgress {
 
 export interface Settings {
   "agent.mode": "auto" | ModelProvider | "fake";
+  /** The order Auto tries the providers in, first found wins: ids joined with commas. */
+  "agent.order": string;
+  /** The same for the reading helper (Alt on a name); empty = whatever everything else uses. */
+  "helper.order": string;
+  /** Minutes the helper's agent stays running after its last answer. */
+  "helper.idleMin": number;
   "agent.model": string;
   /** Model that plans content before "agent.model" writes it (Claude CLI and API key). Empty = same as the writer. */
   "agent.planModel": string;
@@ -404,6 +410,14 @@ export interface Settings {
   "features.today": boolean;
   "features.progress": boolean;
   "features.notes": boolean;
+}
+
+/** One place a name is written. `line` from 1, `col` from 0. */
+export interface NameUse {
+  path: string;
+  line: number;
+  col: number;
+  text: string;
 }
 
 export type FeatureId = "review" | "quiz" | "practice" | "teach" | "tutor" | "walk" | "hunt" | "paths" | "map" | "today" | "progress" | "notes";
@@ -741,6 +755,11 @@ export interface SkillsRead { version: string; skills: SkillStatus[]; path?: Pat
 
 /** A backend whose models Settings can list. */
 export const MODEL_PROVIDERS = ["claude", "codex", "copilot", "sdk"] as const;
+/** A preference order from settings: the ids it names, then any it leaves out, so a new provider is never lost. */
+export function providerOrder(text: string): ModelProvider[] {
+  const named = text.split(",").map((x) => x.trim()).filter((x): x is ModelProvider => (MODEL_PROVIDERS as readonly string[]).includes(x));
+  return [...new Set([...named, ...MODEL_PROVIDERS])];
+}
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
 
 /** Settings keys whose value is text. */

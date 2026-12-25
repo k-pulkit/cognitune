@@ -12,6 +12,7 @@ import { Shell } from "./components/Shell";
 import { Empty, Button } from "./components/ui";
 import { EmbedBridge } from "./lib/embed";
 import { reportError, reportUncaught } from "./lib/report";
+import { AskBar } from "@/components/AskBar";
 import { ProjectProvider } from "./lib/project";
 import { Gate, ProjectHome } from "./components/Gate";
 import { ProjectsPage } from "./pages/Projects";
@@ -55,6 +56,7 @@ function ProjectRoute() {
   return (
     <ProjectProvider key={pid} pid={pid} fallback={<NotFound />}>
       <Outlet />
+      <AskBar />
     </ProjectProvider>
   );
 }

@@ -163,3 +163,12 @@
 - [2026-12-15 22:02] note: Released 0.14.2 (npm and Marketplace text) and 0.14.3 (READMEs reorganized, agent-writes-a-guide example, light screenshots, CONTRIBUTING.md).
 - [2026-12-24 16:10] code: Phase 15/Step 1 [build] done: the VS Code panel takes the active theme's UI and syntax colours, live, with a VS Code theme choice; the browser is unchanged; phase review found one bug (a diagram went blank on a theme change), fixed; 263/263 tests, UI smoke 148/148 in light and dark; mode loop.
 - [2026-12-24 18:40] note: 0.15.0 released (user's word): the panel matches the VS Code theme; live on npm and the Marketplace.
+- [2026-12-24 23:01] plan: (user) Phase 16 approved: reading help in Explore and Changes, 4 steps (highlight, hover, where used, a hint from the agent in Settings).
+- [2026-12-24 23:02] decision: (user) hints come from a running agent session, not one `-p` call per question, and from any agent, not only Copilot.
+- [2026-12-24 23:03] decision: (user) hover shows language server info by default; the agent helper is off until Alt is pressed.
+- [2026-12-24 23:06] decision: (user) Settings gets a preference order of agents, one for normal use and one for the hover helper.
+- [2026-12-24 23:09] decision: (user) the helper's agent stays running after Alt is released and stops after an idle time (a setting, 5 minutes by default).
+- [2026-12-24 23:10] decision: (user) an Alt answer may also place short notes on other lines, like a guide but on demand and close by: at most 4, within 40 lines, never saved.
+- [2026-12-24 23:17] decision: (user) tapping Alt twice opens a search bar in the centre: a question to the same running agent, answered with short cards that point at code and at each other; for exploring, never saved, not a guide.
+- [2026-12-24 23:24] decision: (user) answers have an In pane / In code switch: in code, each card sits under the lines it is about, in Explore and in the diff.
+- [2026-12-24 23:36] code: Phase 16/Steps 1-5 [build] done: names, hover, where used, the Alt helper, Alt twice, answers in pane or in code; phase review found five bugs, fixed; 290/290 tests; mode loop.

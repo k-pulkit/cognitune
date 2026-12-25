@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, GitCompare } from "lucide-react";
-import type { DiffFile, DiffSpec, GitRepo } from "@core/types";
+import type { DiffFile, DiffSpec, FileContent, GitRepo } from "@core/types";
 import { get } from "@/lib/api";
 import { langOf } from "@/lib/path";
 import { load, save, useProject } from "@/lib/project";
@@ -11,6 +11,8 @@ import { useReportFile, useRestoreFile } from "@/lib/history";
 import { ActionPanel } from "@/components/ActionPanel";
 import { Combobox, type ComboOption } from "@/components/Combobox";
 import { DiffView } from "@/components/DiffView";
+import { useCodeAnswers } from "@/lib/codeAnswers";
+import { CodeNames } from "@/components/CodeNames";
 import { GuideAskLayer } from "@/components/AskOnSelect";
 import { GuideControls, GuideStaleLine, GuideFocus, GuideLinks, NoteCount, useGuideCodeLinks } from "@/components/GuideNote";
 import { useGuideView } from "@/lib/guide";
@@ -67,7 +69,7 @@ function firstChange(patch: string): number | undefined {
 
 /** A change between two refs (or the working tree): read the diff, then lens or quiz the change itself. */
 export function ChangesPage() {
-  const { project, rel } = useProject();
+  const { project, rel, setOpenFile } = useProject();
   const repos = useQuery({ queryKey: ["repos", project.id, project.contexts], queryFn: () => get<GitRepo[]>(`/projects/${project.id}/repos`) });
   const saveKey = `cognitune.changes.${project.id}`;
   const saved = useRef<Saved>(load<Saved>(saveKey, { refs: {} }));
@@ -194,6 +196,19 @@ export function ChangesPage() {
   const guide = useGuideView(ready ? guideFiles : [], spec, diff.dataUpdatedAt, openAt, pin);
   const guideLinks = useGuideCodeLinks(guide);
   const codeBox = useRef<HTMLDivElement>(null);
+  // Line numbers in an answer are of the files as they are now.
+  const answers = useCodeAnswers(spec.head ? null : active);
+  // Against the working tree the diff's new side is the file on disk, so reading help can answer about it.
+  const onDisk = useQuery({
+    queryKey: ["file", project.id, active, diff.dataUpdatedAt],
+    queryFn: () => get<FileContent>(`/projects/${project.id}/file?path=${encodeURIComponent(active!)}`),
+    enabled: ready && !spec.head && !!activeFile && activeFile.status !== "deleted",
+  });
+  const goTo = useCallback((path: string, line: number) => {
+    if (!spec.head && byPath.has(path)) return openAt(path, line);
+    setOpenFile(path, line);
+    navigate(`/p/${project.id}/explore`);
+  }, [byPath, openAt, setOpenFile, navigate, project.id, spec.head]);
   // "Ticked only" hides the unticked files from the list; unticking one there hides it too.
   const shownFiles = useMemo(() => (onlyTicked ? files.filter((f) => picked.has(f.path)) : files), [files, picked, onlyTicked]);
   const tree = useMemo(() => (spec.repo ? treeFromPaths(spec.repo, shownFiles.map((f) => f.path)) : []), [spec.repo, shownFiles]);
@@ -338,9 +353,10 @@ export function ChangesPage() {
         <GuideAskLayer view={guide} root={codeBox} file={activeFile?.path} />
         <GuideLinks.Provider value={guideLinks}><GuideFocus.Provider value={{ id: guide.current, set: guide.setCurrent }}>
         {activeFile ? <DiffView patch={activeFile.patch} fullPatch={fullPatch} whole={whole} mode={mode} lang={langOf(activeFile.path)} notes={guide.notesIn(activeFile.path)} flash={guide.flash} onJump={guide.jump} isFolded={guide.folds.isFolded} onToggle={guide.folds.toggle}
-          bars={guide.bars(activeFile.path)} onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy} focus={focus} /> : <Empty title="Pick a file" />}
+          bars={guide.bars(activeFile.path)} onAsk={guide.ask.canAsk ? guide.ask.note : undefined} askBusy={guide.ask.busy} focus={focus} answers={answers} /> : <Empty title="Pick a file" />}
         </GuideFocus.Provider></GuideLinks.Provider>
       </div>
+      <CodeNames root={codeBox} diff={spec} file={activeFile?.path} text={spec.head ? null : onDisk.data?.text} onGo={goTo} />
     </div>
   );
 

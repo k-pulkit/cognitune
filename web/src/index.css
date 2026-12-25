@@ -110,6 +110,9 @@ body {
 .guide-note.note-flash { animation: note-arrive 1s ease-out; }
 @keyframes note-arrive { 0% { outline: 3px solid rgb(var(--accent) / 0.45); outline-offset: 2px; } 100% { outline: 3px solid rgb(var(--accent) / 0); outline-offset: 2px; } }
 /* The line a code link went to, marked for a moment. */
+/* Every use of the name picked in the code (see lib/codeNames.ts), and the one last gone to. */
+::highlight(name-use) { background-color: rgb(var(--accent) / 0.22); }
+::highlight(name-now) { background-color: rgb(var(--accent) / 0.42); }
 .focus-flash { background: rgb(var(--accent) / 0.2) !important; box-shadow: inset 3px 0 0 rgb(var(--accent)); transition: background 0.4s; }
 .code-view .line.hl { background: rgb(var(--accent) / 0.16); box-shadow: inset 3px 0 0 rgb(var(--accent)); }
 .code-view .line.note::after { content: "\25CF"; margin-left: 10px; color: rgb(var(--warn)); font-size: 9px; vertical-align: middle; }
@@ -151,6 +154,8 @@ body {
 /* A guide note sits between code rows: the interface font, at the size chosen in Settings. */
 :root .guide-note .prose-g.guide-note-text { font-family: theme(fontFamily.sans); font-size: var(--notes-size, 13px); line-height: 1.5; letter-spacing: 0; }
 /* The guide's brief sits in the side pane: the pane's own face and size, not the big reading style. */
+:root .prose-g.name-docs { font-family: theme(fontFamily.sans); font-size: 13px; line-height: 1.5; letter-spacing: 0; }
+:root .prose-g.name-docs pre { margin: 0; padding: 2px 0; border: 0; background: none; font-size: 12.5px; line-height: 1.45; }
 :root [data-guide-summary] .prose-g.guide-brief { font-family: theme(fontFamily.sans); font-size: calc(var(--notes-size, 13px) + 1px); line-height: 1.55; letter-spacing: 0; }
 :root [data-guide-summary] .prose-g.guide-brief > * + * { margin-top: 0.5em; }
 :root .guide-note .prose-g.guide-note-text > * + * { margin-top: 0.4em; }
