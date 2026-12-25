@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.16.0 (2026-12-24)
+
+- Reading help in Explore and Changes. Click a name to light up every use in the code shown, list its uses in the whole
+  project, and go to its definition. Rest on a name for its type and docs from the language server.
+- Press Alt on a name and your agent explains it, with a few short notes on nearby lines. Press Alt twice to ask about
+  the whole project: the answer is a set of cards that open their code and point at each other. Works with Claude Code,
+  Codex, Copilot or an API key. The agent starts at the first question and stops after 5 unused minutes; nothing is saved.
+- In Changes, those questions come with the diff, so "what does this change do?" is answered from it.
+- Answers go in their own card (In pane) or under the lines they are about (In code), in Explore and in the diff.
+- Pictures in lessons, notes and answers are shown as links and never loaded by themselves, so text a model wrote
+  cannot send anything out through an image address.
+- Settings > Model: the order Auto tries the agents in, and a separate order for the reading helper. If the helper's
+  first agent fails, the next one answers.
+
 ## 0.15.0 (2026-12-24)
 
 - In VS Code, the panel now matches your colour theme: background, text, borders, diagrams and the theme's own syntax
