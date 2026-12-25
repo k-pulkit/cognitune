@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1 (2026-12-25)
+
+- The theme and zoom buttons in the status bar keep their width when their value changes, so nothing next to them moves.
+
 ## 0.16.0 (2026-12-24)
 
 - Reading help in Explore and Changes. Click a name to light up every use in the code shown, list its uses in the whole

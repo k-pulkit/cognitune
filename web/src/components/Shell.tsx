@@ -139,7 +139,13 @@ export function Shell() {
         {pid && <button onClick={openAsk} title="Ask your agent about this project (press Alt twice)" className="flex items-center gap-1 px-1.5 hover:bg-raised"><Sparkles className="h-3 w-3" /> Ask</button>}
         <ZoomControl />
         <button onClick={() => setPref(nextTheme(pref))} title={`Theme: ${THEME_LABEL[pref]} (click to change)`} className="flex items-center gap-1 px-1.5 hover:bg-raised">
-          <ThemeIcon className="h-3 w-3" /> <span>{THEME_LABEL[pref]}</span>
+          <ThemeIcon className="h-3 w-3" />
+          {/* Every label is laid out in one cell, so the button keeps the longest one's width. */}
+          <span className="grid text-left">
+            {THEME_CHOICES.map((p) => (
+              <span key={p} aria-hidden={p !== pref} className={clsx("col-start-1 row-start-1 whitespace-nowrap", p !== pref && "invisible")}>{THEME_LABEL[p]}</span>
+            ))}
+          </span>
         </button>
       </footer>
       {palette && (
@@ -183,7 +189,7 @@ function ZoomControl() {
   return (
     <span className="flex items-center" title="Zoom the whole app. Ctrl+= in, Ctrl+- out, Ctrl+0 back to 100%">
       <button className={btn} onClick={() => step(-1)} aria-label="Zoom out">−</button>
-      <button className={clsx(btn, "tabular-nums", zoom !== 1 && "text-accent")} onClick={() => setZoom(1)} aria-label="Reset zoom">{Math.round(zoom * 100)}%</button>
+      <button className={clsx(btn, "min-w-[calc(5ch+8px)] tabular-nums", zoom !== 1 && "text-accent")} onClick={() => setZoom(1)} aria-label="Reset zoom">{Math.round(zoom * 100)}%</button>
       <button className={btn} onClick={() => step(1)} aria-label="Zoom in">+</button>
     </span>
   );
