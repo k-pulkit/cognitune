@@ -1,5 +1,5 @@
 import { useFeatures } from "@/lib/features";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -8,8 +8,9 @@ import type { GuideRead, Lens, Shelf, ShelfKind, Shelved } from "@core/types";
 import { api, del, get, patch, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { KINDS } from "@/lib/kinds";
+import { TileMark } from "@/lib/tileMark";
 import { Combobox } from "@/components/Combobox";
-import { Button, ErrorNote, JobProgress, Modal, Segmented, JobStatus } from "@/components/ui";
+import { Badge, Button, ErrorNote, JobProgress, Modal, Segmented, JobStatus } from "@/components/ui";
 
 const UNSHELVED = "";
 
@@ -211,21 +212,17 @@ export function ShelvedList<T extends Item>({ kind, items, render, filesOf }: {
               {open && (
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {g.items.map((l) => (
-                    <div key={l.id} className="group/tile relative" data-changed={changed[l.id] ? "" : undefined}>
-                      {render(l)}
-                      {changed[l.id] && (
-                        <div className="absolute bottom-2 right-11 flex items-center gap-1">
-                          {/* Guides show their own mark on the tile. */}
-                          {kind !== "guides" && (
-                            <span className="rounded-full bg-warn/15 px-1.5 text-[11.5px] text-warn" title={`Changed since: ${changed[l.id].map(rel).join(", ")}`}>code changed</span>
-                          )}
-                          {showChanged && (
-                            <button className="rounded-md border border-line bg-panel p-1.5 text-muted shadow-soft hover:text-bad"
-                              title={`Remove this ${one} (moved to the archive)`} aria-label={`Remove this ${one}`} onClick={() => void removeItem(l)}>
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
+                    <div key={l.id} className="group/tile relative" style={{ "--corner": changed[l.id] && showChanged ? "64px" : "28px" } as CSSProperties} data-changed={changed[l.id] ? "" : undefined}>
+                      {/* Guides show their own mark on the tile. */}
+                      <TileMark.Provider value={changed[l.id] && kind !== "guides"
+                        ? <span title={`Changed since: ${changed[l.id].map(rel).join(", ")}`}><Badge tone="warn">code changed</Badge></span> : null}>
+                        {render(l)}
+                      </TileMark.Provider>
+                      {changed[l.id] && showChanged && (
+                        <button className="absolute bottom-2 right-11 rounded-md border border-line bg-panel p-1.5 text-muted shadow-soft hover:text-bad"
+                          title={`Remove this ${one} (moved to the archive)`} aria-label={`Remove this ${one}`} onClick={() => void removeItem(l)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       )}
                       <button
                         className="absolute bottom-2 right-2 rounded-md border border-line bg-panel p-1.5 text-muted opacity-0 shadow-soft transition hover:text-accent group-hover/tile:opacity-100 focus:opacity-100"

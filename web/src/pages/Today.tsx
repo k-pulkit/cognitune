@@ -44,9 +44,9 @@ export function TodayPage() {
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent/15 text-accent"><Sparkles className="h-5 w-5" /></div>
             <div className="min-w-0 flex-1">
               <div className="text-xs font-medium uppercase tracking-wide text-accent">Suggested next, about 10 minutes</div>
-              <div className="mt-0.5 text-[16px]">{t.suggestion.text}</div>
+              <div className="mt-0.5 text-[16px] [overflow-wrap:anywhere]">{t.suggestion.text}</div>
             </div>
-            <Button variant="primary" icon={<ArrowRight className="h-4 w-4" />} disabled={job.busy} onClick={() => go(t.suggestion!.files, t.suggestion!.activity)}>Start</Button>
+            <Button className="shrink-0" variant="primary" icon={<ArrowRight className="h-4 w-4" />} disabled={job.busy} onClick={() => go(t.suggestion!.files, t.suggestion!.activity)}>Start</Button>
           </div>
         )}
         <JobStatus job={job} className="mt-3" />
@@ -66,7 +66,7 @@ export function TodayPage() {
             {t.weak.length ? (
               <ul className="mt-3 space-y-2">
                 {t.weak.map((m) => (
-                  <li key={m.id} className="text-[14px] leading-snug">
+                  <li key={m.id} className="text-[14px] leading-snug [overflow-wrap:anywhere]">
                     {m.text}
                     <span className="ml-1 text-[12px] text-muted">
                       {m.file && `· ${rel(m.file)}`}{m.seen > 1 && ` · seen ${m.seen}×`}
@@ -104,9 +104,9 @@ export function TodayPage() {
             <div className="flex items-center gap-2 text-sm font-semibold"><Route className="h-4 w-4 text-good" /> Learning path</div>
             {t.nextStop ? (
               <>
-                <div className="mt-3 text-xs text-muted">{t.nextStop.title} · stop {t.nextStop.index + 1}</div>
-                <div className="mt-0.5 text-[16px] font-medium">{t.nextStop.stop.title}</div>
-                <p className="mt-1 text-[14px] text-muted">{t.nextStop.stop.why}</p>
+                <div className="mt-3 text-xs text-muted [overflow-wrap:anywhere]">{t.nextStop.title} · stop {t.nextStop.index + 1}</div>
+                <div className="mt-0.5 text-[16px] font-medium [overflow-wrap:anywhere]">{t.nextStop.stop.title}</div>
+                <p className="mt-1 text-[14px] text-muted [overflow-wrap:anywhere]">{t.nextStop.stop.why}</p>
                 <div className="mt-4 flex gap-2">
                   <Button size="sm" variant="primary" onClick={() => go(t.nextStop!.stop.files, t.nextStop!.stop.activity)}>{START_LABEL[t.nextStop!.stop.activity] ?? "Start"}</Button>
                   <Link to={`${p}/paths/${t.nextStop.pathId}`} className="inline-flex items-center text-xs text-muted hover:text-ink">see the path</Link>

@@ -1,10 +1,12 @@
 import { useState } from "react";
+import clsx from "clsx";
 import { BookOpen, MessagesSquare, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { GuideRead, Lens } from "@core/types";
 import { relTime } from "@/lib/api";
 import { guideHref } from "@/lib/guide";
 import { shortPath } from "@/lib/path";
+import { CORNER } from "@/lib/tileMark";
 import { useProject } from "@/lib/project";
 import { Badge, Button } from "./ui";
 
@@ -20,8 +22,8 @@ export function GuideTile({ guide: g, lens, onDelete }: { guide: GuideRead; lens
   const p = `/p/${project.id}`;
   const files = g.scope.files;
   return (
-    <div className="card p-4 transition hover:border-accent/40" data-guide-tile={g.id}>
-      <Link to={guideHref(project.id, g)} className="block">
+    <div className="card flex h-full flex-col p-4 transition hover:border-accent/40" data-guide-tile={g.id}>
+      <Link to={guideHref(project.id, g)} className="block flex-1">
         <div className="flex items-center gap-2">
           <Badge tone="accent"><MessagesSquare className="mr-1 inline h-3 w-3" />guide</Badge>
           {g.scope.kind === "diff" && <Badge tone="warn">change</Badge>}
@@ -37,8 +39,7 @@ export function GuideTile({ guide: g, lens, onDelete }: { guide: GuideRead; lens
           {files.length > 3 && ` +${files.length - 3}`}
         </div>
       </Link>
-      {/* Right padding: the shelf list puts its "move to a shelf" button in the tile's bottom-right corner. */}
-      <div className="mt-3 flex items-center gap-2 border-t border-line pr-9 pt-2">
+      <div className={clsx("mt-3 flex items-center gap-2 border-t border-line pt-2", CORNER)}>
         {lens ? (
           <Link to={`${p}/lens/${lens.id}`} className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] hover:text-accent" data-guide-tile-lens>
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-accent" />

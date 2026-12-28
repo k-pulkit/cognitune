@@ -13,6 +13,7 @@ import type { Card, GlossaryTerm, GuideRead, Hunt, Lens, Misconception, Note, Pr
 import { del, get, patch, relTime, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
 import { shortPath } from "@/lib/path";
+import { CORNER, useTileMark } from "@/lib/tileMark";
 import { CardDialog } from "@/components/CardDialog";
 import { GuideTile } from "@/components/GuideTile";
 import { ShelvedList } from "@/components/Shelves";
@@ -54,11 +55,12 @@ const EMPTY: Record<Tab, { icon: ReactNode; title: string; text: string }> = {
 function Tile({ to, onClick, badges, at, title, text, children }: {
   to: string; onClick?: () => void; badges: ReactNode; at: string; title?: ReactNode; text?: string; children?: ReactNode;
 }) {
+  const mark = useTileMark();
   return (
-    <Link to={to} onClick={onClick} className="card block p-4 transition hover:-translate-y-0.5 hover:border-accent/40">
-      <div className="flex items-center gap-2">
-        {badges}
-        <span className="ml-auto text-[12px] text-muted">{relTime(at)}</span>
+    <Link to={to} onClick={onClick} className="card flex h-full flex-col p-4 transition hover:-translate-y-0.5 hover:border-accent/40">
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{badges}{mark}</div>
+        <span className="shrink-0 text-[12px] text-muted">{relTime(at)}</span>
       </div>
       {title && <div className="mt-2 font-medium leading-snug">{title}</div>}
       {text && <p className="mt-1 line-clamp-2 text-[14px] text-muted">{text}</p>}
@@ -158,12 +160,12 @@ export function LibraryPage() {
   }, [q]);
 
   const files = (list: string[]) => (
-    <div className="mt-2 truncate font-mono text-[12px] text-muted">
+    <div className={clsx("mt-auto truncate pt-2 font-mono text-[12px] text-muted", CORNER)}>
       {list.slice(0, 3).map((f) => shortPath(rel(f), 28)).join(" · ")}
       {list.length > 3 && ` +${list.length - 3}`}
     </div>
   );
-  const fileName = (f: string) => <div className="mt-2 truncate font-mono text-sm">{rel(f)}</div>;
+  const fileName = (f: string) => <div className={clsx("mt-auto truncate pt-2 font-mono text-sm", CORNER)}>{rel(f)}</div>;
   const when = (iso: string) => <span className="ml-auto text-[12px] text-muted">{relTime(iso)}</span>;
 
   // One renderer per kind: the kind views and All use the same tiles.

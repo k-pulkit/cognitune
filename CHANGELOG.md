@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.2 (2026-12-28)
+
+- Today: a long file path wraps inside its card, so it no longer runs under the Start button.
+- Library: "code changed" sits with a card's other badges, and the file path stops before the buttons in the corner.
+
 ## 0.16.1 (2026-12-25)
 
 - The theme and zoom buttons in the status bar keep their width when their value changes, so nothing next to them moves.
