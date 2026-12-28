@@ -174,3 +174,4 @@
 - [2026-12-24 23:36] code: Phase 16/Steps 1-5 [build] done: names, hover, where used, the Alt helper, Alt twice, answers in pane or in code; phase review found five bugs, fixed; 290/290 tests; mode loop.
 - [2026-12-24 23:54] note: 0.16.0 released: npm, VS Code Marketplace and GitHub.
 - [2026-12-25 15:00] note: 0.16.1 released: npm, VS Code Marketplace and GitHub; status bar theme and zoom buttons keep their width.
+- [2026-12-28 15:11] note: 0.16.2 released: npm, VS Code Marketplace and GitHub; long paths no longer run under buttons on Today and the Library cards.
