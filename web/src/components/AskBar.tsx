@@ -82,6 +82,7 @@ export function AskBar() {
   // ---- cards in the code: those of the newest question
   const newest = turns.length - 1;
   const cards = turns[newest]?.cards;
+  const by = turns[newest]?.by;
   const show = (i: number, n: number) => {
     const c = turns[i]?.cards[n - 1];
     const path = c?.path && resolve(c.path);
@@ -117,11 +118,12 @@ export function AskBar() {
             <button className={arrow} disabled={!near(1)} onClick={() => go(near(1))} aria-label="Next card"><ChevronRight className="h-4 w-4" /></button>
           </div>
           {c.text && <Markdown className="name-docs mt-1" code={code}>{linkCards(c.text, cards.length)}</Markdown>}
+          {by && <p className="mt-1 text-right text-[11px] text-muted" data-ask-by>{by}</p>}
         </>
       ) }];
     });
     setAnswers("ask", list);
-  }, [drawn, cards, files, project.root, newest, setOpenFile]);
+  }, [drawn, cards, by, files, project.root, newest, setOpenFile]);
   useEffect(() => () => setAnswers("ask", []), []);
   // Go to the first card once it is whole, one time per question.
   const went = useRef(-1);

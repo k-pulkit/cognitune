@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.3 (2026-12-28)
+
+- The card with a name's type and docs stays open when you move the pointer onto it, so you can read, scroll and select
+  in it. It closes shortly after the pointer leaves.
+- Answers to Alt twice that sit in the code say which agent wrote them, like the answers to Alt.
+
 ## 0.16.2 (2026-12-28)
 
 - Today: a long file path wraps inside its card, so it no longer runs under the Start button.

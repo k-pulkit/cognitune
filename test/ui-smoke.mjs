@@ -251,6 +251,7 @@ await shot("8-progress");
   const inCode = page.locator('[data-code-answer="ask:1"]');
   await inCode.waitFor();
   ok(/It leads to/.test(await inCode.textContent()), "In code puts a card under its lines");
+  ok(!!(await inCode.locator("[data-ask-by]").textContent()), "and names the agent that wrote it");
   await inCode.getByRole("button", { name: "Next card" }).click();
   await page.locator('[data-code-answer="ask:2"]').waitFor();
   ok(true, "its arrows go to the next card's code");

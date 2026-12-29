@@ -198,6 +198,13 @@ export function CodeNames({ root, file, text, diff, onGo }: {
       last = { x: -1, y: -1 };
       if (latest.current.hovered) later();
     };
+    // On the card, to read or scroll it: it stays. Off it, the same short wait as off the name.
+    const onCard = (t: EventTarget | null) => t instanceof Node && !!card.current?.contains(t);
+    const over = (e: PointerEvent) => { if (onCard(e.target)) clearTimeout(leave); };
+    const offCard = (e: PointerEvent) => {
+      // A pressed button: dragging the scrollbar, or selecting text in it.
+      if (onCard(e.target) && !onCard(e.relatedTarget) && !e.buttons) later();
+    };
     const down = (e: PointerEvent) => {
       clearTimeout(picking);
       const t = e.target as HTMLElement;
@@ -207,7 +214,7 @@ export function CodeNames({ root, file, text, diff, onGo }: {
       clearTimeout(rest);
       hide();
     };
-    const scroll = (e: Event) => { if (!pinned.current && !card.current?.contains(e.target as Node)) hide(); };
+    const scroll = (e: Event) => { if (!pinned.current && !onCard(e.target) && !card.current?.matches(":hover")) hide(); };
     const click = (e: MouseEvent) => {
       const { pick, define } = latest.current;
       const target = e.target as HTMLElement;
@@ -254,6 +261,8 @@ export function CodeNames({ root, file, text, diff, onGo }: {
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerleave", out);
     el.addEventListener("click", click);
+    document.addEventListener("pointerover", over);
+    document.addEventListener("pointerout", offCard);
     document.addEventListener("pointerdown", down);
     document.addEventListener("scroll", scroll, true);
     window.addEventListener("keydown", key);
@@ -265,6 +274,8 @@ export function CodeNames({ root, file, text, diff, onGo }: {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerleave", out);
       el.removeEventListener("click", click);
+      document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointerout", offCard);
       document.removeEventListener("pointerdown", down);
       document.removeEventListener("scroll", scroll, true);
       window.removeEventListener("keydown", key);
@@ -374,7 +385,7 @@ function NameCard({ root, card, file, lines, at, box: first, docs, helping, onHe
   return (
     <>
       {createPortal(
-        <div ref={card} data-name-card className={clsx("app-zoom fixed z-40 w-max max-w-[min(560px,92vw)] overflow-auto rounded-md border border-line bg-panel px-3 py-2 text-[13px] shadow-soft", !box && "hidden")}
+        <div ref={card} data-name-card className={clsx("app-zoom fixed z-40 w-max max-w-[min(560px,92vw)] overflow-auto overscroll-contain rounded-md border border-line bg-panel px-3 py-2 text-[13px] shadow-soft", !box && "hidden")}
           style={{ left, maxHeight: place.height, ...(place.above ? { bottom: (window.innerHeight - (box ?? first).top) / scale + 4 } : { top: (box ?? first).bottom / scale + 4 }) }}>
           {docs && <Markdown className="name-docs">{docs}</Markdown>}
           <div className={clsx(docs && "mt-2 border-t border-line pt-1.5")}>
