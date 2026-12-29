@@ -121,7 +121,9 @@ export function linkifyCode(md: string, resolve: (path: string) => string | unde
  * `near` is the file the text is about: a bare name that is its own means it, whatever else has that name.
  */
 export function resolveCited(path: string, known: string[], root: string, near?: string): string | undefined {
-  const p = path.replace(/^\.\//, "");
+  let p = path.replace(/^\.\//, "");
+  // "@src/a.ts" is how agents write a file; a folder may really start with "@", so only when none does.
+  if (p.startsWith("@") && !known.some((f) => f === p || f.endsWith(`/${p}`))) p = p.slice(1);
   if (near && !p.includes("/") && near.endsWith(`/${p}`)) return near;
   if (known.includes(p)) return p;
   const abs = `${root}/${p}`;

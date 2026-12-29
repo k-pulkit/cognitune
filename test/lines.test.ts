@@ -59,7 +59,13 @@ it("a bare name that is the file being read means that file, even when others sh
   expect(resolveCited("deduplicate.sql", files, R)).toBeUndefined();
   expect(resolveCited("deduplicate.sql", files, R, files[2])).toBe(files[2]);
   expect(resolveCited("macros/deduplicate.sql", files, R, files[2])).toBe(files[1]);
+  expect(resolveCited("@macros/deduplicate.sql", files, R)).toBe(files[1]);
   expect(resolveCited("get_latest_bronze_data.sql", files, R, files[2])).toBe(files[0]);
+});
+
+it("links a file written with an @ in the middle of a sentence", () => {
+  const known = (p: string) => resolveCited(p, files, R);
+  for (const t of ["set in `@macros/deduplicate.sql:9` first", "set in @macros/deduplicate.sql:9 first"]) expect(hrefs(linkifyCode(t, known)), t).toEqual([{ file: files[1], from: 9, to: 9 }]);
 });
 
 it("without a known file, bare lines stay text", () => {

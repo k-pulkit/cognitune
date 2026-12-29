@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1 (2026-12-29)
+
+- Notes in an Alt answer land on their lines, as links, also when the agent writes them in backticks, bold or a list.
+
 ## 0.17.0 (2026-12-29)
 
 - Line references in an answer to Alt (`file.py:53`, "line 53") are links that show the line, like those in answers to

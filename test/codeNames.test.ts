@@ -36,6 +36,19 @@ describe("the helper's notes on other lines", () => {
     expect(joinNotes([[{ line: 9, text: "a" }], [{ file: "b.ts", line: 2, text: "c" }, { line: 9, text: "new" }, { line: 4, text: "b" }]]))
       .toEqual([{ line: 4, text: "b" }, { line: 9, text: "new" }, { file: "b.ts", line: 2, text: "c" }]);
   });
+  it("reads notes however the agent dresses them", () => {
+    const at = (l: string) => splitHelp(`Yes.\n${l}`, 13, 200, true);
+    const far = { text: "Yes.", notes: [{ file: "a-b/c_d/stack.py", line: 60, text: "passes `self` as scope" }] };
+    for (const l of [
+      "@a-b/c_d/stack.py:60 passes `self` as scope", "`@a-b/c_d/stack.py:60 passes `self` as scope`", "`@a-b/c_d/stack.py:60` passes `self` as scope",
+      "- @a-b/c_d/stack.py:60 passes `self` as scope", "- `@a-b/c_d/stack.py:60`: passes `self` as scope", "**@a-b/c_d/stack.py:60** passes `self` as scope",
+      "@a-b/c_d/stack.py:60-64 passes `self` as scope", "`@a-b/c_d/stack.py:60` — passes `self` as scope", "1. `@./a-b/c_d/stack.py:60` passes `self` as scope",
+    ]) expect(at(l), l).toEqual(far);
+    expect(at("`@12 grows here` `@src/b.ts:7 read here`").notes).toEqual([{ line: 12, text: "grows here" }, { file: "src/b.ts", line: 7, text: "read here" }]);
+    expect(at("`@app.route` marks it").notes).toEqual([]);
+    expect(at("`@app.route` marks it").text).toContain("@app.route");
+    expect(splitHelp("Yes.\n`@src/b.t", 13, 200, false).text).toBe("Yes.");
+  });
   it("waits for a note that is still being written", () => {
     expect(splitHelp("Yes.\n@src/b.ts:7 re", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
     expect(splitHelp("Yes.\n@1", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
