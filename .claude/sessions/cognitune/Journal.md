@@ -176,3 +176,5 @@
 - [2026-12-25 15:00] note: 0.16.1 released: npm, VS Code Marketplace and GitHub; status bar theme and zoom buttons keep their width.
 - [2026-12-28 15:11] note: 0.16.2 released: npm, VS Code Marketplace and GitHub; long paths no longer run under buttons on Today and the Library cards.
 - [2026-12-28 20:19] note: 0.16.3 released: npm, VS Code Marketplace and GitHub; the hover card stays open under the pointer, and Alt twice answers in the code name their agent.
+- [2026-12-29 01:27] decision: (user) the agent decides how far to look and how many notes or cards to leave, not fixed limits; design/reading-help.md updated.
+- [2026-12-29 01:27] note: 0.17.0 released: npm, VS Code Marketplace and GitHub; links in Alt answers, notes in other files, answers that stay while you follow them.
