@@ -37,13 +37,13 @@ export function helperRoutes(ctx: RouteCtx): void {
     const a = agent();
     if (!a.helpers.length) return fail(c, 503, a.info.detail);
     const ws = new Workspace(p);
-    /** The diff on screen: of `only` that file, or of every file with `first` leading. */
-    const changes = (at: { only?: string; first?: string }) => {
+    /** The diff on screen, every file of it, with `first` leading. */
+    const changes = (first?: string) => {
       const d = b.diff;
       if (!d || typeof d.base !== "string" || typeof d.head !== "string") return undefined;
       try {
-        const files = ws.diff({ repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head }, { only: at.only });
-        return files.sort((x, y) => Number(y.path === at.first) - Number(x.path === at.first)).map((f) => ({ rel: ws.rel(f.path), patch: f.patch }));
+        const files = ws.diff({ repo: typeof d.repo === "string" && d.repo ? d.repo : undefined, base: d.base, head: d.head });
+        return files.sort((x, y) => Number(y.path === first) - Number(x.path === first)).map((f) => ({ rel: ws.rel(f.path), patch: f.patch }));
       } catch {
         return undefined; // only context: the question stands without it
       }
@@ -56,10 +56,10 @@ export function helperRoutes(ctx: RouteCtx): void {
       } catch {
         // The file on screen is only context: one that is gone or binary does not stop the question.
       }
-      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, question: question!, said, changes: changes({ first: file?.path }) };
+      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, question: question!, said, changes: changes(file?.path) };
     } else {
       const file = ws.read(b.file!);
-      ask = { file, name: b.name!, line, question, said, changes: changes({ only: file.path }) };
+      ask = { file, name: b.name!, line, question, said, changes: changes(file.path) };
     }
     let h = byProject.get(p.id);
     if (!h) {

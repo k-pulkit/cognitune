@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
 import { cardOf, linkCards, splitCards } from "../web/src/lib/askCards.js";
-import { splitHelp } from "../web/src/lib/helpNotes.js";
+import { joinNotes, splitHelp } from "../web/src/lib/helpNotes.js";
 import { isName, wordAt, wordsIn } from "../web/src/lib/codeNames.js";
 
 process.env.COGNITUNE_AGENT = "fake";
@@ -26,16 +26,23 @@ describe("names in code", () => {
 });
 
 describe("the helper's notes on other lines", () => {
-  const text = "It caps the refill.\n@12 grows here\n@15: checked here\n@13 itself\n@80 too far\n@999 no such line";
-  it("takes them out of the answer, near the name only", () => {
-    expect(splitHelp(text, 13, 200, true)).toEqual({ text: "It caps the refill.", notes: [{ line: 12, text: "grows here" }, { line: 15, text: "checked here" }] });
+  it("takes them out of the answer, wherever they point", () => {
+    const text = "It caps the refill.\n@190 far away\n@src/b.ts:7 read here\n@12 grows here\n@15: checked here\n@13 itself\n@999 no such line";
+    expect(splitHelp(text, 13, 200, true)).toEqual({ text: "It caps the refill.", notes: [
+      { line: 12, text: "grows here" }, { line: 15, text: "checked here" }, { line: 190, text: "far away" }, { file: "src/b.ts", line: 7, text: "read here" },
+    ] });
+  });
+  it("adds a later answer's notes to the earlier ones", () => {
+    expect(joinNotes([[{ line: 9, text: "a" }], [{ file: "b.ts", line: 2, text: "c" }, { line: 9, text: "new" }, { line: 4, text: "b" }]]))
+      .toEqual([{ line: 4, text: "b" }, { line: 9, text: "new" }, { file: "b.ts", line: 2, text: "c" }]);
   });
   it("waits for a note that is still being written", () => {
+    expect(splitHelp("Yes.\n@src/b.ts:7 re", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
     expect(splitHelp("Yes.\n@1", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
     expect(splitHelp("Yes.\n@12 grows he", 13, 200, false)).toEqual({ text: "Yes.", notes: [] });
   });
-  it("keeps at most 4", () => {
-    expect(splitHelp([1, 2, 3, 4, 5, 6].map((n) => `@${n} x`).join("\n"), 9, 20, true).notes).toHaveLength(4);
+  it("stops a runaway answer", () => {
+    expect(splitHelp(Array.from({ length: 50 }, (_, i) => `@${i + 1} x`).join("\n"), 99, 200, true).notes).toHaveLength(20);
   });
 });
 

@@ -119,6 +119,9 @@ function useHighlightedLines(rows: Row[], lang: string): SideLines {
   return lines;
 }
 
+/** After a jump to a line, the time its file has to finish drawing. */
+const SETTLE_MS = 2000;
+
 /**
  * GitHub-style diff: split (before | after) for changes, one column for new or deleted files.
  * `fullPatch` is the same diff with the whole file as context: it gives the colours, and with
@@ -147,19 +150,23 @@ export function DiffView({ patch, fullPatch, whole = false, mode, lang = "text",
   const changed = useMemo(() => parsePatch(patch), [patch]);
   const full = useMemo(() => (fullPatch ? parsePatch(fullPatch) : null), [fullPatch]);
   const rows = whole && full ? full : changed;
-  // The whole file may still be loading when a link asks for a line: try again each time the rows change.
-  const done = useRef(0);
+  const lines = useHighlightedLines(full ?? changed, lang);
+  // The whole file may still be loading when a link asks for a line: try again each time the rows change. Colours
+  // that come just after may wrap the lines above differently, so then once more.
+  const done = useRef({ n: 0, at: 0 });
   useEffect(() => {
-    if (!focus || done.current === focus.n) return;
+    if (!focus || (done.current.n === focus.n && Date.now() - done.current.at > SETTLE_MS)) return;
     const row = [...document.querySelectorAll<HTMLElement>(`[data-new="${focus.line}"]`)].find((e) => !e.closest(".guide-note"));
     if (!row) return;
-    done.current = focus.n;
+    if (done.current.n !== focus.n) done.current = { n: focus.n, at: Date.now() };
     row.scrollIntoView({ block: "center" });
     row.classList.add("focus-flash");
     const t = setTimeout(() => row.classList.remove("focus-flash"), 1800);
-    return () => clearTimeout(t);
-  }, [focus, rows]);
-  const lines = useHighlightedLines(full ?? changed, lang);
+    return () => {
+      clearTimeout(t);
+      row.classList.remove("focus-flash");
+    };
+  }, [focus, rows, lines]);
   const html = (r: Row) => (r.kind === "del" ? lines.old.get(r.left!) : lines.new.get(r.right!));
   // shiki's defaultColor:false output needs a ".shiki" ancestor for its light/dark CSS vars to
   // turn into an actual text color (see index.css); extracting just a line's innerHTML drops the

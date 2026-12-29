@@ -15,14 +15,16 @@ Help while reading code in Explore and Changes: names, their uses, and an agent 
 
 ## Alt
 - `web/src/lib/altTap.ts`: Alt alone (a tap or a short hold) and Alt twice. Alt with another key or the mouse is neither.
-- Alt on a name: 2-4 sentences in the card, up to 4 notes (`@12 text`) on lines within 40 of the name. A note is drawn after its line when it fits, else as a marker that opens on hover. A click in the code or Escape ends it.
-- Alt twice: `AskBar`, a question about the project. The answer is up to 5 cards (`## title`, a `path:from-to` line, text) that link to code and to each other as `[2]`. Opening a card's code moves the bar to the corner.
+- The agent decides how far to look and how much to leave: it starts at the name or question, follows the code across files while that changes the answer, then keeps the places that matter. The prompt says so (`HELPER_SYSTEM`); the page only stops a runaway answer (20 notes).
+- Alt on a name: 2-4 sentences in the card, and notes on lines of the file (`@12 text`) or of another one (`@src/b.ts:7 text`). A note is drawn after its line when it fits, else as a marker that opens on hover. A follow-up's notes join the earlier ones.
+- `file.ext:12` and "line 12" in an answer are links. When the name goes out of view, or a link leads to another file, the card waits in the corner of the code with a way back; the conversation goes along from Changes to Explore. A click in the code beside the card, or Escape, ends it.
+- Alt twice: `AskBar`, a question about the project. The answer is cards (`## title`, a `path:from-to` line, text) that link to code and to each other as `[2]`. Opening a card's code moves the bar to the corner.
 
 ## In pane or in code
-`web/src/lib/codeAnswers.ts` holds the answers to draw and the switch (kept in the browser). `NotedCode` and `DiffView` draw a `CodeAnswerRow` under each line, as they do guide notes. In code, the ask bar sits in the corner with only the list of cards. A diff that does not end at the working tree draws none: line numbers are of the files as they are now.
+`web/src/lib/codeAnswers.ts` holds the answers to draw and the switch (kept in the browser). `NotedCode` and `DiffView` draw a `CodeAnswerRow` under each line, as they do guide notes. In code, the ask bar sits in the corner with only the list of cards, and the notes of an Alt answer have arrows to the one before and after. A diff that does not end at the working tree draws none: line numbers are of the files as they are now.
 
 ## The diff
-From Changes a question also sends the diff's refs. The server adds the patch: the file's for a name, all files (60,000 characters, the open one first) for a project question.
+From Changes a question also sends the diff's refs. The server adds the patch of all files (60,000 characters, the open one first), and the prompt says the reader is in a diff.
 
 ## Safety
 Model text never loads a picture (`Markdown.tsx`): an address could carry out what the agent read. Copilot's permission requests are answered by path, yes only inside the project. Claude runs in safe mode, without the user's own skills and hooks. Codex's sandbox is read-only but can read outside the project.

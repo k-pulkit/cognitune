@@ -21,9 +21,10 @@ export interface HelpTurn {
   by?: string;
 }
 
-/** The reading helper's answers about one name, streamed. `ask()` starts it; nothing runs before that. */
-export function useHelper(projectId: string, at: HelpAt | HelpProject) {
-  const [turns, setTurns] = useState<HelpTurn[]>([]);
+/** The reading helper's answers about one name, streamed. `ask()` starts it; nothing runs before that. `start`: answers carried from another page. */
+export function useHelper(projectId: string, at: HelpAt | HelpProject, start?: HelpTurn[]) {
+  const [turns, setTurns] = useState<HelpTurn[]>(start ?? []);
+  const first = useRef(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
@@ -33,7 +34,7 @@ export function useHelper(projectId: string, at: HelpAt | HelpProject) {
 
   // Another name, or gone: stop the reply and start clean.
   useEffect(() => {
-    setTurns([]);
+    setTurns(first.current ?? []);
     setError(null);
     setBusy(false);
     return () => {

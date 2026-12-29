@@ -18,7 +18,7 @@ it("leaves line numbers inside code alone", () => {
 });
 
 // ---- lens code citations ----
-import { linkifyCode, parseCodeHref } from "../web/src/lib/lines";
+import { linkifyCode, parseCodeHref, resolveCited } from "../web/src/lib/lines";
 
 const R = "/repo";
 const files = [`${R}/macros/get_latest_bronze_data.sql`, `${R}/macros/deduplicate.sql`, `${R}/models/a/deduplicate.sql`];
@@ -53,6 +53,13 @@ it("links file:line in plain text, and never touches fenced code", () => {
   const out = linkifyCode("see get_latest_bronze_data.sql:186-194\n```sql\nselect 1 -- deduplicate.sql:9\n```", resolve);
   expect(hrefs(out)).toEqual([{ file: files[0], from: 186, to: 194 }]);
   expect(out).toContain("```sql\nselect 1 -- deduplicate.sql:9\n```");
+});
+
+it("a bare name that is the file being read means that file, even when others share it", () => {
+  expect(resolveCited("deduplicate.sql", files, R)).toBeUndefined();
+  expect(resolveCited("deduplicate.sql", files, R, files[2])).toBe(files[2]);
+  expect(resolveCited("macros/deduplicate.sql", files, R, files[2])).toBe(files[1]);
+  expect(resolveCited("get_latest_bronze_data.sql", files, R, files[2])).toBe(files[0]);
 });
 
 it("without a known file, bare lines stay text", () => {

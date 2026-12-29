@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0 (2026-12-29)
+
+- Line references in an answer to Alt (`file.py:53`, "line 53") are links that show the line, like those in answers to
+  Alt twice.
+- A follow-up question to an Alt answer adds its own notes in the code, next to the ones already there. Notes can be on
+  any line of the file, and in other files. Arrows on the notes step through them.
+- An Alt answer stays when you follow a link or scroll away from it: it waits in the corner of the code, with a way back.
+- For Alt and Alt twice, the agent now decides how far to look and how many notes or cards to leave, instead of fixed
+  limits: it follows the code across files and keeps the places that matter. In Changes it gets the whole diff.
+- Changes: a jump to a line in another file lands on it, also when the colours of that file load after the jump.
+- In both, a file's own name is a link even when other files share it, and the same link works again after you scroll away.
+
 ## 0.16.3 (2026-12-28)
 
 - The card with a name's type and docs stays open when you move the pointer onto it, so you can read, scroll and select

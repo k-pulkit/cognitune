@@ -118,9 +118,11 @@ export function linkifyCode(md: string, resolve: (path: string) => string | unde
 /**
  * The file a lens or guide cites: an exact path (absolute, or relative to the project), else the one known file
  * with that base name or path tail. Ambiguous or unknown names stay plain text: a wrong link is worse.
+ * `near` is the file the text is about: a bare name that is its own means it, whatever else has that name.
  */
-export function resolveCited(path: string, known: string[], root: string): string | undefined {
+export function resolveCited(path: string, known: string[], root: string, near?: string): string | undefined {
   const p = path.replace(/^\.\//, "");
+  if (near && !p.includes("/") && near.endsWith(`/${p}`)) return near;
   if (known.includes(p)) return p;
   const abs = `${root}/${p}`;
   if (known.includes(abs)) return abs;

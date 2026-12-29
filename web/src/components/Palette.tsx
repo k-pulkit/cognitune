@@ -129,7 +129,7 @@ export const SHORTCUTS: [string, string][] = [
   ["Ctrl/Cmd + H", "Help, opened at the part for this page"],
   ["Alt + ← / →", "Back and forward through pages and the files opened on them (also in the status bar)"],
   ["Ctrl/Cmd + = / - / 0", "Zoom the whole app in, out, back to 100% (also in the status bar; code and notes sizes are in Settings)"],
-  ["Alt, on a name in the code", "Your agent explains it, with short notes on nearby lines"],
+  ["Alt, on a name in the code", "Your agent explains it, with short notes on the lines that matter"],
   ["Alt twice", "Ask your agent about the project; cards link to the code"],
   ["Click a name", "Light up every use of it in the code shown"],
   ["F12 / Shift + F12", "On that name: its definition / where it is used"],

@@ -270,7 +270,7 @@ class FakeLive implements LiveAgent {
       return;
     }
     const at = Number(/^AT: .*:(\d+)/m.exec(prompt)?.[1] ?? 1);
-    for (const w of (q ? `About \`${name}\`: ${q}` : `Fake help ${this.n}: \`${name}\` holds a value used on this line.\n@${at + 1} A fake note on the next line.`).split(/(?<= )/)) {
+    for (const w of (q ? `About \`${name}\`: ${q}\n@${at + 2} A fake note for the question.` : `Fake help ${this.n}: \`${name}\` holds a value used on this line.\n@${at + 1} A fake note on the next line.`).split(/(?<= )/)) {
       if (this.stopped) return;
       onText(w);
       await new Promise((r) => setTimeout(r, Number(process.env.COGNITUNE_FAKE_WORD_MS ?? 5)));

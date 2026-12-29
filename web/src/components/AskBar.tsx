@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Maximize2, Sparkles, X } from "lucide-react";
-import type { FileContent, TreeNode } from "@core/types";
+import type { FileContent } from "@core/types";
 import { get } from "@/lib/api";
 import { onAlt } from "@/lib/altTap";
 import { setAnswers, showAnswer, useInCode, type CodeAnswer } from "@/lib/codeAnswers";
@@ -12,6 +12,7 @@ import { cardOf, linkCards, splitCards, type AskCard } from "@/lib/askCards";
 import { resolveCited } from "@/lib/lines";
 import { langOf } from "@/lib/path";
 import { useProject } from "@/lib/project";
+import { useProjectFiles } from "@/lib/projectFiles";
 import { onOpenAsk, reading } from "@/lib/reading";
 import { useHelper } from "@/lib/useHelper";
 import { WhereSwitch } from "./CodeAnswerRow";
@@ -23,8 +24,6 @@ import { ErrorNote, Spinner } from "./ui";
 const SNIPPET = 8;
 /** In the code a card goes under its last line, or under its first when the part is longer than this. */
 const SHORT = 12;
-
-const paths = (nodes: TreeNode[]): string[] => nodes.flatMap((n) => (n.kind === "file" ? [n.path] : paths(n.children ?? [])));
 
 /**
  * Alt twice: a search bar in the middle of the window for a question about the project. The reading helper's
@@ -43,8 +42,7 @@ export function AskBar() {
   const input = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const h = useHelper(project.id, useMemo(() => ({ project: true as const, file: () => reading.file ?? openFile ?? undefined }), [openFile]));
-  const tree = useQuery({ queryKey: ["tree-flat", project.id], queryFn: () => get<TreeNode[]>(`/projects/${project.id}/tree`), enabled: mode !== "closed", staleTime: 60_000 });
-  const files = useMemo(() => paths(tree.data ?? []), [tree.data]);
+  const files = useProjectFiles(project.id, mode !== "closed");
 
   useEffect(() => {
     const off = [onAlt({ double: () => setMode((m) => (m === "center" ? "closed" : "center")) }), onOpenAsk(() => setMode("center"))];
@@ -77,7 +75,7 @@ export function AskBar() {
     setOpenFile(path, line);
     nav(`/p/${project.id}/explore`);
   };
-  const resolve = (p: string) => resolveCited(p, files, project.root);
+  const resolve = (p: string, near?: string) => resolveCited(p, files, project.root, near);
 
   // ---- cards in the code: those of the newest question
   const newest = turns.length - 1;
@@ -103,7 +101,7 @@ export function AskBar() {
       const near = (by: number) => { for (let k = n + by; k >= 1 && k <= cards.length; k += by) if (cards[k - 1].from) return k; return 0; };
       const go = (k: number) => latest.current(newest, k);
       const code: CodeLinks = {
-        resolve: (p) => resolveCited(p, files, project.root), current: path, step: true,
+        resolve: (p) => resolveCited(p, files, project.root, path), current: path, step: true,
         title: (r) => cards[(cardOf(r.file) ?? 0) - 1]?.title,
         open: (r) => { const k = cardOf(r.file); if (k) go(k); else (reading.go ?? setOpenFile)(r.file, r.from); },
       };
@@ -162,7 +160,7 @@ export function AskBar() {
           <div ref={scroll} className={clsx("min-h-0 flex-1 space-y-4 overflow-auto border-t border-line", center ? "px-4 py-3" : "px-3 py-2")}>
             {turns.map((t, i) => {
               const code: CodeLinks = {
-                resolve,
+                resolve: (p) => resolve(p),
                 title: (r) => { const n = cardOf(r.file); return n ? t.cards[n - 1]?.title : undefined; },
                 open: (r) => {
                   const n = cardOf(r.file);
@@ -186,7 +184,7 @@ export function AskBar() {
                       </li>
                     ) : (
                       <Card key={j} n={j + 1} id={`${i}:${j + 1}`} card={c} code={code} count={t.cards.length} on={active === `${i}:${j + 1}`} snippet={center && !(h.busy && i === turns.length - 1 && j === t.cards.length - 1)}
-                        path={c.path && resolve(c.path)} rel={rel} onOpen={() => show(i, j + 1)} />
+                        path={c.path && resolve(c.path)} resolve={resolve} rel={rel} onOpen={() => show(i, j + 1)} />
                     ))}
                   </ol>
                   {t.by && <p className="mt-1 text-right text-[11px] text-muted">{t.by}</p>}
@@ -206,8 +204,8 @@ export function AskBar() {
   );
 }
 
-function Card({ n, id, card, code, count, on, snippet, path, rel, onOpen }: {
-  n: number; id: string; card: AskCard; code: CodeLinks; count: number; on: boolean; snippet: boolean; path?: string; rel: (p: string) => string; onOpen: () => void;
+function Card({ n, id, card, code, count, on, snippet, path, resolve, rel, onOpen }: {
+  n: number; id: string; card: AskCard; code: CodeLinks; count: number; on: boolean; snippet: boolean; path?: string; resolve: (p: string, near?: string) => string | undefined; rel: (p: string) => string; onOpen: () => void;
 }) {
   return (
     <li data-ask-card={id} className={clsx("rounded-lg border px-3 py-2", on ? "border-accent/60 bg-accent/8" : "border-line")}>
@@ -218,7 +216,7 @@ function Card({ n, id, card, code, count, on, snippet, path, rel, onOpen }: {
           <button className="codeline max-w-[55%] shrink-0 truncate font-mono text-[12px]" title="Open in the code" onClick={onOpen}>{rel(path)}:{card.from}{card.to! > card.from ? `-${card.to}` : ""}</button>
         )}
       </div>
-      {card.text && <Markdown className="name-docs mt-1" code={{ ...code, current: path, step: true }}>{linkCards(card.text, count)}</Markdown>}
+      {card.text && <Markdown className="name-docs mt-1" code={{ ...code, resolve: (p) => resolve(p, path), current: path, step: true }}>{linkCards(card.text, count)}</Markdown>}
       {snippet && path && card.from && <Snippet path={path} from={card.from} to={card.to!} />}
     </li>
   );
