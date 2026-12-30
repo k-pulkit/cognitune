@@ -6,7 +6,7 @@
 
 ## Phase 18 — Reading help in the VS Code editor
 
-- [ ] Step 1 [spike]: a throwaway extension answers, in half a day at most: do Alt+A and Alt+A twice both fire, and can a comment box stream text, stay until Escape and sit in a diff? — why spike: the rest depends on what VS Code allows
+- [~] Step 1 [spike]: a throwaway extension answers, in half a day at most: do Alt+A and Alt+A twice both fire, and can a comment box stream text, stay until Escape and sit in a diff? — why spike: the rest depends on what VS Code allows
 - [ ] Step 2 [build]: Alt+A explains the name at the cursor, or the selected code, in a box under the line — why: the short answer without opening the panel
   - [ ] 2.1 the answer streams into the box, with the name of the agent that wrote it
   - [ ] 2.2 the selected code stays marked, and the box stays through tab switches while the file is open, until Escape or a new Alt+A
