@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 (2026-12-30)
 
 - **Alt+A in the VS Code editor.** Put the cursor on a name, or select code, and press Alt+A: your agent explains it in
   a box under the line, with notes on the other lines that matter, in other files too. Press Alt+A twice to ask about
