@@ -55,7 +55,7 @@ export function numbersOf(el: HTMLElement): { old?: number; new?: number } {
 }
 
 /** A line's code text (no line numbers or +/- signs), with where each text node starts in it. */
-function codeOf(row: HTMLElement): { text: string; nodes: { node: Text; start: number }[] } {
+export function codeOf(row: HTMLElement): { text: string; nodes: { node: Text; start: number }[] } {
   const nodes: { node: Text; start: number }[] = [];
   let text = "";
   const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
@@ -67,7 +67,7 @@ function codeOf(row: HTMLElement): { text: string; nodes: { node: Text; start: n
   return { text, nodes };
 }
 
-function rangeOf(nodes: { node: Text; start: number }[], from: number, to: number): Range | null {
+export function rangeOf(nodes: { node: Text; start: number }[], from: number, to: number): Range | null {
   const at = (n: number, end: boolean) => nodes.find(({ node, start }) => (end ? n > start : n >= start) && (end ? n <= start + node.data.length : n < start + node.data.length));
   const a = at(from, false), b = at(to, true);
   if (!a || !b) return null;

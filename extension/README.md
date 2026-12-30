@@ -53,8 +53,8 @@ In the panel, **open in editor** on any file jumps to it here at that line.
 ### Reading help in the panel
 
 In Explore and in Changes, click a name to light up its uses and list them across the project, and rest
-on it for its type and docs. Press **Alt** on a name and your agent explains it in place. Press **Alt
-twice**, or **Ask** in the status bar, to ask about the project or the change you are reviewing.
+on it for its type and docs. Press **Alt** on a name, or on code you selected, and your agent explains it in place. Press **Alt
+twice**, or **Ask** in the status bar, to ask about the project, the change you are reviewing or the selected code.
 Answers stay in a card, or with **In code** sit under the lines they are about. Nothing is saved, and no
 agent runs before you ask.
 

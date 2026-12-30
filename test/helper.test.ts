@@ -98,6 +98,22 @@ describe("reading helper", () => {
     h.close();
   });
 
+  it("selected code takes the place of the name, is remembered as that piece, and leads a project question", async () => {
+    const a = new Scripted((n) => `answer ${n}`);
+    const h = new Helper([{ label: "A", start: () => a }]);
+    const piece = { rel: "a.ts", from: 1, to: 2, text: "a = 1;\nuse(a)" };
+    await h.ask(ask({ name: "", piece }), () => {});
+    await h.ask(ask({ name: "", piece }), () => {});
+    expect(a.prompts).toHaveLength(1);
+    expect(a.prompts[0]).toMatch(/SELECTED CODE: a\.ts:1-2\na = 1;\nuse\(a\)\n=== END ===$/);
+    expect(a.prompts[0]).not.toContain("NAME:");
+    await h.ask(ask({ name: "", piece: { ...piece, text: "= 1;\nuse" } }), () => {});
+    expect(a.prompts).toHaveLength(2);
+    await h.ask({ project: { files: [] }, piece: { ...piece, old: true }, question: "why?" }, () => {});
+    expect(a.prompts[2]).toMatch(/PROJECT QUESTION\nSELECTED CODE: a\.ts:1-2 \(removed code, old line numbers\)\n[^]*=== END ===\nQUESTION: why\?$/);
+    h.close();
+  });
+
   it("a diff on screen is sent once per file, with its line numbers", async () => {
     const a = new Scripted(() => "x");
     const h = new Helper([{ label: "A", start: () => a }]);

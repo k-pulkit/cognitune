@@ -136,7 +136,7 @@ export function Shell() {
         >
           <Command className="h-3 w-3" /> Ctrl K
         </button>
-        {pid && <button onClick={openAsk} title="Ask your agent about this project (press Alt twice)" className="flex items-center gap-1 px-1.5 hover:bg-raised"><Sparkles className="h-3 w-3" /> Ask</button>}
+        {pid && <button onMouseDown={(e) => e.preventDefault()} onClick={openAsk} title="Ask your agent about this project (press Alt twice)" className="flex items-center gap-1 px-1.5 hover:bg-raised"><Sparkles className="h-3 w-3" /> Ask</button>}
         <ZoomControl />
         <button onClick={() => setPref(nextTheme(pref))} title={`Theme: ${THEME_LABEL[pref]} (click to change)`} className="flex items-center gap-1 px-1.5 hover:bg-raised">
           <ThemeIcon className="h-3 w-3" />

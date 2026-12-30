@@ -1,21 +1,28 @@
+import { pieceLabel, type CodePiece } from "./codePiece";
 import { reading } from "./reading";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface HelpAt {
   file: string;
+  /** Empty when it is about selected code. */
   name: string;
   line: number;
+  piece?: CodePiece;
 }
 
-/** A question about the project, not about one name. `file` is asked for as the question is sent. */
+/** A question about the project, not about one name. `file` and `piece` are asked for as the question is sent. */
 export interface HelpProject {
   project: true;
   file: () => string | undefined;
+  /** The selected code it is about. */
+  piece: () => CodePiece | null;
 }
 
 /** One question and its answer; the first has no question (the plain explanation). */
 export interface HelpTurn {
   question?: string;
+  /** The selected code a project question was about. */
+  about?: string;
   text: string;
   /** Which agent answered. */
   by?: string;
@@ -28,7 +35,7 @@ export function useHelper(projectId: string, at: HelpAt | HelpProject, start?: H
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
-  const key = "project" in at ? "project" : `${at.file}:${at.line}:${at.name}`;
+  const key = "project" in at ? "project" : `${at.file}:${at.line}:${at.name}:${at.piece ? JSON.stringify(at.piece) : ""}`;
   const latest = useRef(at);
   latest.current = at;
 
@@ -46,11 +53,13 @@ export function useHelper(projectId: string, at: HelpAt | HelpProject, start?: H
   const ask = useCallback(async (question?: string, said?: string) => {
     if (running.current) return;
     const at = latest.current;
-    const about = "project" in at ? { project: true, file: at.file() } : { file: at.file, name: at.name, line: at.line };
+    const piece = "project" in at ? at.piece() ?? undefined : at.piece;
+    const about = "project" in at ? { project: true, file: at.file(), piece } : { file: at.file, name: at.name, line: at.line, piece };
+    const label = "project" in at && piece ? `${piece.file.split("/").pop()} ${pieceLabel(piece)}` : undefined;
     const stop = (running.current = new AbortController());
     setBusy(true);
     setError(null);
-    setTurns((t) => (question ? [...t, { question, text: "" }] : [{ text: "" }]));
+    setTurns((t) => (question ? [...t, { question, about: label, text: "" }] : [{ text: "" }]));
     const live = () => running.current === stop;
     try {
       const r = await fetch(`/api/projects/${projectId}/helper`, {

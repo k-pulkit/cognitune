@@ -45,13 +45,8 @@ function holdsText(r: Range, el: HTMLElement): boolean {
   return r.compareBoundaryPoints(Range.START_TO_START, at) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, at) > 0;
 }
 
-/**
- * The lines a selection covers in a code view or a diff, or null when it holds no code line of `root`
- * (only note text, a text box, outside `root`). A line counts only when some of its text is selected, so a
- * selection that ends at the start of the next line does not take that line. The first and last lines set
- * the side: new when both have a new number, else old; a selection from a deleted to an added line is refused.
- */
-export function linesOf(sel: Selection, root: HTMLElement): LineRange | { error: string } | null {
+/** The code rows of `root` a selection holds some text of, or null when there are none. */
+export function rowsOf(sel: Selection, root: HTMLElement): HTMLElement[] | null {
   if (sel.isCollapsed || sel.rangeCount === 0 || !sel.toString().trim()) return null;
   const r = sel.getRangeAt(0);
   // One end in the code is enough: a triple click on a last row ends in the pane divider beyond it.
@@ -60,7 +55,18 @@ export function linesOf(sel: Selection, root: HTMLElement): LineRange | { error:
   if (box(r.startContainer) || box(r.endContainer)) return null;
   const rows = [...root.querySelectorAll<HTMLElement>("[data-line], [data-old], [data-new]")]
     .filter((el) => !el.closest(".guide-note") && holdsText(r, el));
-  if (!rows.length) return null;
+  return rows.length ? rows : null;
+}
+
+/**
+ * The lines a selection covers in a code view or a diff, or null when it holds no code line of `root`
+ * (only note text, a text box, outside `root`). A line counts only when some of its text is selected, so a
+ * selection that ends at the start of the next line does not take that line. The first and last lines set
+ * the side: new when both have a new number, else old; a selection from a deleted to an added line is refused.
+ */
+export function linesOf(sel: Selection, root: HTMLElement): LineRange | { error: string } | null {
+  const rows = rowsOf(sel, root);
+  if (!rows) return null;
   const a = numbersOf(rows[0]), b = numbersOf(rows[rows.length - 1]);
   const side = a.new !== undefined && b.new !== undefined ? "new" : a.old !== undefined && b.old !== undefined ? "old" : null;
   if (!side) return { error: "Select lines on one side of the diff" };

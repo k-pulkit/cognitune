@@ -262,14 +262,15 @@ class FakeLive implements LiveAgent {
     this.stopped = false;
     this.n++;
     if (process.env.COGNITUNE_FAKE_FAIL === "helper") throw new Error("fake failure for helper");
-    const name = /^NAME: (\S+)/m.exec(prompt)?.[1] ?? "it";
+    const piece = /^SELECTED CODE: \S+:(\d+)-(\d+)/m.exec(prompt);
+    const name = piece ? `lines ${piece[1]}-${piece[2]}` : /^NAME: (\S+)/m.exec(prompt)?.[1] ?? "it";
     const q = /^QUESTION: (.*)/m.exec(prompt)?.[1];
     if (/^PROJECT QUESTION$/m.test(prompt)) {
       const files = [...prompt.matchAll(/^(\S+\.\w+)$/gm)].map((m) => m[1]);
-      onText(`Fake answer to: ${q}. Start at [1].\n## First place\n${files[0]}:1-2\nIt leads to [2].\n## Second place\n${files[1] ?? files[0]}:1\nCalled from [1].`);
+      onText(`Fake answer to: ${q}${piece ? ` (${name})` : ""}. Start at [1].\n## First place\n${files[0]}:1-2\nIt leads to [2].\n## Second place\n${files[1] ?? files[0]}:1\nCalled from [1].`);
       return;
     }
-    const at = Number(/^AT: .*:(\d+)/m.exec(prompt)?.[1] ?? 1);
+    const at = Number(/^AT: .*:(\d+)/m.exec(prompt)?.[1] ?? piece?.[2] ?? 1);
     for (const w of (q ? `About \`${name}\`: ${q}\n@${at + 2} A fake note for the question.` : `Fake help ${this.n}: \`${name}\` holds a value used on this line.\n@${at + 1} A fake note on the next line.`).split(/(?<= )/)) {
       if (this.stopped) return;
       onText(w);

@@ -111,6 +111,8 @@ body {
 @keyframes note-arrive { 0% { outline: 3px solid rgb(var(--accent) / 0.45); outline-offset: 2px; } 100% { outline: 3px solid rgb(var(--accent) / 0); outline-offset: 2px; } }
 /* The line a code link went to, marked for a moment. */
 /* Every use of the name picked in the code (see lib/codeNames.ts), and the one last gone to. */
+/* The code an open answer is about (see lib/codePiece.ts). */
+::highlight(asked-code) { background-color: rgb(var(--accent) / 0.2); }
 ::highlight(name-use) { background-color: rgb(var(--accent) / 0.22); }
 ::highlight(name-now) { background-color: rgb(var(--accent) / 0.42); }
 .focus-flash { background: rgb(var(--accent) / 0.2) !important; box-shadow: inset 3px 0 0 rgb(var(--accent)); transition: background 0.4s; }

@@ -8,6 +8,7 @@ import { setAnswers, showAnswer, useInCode, type CodeAnswer } from "@/lib/codeAn
 import { onAlt } from "@/lib/altTap";
 import { get, post } from "@/lib/api";
 import { isKeyword, keyOf, nameAtPoint, nameSelected, paint, usesIn, wordsIn, type CodeName, type Use } from "@/lib/codeNames";
+import { markPiece, paintPieces, pieceLabel, pieceOf, rangesOfPiece, useMarkedPieces, type CodePiece } from "@/lib/codePiece";
 import { fileUri } from "@/lib/lsp/workspace";
 import { resolveCited } from "@/lib/lines";
 import { langOf } from "@/lib/path";
@@ -39,6 +40,18 @@ interface Hovered {
   /** The name's file, and how many lines it has: an explanation stays while the reader follows it to other files. */
   file: string;
   lines: number;
+  /** Selected code, in place of a name: `at` is then only its last line. */
+  piece?: CodePiece;
+}
+const idOf = (h: Hovered) => `${h.file}:${h.piece ? `piece:${h.piece.from}:${h.piece.start}-${h.piece.to}:${h.piece.end}` : keyOf(h.at)}`;
+
+/** Where the card of a piece goes: around it, or at its last line when it is tall and would leave no room. */
+function boxOfPiece(root: HTMLElement, p: CodePiece): Hovered["box"] | null {
+  const a = rowOfLine(root, p.from)?.getBoundingClientRect(), z = rowOfLine(root, p.to)?.getBoundingClientRect();
+  const end = z ?? a;
+  if (!end) return null;
+  const top = a && end.bottom - a.top < window.innerHeight * 0.4 ? a.top : end.top;
+  return { left: end.left + 48, top, bottom: end.bottom };
 }
 
 /** An explanation whose link leads to another file, perhaps on another page (Changes to Explore): it goes on there. */
@@ -46,7 +59,7 @@ let carried: { hovered: Hovered; turns: HelpTurn[]; to: string } | null = null;
 
 /**
  * Reading help for the code in `root` (Explore's file, or a diff): click or select a name to light up every
- * use, rest on one for its type and docs, Alt for the agent's explanation, and lists of uses across the
+ * use, rest on one for its type and docs, Alt for the agent's explanation (of selected code too), and lists of uses across the
  * project. `text` is the open file as it is on disk; null when only an old version is shown, which a
  * language server and the helper cannot answer about. Draws a strip to place under the code, while a name is picked.
  */
@@ -80,6 +93,13 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
       reading.go = null;
     };
   }, [file, diff, onGo]);
+  useEffect(() => {
+    reading.selected = () => (root.current && file ? pieceOf(window.getSelection(), root.current, file) : null);
+    return () => {
+      reading.selected = null;
+      reading.tapped = null;
+    };
+  }, [root, file]);
 
   // ---- the picked name and its uses here
   const [picked, setPicked] = useState<{ at: CodeName; file: string } | null>(null);
@@ -168,6 +188,29 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
     pinned.current = false;
     carried = null;
   }, []);
+  // The code an answer is about stays marked while the answer is open.
+  const about = helping ? hovered?.piece ?? null : null;
+  useEffect(() => markPiece("name", about), [about]);
+  useEffect(() => () => markPiece("name", null), []);
+  const marked = useMarkedPieces();
+  useEffect(() => {
+    const el = root.current;
+    const mine = marked.filter((p) => p.file === file);
+    if (!el || !mine.length) return;
+    let frame = 0;
+    const draw = () => {
+      frame = 0;
+      paintPieces(mine.flatMap((p) => rangesOfPiece(el, p)));
+    };
+    draw();
+    const seen = new MutationObserver(() => { frame ||= requestAnimationFrame(draw); });
+    seen.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => {
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+      paintPieces([]);
+    };
+  }, [root, file, marked]);
   const latest = useRef({ pick, define, picked, hovered, live, file, lines });
   latest.current = { pick, define, picked, hovered, live, file, lines };
   // Another file ends the docs card; an explanation waits in the corner, with the way back.
@@ -181,13 +224,15 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
     let leave: ReturnType<typeof setTimeout> | undefined;
     let picking: ReturnType<typeof setTimeout> | undefined;
     let last = { x: 0, y: 0 };
+    /** Nothing was pressed since the open piece was asked about: the answer drawn in the code may have cut its selection short. */
+    let same = false;
     const open = (x: number, y: number, help: boolean) => {
       const hit = nameAtPoint(el, x, y);
       if (!hit || (isKeyword(hit.found.name) && !help) || !latest.current.live(hit.found)) return false;
       clearTimeout(leave);
       const { hovered: cur, file, lines } = latest.current;
       if (!file) return false;
-      if (!cur || cur.file !== file || keyOf(cur.at) !== keyOf(hit.found)) {
+      if (!cur || cur.piece || cur.file !== file || keyOf(cur.at) !== keyOf(hit.found)) {
         const b = [...hit.range.getClientRects()].find((r) => y >= r.top - 2 && y <= r.bottom + 2) ?? hit.range.getBoundingClientRect();
         setHovered({ at: hit.found, box: { left: b.left, top: b.top, bottom: b.bottom }, file, lines: lines?.length ?? 0 });
         setHelping(help);
@@ -196,6 +241,22 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
         setHelping(true);
         pinned.current = true;
       }
+      return true;
+    };
+    /** Explain selected code. False when it cannot be, or is what the open card is about. */
+    const openPiece = (piece: CodePiece) => {
+      const { hovered: cur, file, lines } = latest.current;
+      const box = boxOfPiece(el, piece);
+      // Like a name: only code of the file as it is now.
+      if (!file || !box || piece.side === "old" || !lines || piece.to > lines.length) return false;
+      const next: Hovered = { at: { name: pieceLabel(piece), side: "new", line: piece.to, col: 0, text: "" }, box, file, lines: lines.length, piece };
+      if (cur && pinned.current && idOf(cur) === idOf(next)) return false;
+      clearTimeout(rest);
+      clearTimeout(leave);
+      same = true;
+      setHovered(next);
+      setHelping(true);
+      pinned.current = true;
       return true;
     };
     const later = () => {
@@ -227,6 +288,7 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
     };
     const down = (e: PointerEvent) => {
       clearTimeout(picking);
+      if (!onCard(e.target)) same = false;
       // A click ends the docs card, never an explanation.
       if (pinned.current || onCard(e.target)) return;
       clearTimeout(rest);
@@ -259,18 +321,26 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
       if (e.key === "Escape") {
         if (hovered) hide();
         else if (picked) pick(null);
-      } else if (e.key === "F12" && (hovered?.file === file || picked)) {
+      } else if (e.key === "F12" && ((hovered?.file === file && !hovered?.piece) || picked)) {
         // An explanation stays open while other names are clicked: then the clicked one is meant.
-        const at = hovered?.file === file && !(pinned.current && picked) ? hovered!.at : picked!.at;
+        const at = hovered?.file === file && !hovered?.piece && !(pinned.current && picked) ? hovered!.at : picked!.at;
         e.preventDefault();
         pick(at);
         if (e.shiftKey) setList("uses");
         else void define(at);
       }
     };
-    // On the name under the pointer, or the card's own.
+    // On selected code, else on the name under the pointer, or the card's own.
     const offAlt = onAlt({
       tap: () => {
+        const { hovered: cur, file, live } = latest.current;
+        const piece = (same && cur?.piece) || (file ? pieceOf(window.getSelection(), el, file) : null);
+        // The ask bar takes it if a second tap follows: drawing the answer may clear the selection by then.
+        reading.tapped = piece ?? cur?.piece ?? null;
+        const under = piece && nameAtPoint(el, last.x, last.y)?.found;
+        // One selected name is a name; and one pointed at well away from the selection is what is meant now.
+        const name = !!under && live(under) && (under.line < piece.from - 1 || under.line > piece.to + 1 || (piece.from === piece.to && under.line === piece.from && under.name === piece.text.trim()));
+        if (piece && !name && openPiece(piece)) return;
         if (open(last.x, last.y, true) || !latest.current.hovered || !card.current?.matches(":hover")) return;
         setHelping(true);
         pinned.current = true;
@@ -304,7 +374,7 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
   const docs = useQuery({
     queryKey: ["name-docs", project.id, file, text, hovered && keyOf(hovered.at)],
     queryFn: () => reader!.hover(hovered!.at.line, hovered!.at.col),
-    enabled: !!hovered && hovered.file === file && !!reader && !isKeyword(hovered.at.name),
+    enabled: !!hovered && !hovered.piece && hovered.file === file && !!reader && !isKeyword(hovered.at.name),
     staleTime: Infinity, gcTime: 60_000, retry: false,
   });
 
@@ -313,7 +383,7 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
   return (
     <>
       {hovered && file && (docs.data || helping) && (
-        <NameCard key={`${hovered.file}:${keyOf(hovered.at)}`} root={root} card={card} open={file} hovered={hovered} start={hovered === brought?.hovered ? brought.turns : undefined} docs={docs.data ?? ""}
+        <NameCard key={idOf(hovered)} root={root} card={card} open={file} hovered={hovered} start={hovered === brought?.hovered ? brought.turns : undefined} docs={docs.data ?? ""}
           helping={helping} onHelp={() => { setHelping(true); pinned.current = true; }} onClose={hide} onGo={onGo} />
       )}
       {picked && (
@@ -357,17 +427,17 @@ function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onH
   helping: boolean; onHelp: () => void; onClose: () => void; onGo: (path: string, line: number) => void;
 }) {
   const { project, rel } = useProject();
-  const { at, file, lines, box: first } = hovered;
+  const { at, file, lines, piece, box: first } = hovered;
   const [docs, setDocs] = useState(loaded);
   if (loaded && loaded !== docs) setDocs(loaded);
-  const h = useHelper(project.id, useMemo(() => ({ file, name: at.name, line: at.line }), [file, at.name, at.line]), start);
+  const h = useHelper(project.id, useMemo(() => (piece ? { file, name: "", line: piece.from, piece } : { file, name: at.name, line: at.line }), [file, at.name, at.line, piece]), start);
   const { ask } = h;
   const [inCode] = useInCode();
   const embed = helping && inCode;
   useEffect(() => {
     if (helping && !start) void ask();
   }, [helping, ask, start]);
-  const turns = useMemo(() => h.turns.map((t, i) => ({ ...t, ...splitHelp(t.text, at.line, lines, !h.busy || i < h.turns.length - 1) })), [h.turns, h.busy, at.line, lines]);
+  const turns = useMemo(() => h.turns.map((t, i) => ({ ...t, ...splitHelp(t.text, piece ? 0 : at.line, lines, !h.busy || i < h.turns.length - 1) })), [h.turns, h.busy, at.line, piece, lines]);
   // `tables.py:53` and "line 53" in an answer open that line; a bare line or this file's own name means this file.
   const files = useProjectFiles(project.id, helping);
   const code = useMemo((): CodeLinks => ({
@@ -400,14 +470,14 @@ function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onH
     if (!helping || !el) return;
     return followCode(el, () => {
       const view = el.getBoundingClientRect();
-      const seen = (r?: DOMRect) => !!r && r.bottom > view.top && r.top < view.bottom;
-      const b = open === file ? usesIn(el, at.name).find((u) => u.key === keyOf(at))?.ranges[0].getBoundingClientRect() : undefined;
+      const seen = (r?: { top: number; bottom: number }) => !!r && r.bottom > view.top && r.top < view.bottom;
+      const b = open !== file ? undefined : piece ? boxOfPiece(el, piece) ?? undefined : usesIn(el, at.name).find((u) => u.key === keyOf(at))?.ranges[0].getBoundingClientRect();
       const inView = seen(b) || (embed && seen(el.querySelector('[data-code-answer="name"]')?.getBoundingClientRect()));
       if (seen(b)) setBox((o) => (o.left === b!.left && o.top === b!.top && o.bottom === b!.bottom ? o : { left: b!.left, top: b!.top, bottom: b!.bottom }));
       const to = { right: window.innerWidth - view.right + 16, bottom: window.innerHeight - view.bottom + 12 };
       setDock((o) => (inView ? null : o && o.right === to.right && o.bottom === to.bottom ? o : to));
     });
-  }, [helping, embed, root, at, open, file]);
+  }, [helping, embed, root, at, piece, open, file]);
   const scale = screenScale();
   const [left, setLeft] = useState(first.left / scale);
   useLayoutEffect(() => {
@@ -418,12 +488,12 @@ function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onH
   const visit = useRef((_: number) => {});
   visit.current = (i) => {
     const n = notes[i - 1];
-    follow.current(n?.file ?? file, n?.line ?? at.line);
+    follow.current(n?.file ?? file, n?.line ?? piece?.from ?? at.line);
     if (embed) showAnswer(n ? noteId(n) : "name");
   };
   const back = (
-    <button className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted hover:text-ink" onClick={() => visit.current(0)} title={`${rel(file)}:${at.line}`} data-name-back>
-      <CornerUpLeft className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Back to <span className="font-mono">{at.name}</span>, {open === file ? "" : `${file.split("/").pop()} `}line {at.line}</span>
+    <button className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted hover:text-ink" onClick={() => visit.current(0)} title={`${rel(file)}:${piece?.from ?? at.line}`} data-name-back>
+      <CornerUpLeft className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Back to <span className="font-mono">{at.name}</span>{piece ? (open === file ? "" : `, ${file.split("/").pop()}`) : `, ${open === file ? "" : `${file.split("/").pop()} `}line ${at.line}`}</span>
     </button>
   );
 
@@ -431,7 +501,7 @@ function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onH
   useEffect(() => {
     if (!embed) return setAnswers("name", []);
     setAnswers("name", [
-      { id: "name", file, line: at.line, node: <HelpTurns h={h} turns={turns} code={code} onClose={onClose} /> },
+      { id: "name", file, line: at.line, node: <HelpTurns about={piece && at.name} h={h} turns={turns} code={code} onClose={onClose} /> },
       ...notes.map((n, i): CodeAnswer => ({ id: noteId(n), file: n.file ?? file, line: n.line, node: (
         <div className="flex items-start gap-2">
           <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
@@ -446,7 +516,7 @@ function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onH
     ]);
     // `h` is new each render; what it holds is in `turns`, `busy` and `error`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [embed, file, files, project.root, at.line, turns, notes, code, h.busy, h.error, onClose]);
+  }, [embed, file, files, project.root, at.line, at.name, piece, turns, notes, code, h.busy, h.error, onClose]);
   useEffect(() => () => setAnswers("name", []), []);
   if (embed) return dock && createPortal(
     <div ref={card} className="app-zoom fixed z-40 flex max-w-[min(420px,80vw)] items-center gap-3 rounded-md border border-line bg-panel px-3 py-1.5 shadow-soft" style={{ right: dock.right / scale, bottom: dock.bottom / scale }}>
@@ -467,7 +537,7 @@ function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onH
           <div className={clsx(docs && !dock && "mt-2 border-t border-line pt-1.5")}>
             {!helping
               ? <button className="flex w-full items-center gap-1.5 text-left text-[12px] text-muted hover:text-ink" onClick={onHelp} data-name-help-start><Sparkles className="h-3 w-3" /> Press Alt to have your agent explain it</button>
-              : <HelpTurns h={h} turns={turns} code={code} onClose={onClose} />}
+              : <HelpTurns about={piece && at.name} h={h} turns={turns} code={code} onClose={onClose} />}
           </div>
         </div>,
         document.body,
@@ -482,12 +552,13 @@ const ARROW = "rounded p-0.5 text-muted hover:bg-raised hover:text-ink disabled:
 
 type Shown = ReturnType<typeof useHelper>["turns"][number] & ReturnType<typeof splitHelp>;
 
-function HelpTurns({ h, turns, code, onClose }: { h: ReturnType<typeof useHelper>; turns: Shown[]; code: CodeLinks; onClose: () => void }) {
+function HelpTurns({ about, h, turns, code, onClose }: { about?: string; h: ReturnType<typeof useHelper>; turns: Shown[]; code: CodeLinks; onClose: () => void }) {
   const [question, setQuestion] = useState("");
   const [inCode, setInCode] = useInCode();
   const last = turns[turns.length - 1];
   return (
     <div className={inCode ? "" : "w-[min(480px,86vw)]"} data-name-help>
+      {about && <p className="mb-1 text-[12px] text-muted" data-name-help-piece>Selected code, {about}</p>}
       {turns.map((t, i) => (
         <div key={i} className={clsx(i > 0 && "mt-2")}>
           {t.question && <p className="text-[12.5px] font-medium text-accent">{t.question}</p>}

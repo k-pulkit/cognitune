@@ -1,7 +1,11 @@
 import type { DiffSpec } from "@core/types";
+import type { CodePiece } from "./codePiece";
 
-/** The code on screen, for the ask bar, which lives outside the pages: the open file, the diff it is shown as, and how the page jumps. */
-export const reading: { file: string | null; diff: DiffSpec | null; go: ((path: string, line: number) => void) | null } = { file: null, diff: null, go: null };
+/** The code on screen, for the ask bar, which lives outside the pages: the open file, the diff it is shown as, how the page jumps, and the code selected in it. `tapped`: what was selected at the last Alt. */
+export const reading: {
+  file: string | null; diff: DiffSpec | null; go: ((path: string, line: number) => void) | null;
+  selected: (() => CodePiece | null) | null; tapped: CodePiece | null;
+} = { file: null, diff: null, go: null, selected: null, tapped: null };
 
 const OPEN = "cognitune:ask";
 /** Open the ask bar from a button. */

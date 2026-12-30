@@ -1,6 +1,6 @@
 import { stream } from "hono/streaming";
 import { startLive } from "../../core/agent/live.js";
-import { Helper, HELPER_SYSTEM, type HelpRequest } from "../../core/helper.js";
+import { Helper, HELPER_SYSTEM, type HelpRequest, type Piece } from "../../core/helper.js";
 import { Workspace } from "../../core/workspace.js";
 import type { DiffSpec } from "../../core/types.js";
 import type { RouteCtx } from "./ctx.js";
@@ -12,7 +12,7 @@ export function stopHelpers(): void {
 }
 
 /**
- * The reading helper (Alt on a name): the answer streams back as JSON lines, `{by}` (which agent), `{text}` as it is written, then
+ * The reading helper (Alt on a name or on selected code): the answer streams back as JSON lines, `{by}` (which agent), `{text}` as it is written, then
  * `{done}`, `{stopped}` (a newer question took over) or `{error}`. Closing the request stops the reply.
  */
 export function helperRoutes(ctx: RouteCtx): void {
@@ -28,15 +28,18 @@ export function helperRoutes(ctx: RouteCtx): void {
 
   api.post("/projects/:pid/helper", async (c) => {
     const p = project(c);
-    const b = await body<{ project?: boolean; file?: string; name?: string; line?: number; question?: string; said?: string; diff?: DiffSpec }>(c);
+    const b = await body<{ project?: boolean; file?: string; name?: string; line?: number; question?: string; said?: string; diff?: DiffSpec; piece?: { file?: string; side?: string; from?: number; to?: number; text?: string } }>(c);
     const line = Number(b.line);
     const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
     const question = text(b.question, 1000), said = text(b.said, 6000);
     if (b.project && !question) return fail(c, 400, "ask a question");
-    if (!b.project && (typeof b.file !== "string" || typeof b.name !== "string" || !b.name || b.name.length > 200 || !Number.isInteger(line) || line < 1)) return fail(c, 400, "name a file, a line and a name");
+    const s = b.piece;
+    if (s && !(typeof s.file === "string" && typeof s.text === "string" && s.text.trim() && Number.isInteger(s.from) && Number.isInteger(s.to) && s.from! >= 1 && s.to! >= s.from!)) return fail(c, 400, "select some code");
+    if (!b.project && (typeof b.file !== "string" || typeof b.name !== "string" || (!b.name && !s) || b.name.length > 200 || !Number.isInteger(line) || line < 1)) return fail(c, 400, "name a file, a line and a name");
     const a = agent();
     if (!a.helpers.length) return fail(c, 503, a.info.detail);
     const ws = new Workspace(p);
+    const piece: Piece | undefined = s && { rel: ws.rel(s.file!), from: s.from!, to: s.to!, old: s.side === "old", text: s.text! };
     /** The diff on screen, every file of it, with `first` leading. */
     const changes = (first?: string) => {
       const d = b.diff;
@@ -56,10 +59,10 @@ export function helperRoutes(ctx: RouteCtx): void {
       } catch {
         // The file on screen is only context: one that is gone or binary does not stop the question.
       }
-      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, question: question!, said, changes: changes(file?.path) };
+      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, piece, question: question!, said, changes: changes(file?.path) };
     } else {
       const file = ws.read(b.file!);
-      ask = { file, name: b.name!, line, question, said, changes: changes(file.path) };
+      ask = { file, name: b.name!, line, piece, question, said, changes: changes(file.path) };
     }
     let h = byProject.get(p.id);
     if (!h) {

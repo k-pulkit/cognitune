@@ -3,17 +3,19 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, Maximize2, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripHorizontal, Maximize2, Sparkles, X } from "lucide-react";
 import type { FileContent } from "@core/types";
 import { get } from "@/lib/api";
 import { onAlt } from "@/lib/altTap";
 import { setAnswers, showAnswer, useInCode, type CodeAnswer } from "@/lib/codeAnswers";
+import { markPiece, pieceLabel, type CodePiece } from "@/lib/codePiece";
 import { cardOf, linkCards, splitCards, type AskCard } from "@/lib/askCards";
 import { resolveCited } from "@/lib/lines";
 import { langOf } from "@/lib/path";
 import { useProject } from "@/lib/project";
 import { useProjectFiles } from "@/lib/projectFiles";
 import { onOpenAsk, reading } from "@/lib/reading";
+import { useDragPlace } from "@/lib/useDragPlace";
 import { useHelper } from "@/lib/useHelper";
 import { WhereSwitch } from "./CodeAnswerRow";
 import { CodeView } from "./CodeView";
@@ -29,7 +31,7 @@ const SHORT = 12;
  * Alt twice: a search bar in the middle of the window for a question about the project. The reading helper's
  * agent answers with short cards that point at code and at each other. Opening a card's code moves the bar to
  * the corner, so the answer stays beside the code; so does a click beside the bar. Only Escape, the X or Alt
- * twice again close it. With "In code", the cards sit under their lines instead and
+ * twice again close it. Code selected before Alt twice is what the question is about, and stays marked. With "In code", the cards sit under their lines instead and
  * the corner keeps only the list of them. For exploring: nothing is saved.
  */
 export function AskBar() {
@@ -40,15 +42,26 @@ export function AskBar() {
   const [inCode, setInCode] = useInCode();
   /** The card last opened, as "turn:card" (cards count from 1). */
   const [active, setActive] = useState("");
+  /** The selected code the questions are about. */
+  const [piece, setPiece] = useState<CodePiece | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
-  const h = useHelper(project.id, useMemo(() => ({ project: true as const, file: () => reading.file ?? openFile ?? undefined }), [openFile]));
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useDragPlace(box, `cognitune.askPlace.${mode === "corner" ? "corner" : "center"}`, mode !== "closed");
+  const h = useHelper(project.id, useMemo(() => ({ project: true as const, file: () => reading.file ?? openFile ?? undefined, piece: () => piece }), [openFile, piece]));
   const files = useProjectFiles(project.id, mode !== "closed");
 
   useEffect(() => {
-    const off = [onAlt({ double: () => setMode((m) => (m === "center" ? "closed" : "center")) }), onOpenAsk(() => setMode("center"))];
+    // A new selection replaces the last one; a bar opened again without one is about the whole project.
+    const open = (p: CodePiece | null) => {
+      if (mode !== "center") setPiece((old) => p ?? (mode === "corner" ? old : null));
+      setMode("center");
+    };
+    const off = [onAlt({ double: () => (mode === "center" ? setMode("closed") : open(reading.tapped)) }), onOpenAsk(() => open(reading.selected?.() ?? null))];
     return () => off.forEach((f) => f());
-  }, []);
+  }, [mode]);
+  useEffect(() => markPiece("ask", mode === "closed" ? null : piece), [mode, piece]);
+  useEffect(() => () => markPiece("ask", null), []);
   useEffect(() => {
     if (mode === "center") input.current?.select();
   }, [mode]);
@@ -147,16 +160,23 @@ export function AskBar() {
   return createPortal(
     <>
       {center && <div className="fixed inset-0 z-40 bg-black/25" onPointerDown={() => setMode("corner")} data-ask-dim />}
-      <div data-ask-bar={mode} role="dialog" aria-label="Ask about this project"
+      <div ref={box} style={drag.style} data-ask-bar={mode} role="dialog" aria-label="Ask about this project"
         className={clsx("app-zoom fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-panel text-[13.5px] shadow-2xl",
           center ? "left-1/2 top-[14vh] max-h-[72vh] w-[min(700px,92vw)] -translate-x-1/2" : "bottom-10 right-4 max-h-[56vh] w-[min(340px,80vw)]")}>
-        <div className={clsx("flex shrink-0 items-center gap-3", center ? "px-4 py-3" : "px-3 py-2")}>
+        <div {...drag.handle} data-ask-grip title="Drag to move. Double click to put it back." className="flex h-4 shrink-0 cursor-grab touch-none items-center justify-center text-muted hover:bg-raised hover:text-ink active:cursor-grabbing"><GripHorizontal className="h-3.5 w-3.5" /></div>
+        <div className={clsx("flex shrink-0 items-center gap-3", center ? "px-4 pb-3 pt-1" : "px-3 pb-2 pt-0.5")}>
           {h.busy ? <Spinner className="h-4 w-4 shrink-0" /> : <Sparkles className="h-4 w-4 shrink-0 text-accent" />}
           <input ref={input} className={clsx("min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted", center ? "text-[17px]" : "text-[13.5px]")} autoFocus={center} maxLength={1000}
-            placeholder={h.turns.length ? "Ask more" : "Ask about this project"} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()} />
+            placeholder={piece ? "Ask about the selected code" : h.turns.length ? "Ask more" : "Ask about this project"} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()} />
           {!center && <button className="text-muted hover:text-ink" onClick={() => setMode("center")} aria-label="Back to the middle" title="Back to the middle (Alt twice)"><Maximize2 className="h-3.5 w-3.5" /></button>}
           <button className="text-muted hover:text-ink" onClick={() => setMode("closed")} aria-label="Close" title="Close (Esc). The answers stay until you leave the project."><X className="h-4 w-4" /></button>
         </div>
+        {piece && (
+          <div className={clsx("flex shrink-0 items-center gap-1.5 pb-2 text-[12px] text-muted", center ? "px-4" : "px-3")} data-ask-piece>
+            <button className="codeline min-w-0 truncate" title="Show the selected code" onClick={() => jump(piece.file, piece.from)}>{piece.file.split("/").pop()} {pieceLabel(piece)}</button>
+            <button className="hover:text-ink" onClick={() => setPiece(null)} aria-label="Ask about the whole project instead" title="Ask about the whole project instead"><X className="h-3.5 w-3.5" /></button>
+          </div>
+        )}
         {(turns.length > 0 || h.error) && (
           <div ref={scroll} className={clsx("min-h-0 flex-1 space-y-4 overflow-auto border-t border-line", center ? "px-4 py-3" : "px-3 py-2")}>
             {turns.map((t, i) => {
@@ -173,7 +193,7 @@ export function AskBar() {
               };
               return (
                 <div key={i} data-ask-turn={i}>
-                  {t.question && <p className="mb-1 font-medium text-accent">{t.question}</p>}
+                  {t.question && <p className="mb-1 font-medium text-accent">{t.question}{t.about && <span className="ml-2 text-[12px] font-normal text-muted">{t.about}</span>}</p>}
                   {t.intro ? <Markdown className="name-docs" code={code}>{linkCards(t.intro, t.cards.length)}</Markdown> : !t.cards.length && h.busy && <p className="text-muted">Looking through the code…</p>}
                   <ol className={clsx("mt-2", inCode && !center ? "space-y-0.5" : "space-y-2")}>
                     {t.cards.map((c, j) => inCode && !center ? (

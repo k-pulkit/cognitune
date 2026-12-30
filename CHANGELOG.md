@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Select a piece of code and press Alt: the agent explains that piece. With Alt twice, the question is about it. The
+  code stays marked while the answer is open.
+- Drag the Alt twice box by the grip on its top edge; it stays where you leave it. A double click puts it back.
 - An Alt answer stays open when you click in the code or open another file; Escape closes it.
 - Alt twice: a click beside the bar moves it to the corner instead of closing it; Escape closes it.
 

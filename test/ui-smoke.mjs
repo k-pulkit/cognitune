@@ -274,6 +274,49 @@ await shot("8-progress");
   await page.waitForTimeout(100);
   ok((await page.locator("[data-code-answer]").count()) === 0, "closing the bar takes the cards out of the code");
   await page.evaluate(() => localStorage.setItem("cognitune.answersInCode", "0"));
+  // Selected code: Alt explains it, Alt twice asks about it, and it stays marked.
+  const marked = () => page.evaluate(() => [...(CSS.highlights.get("asked-code") ?? [])].map((r) => r.toString()).join("|"));
+  const select = async () => {
+    await page.evaluate(() => getSelection().removeAllRanges()); // a press on selected text would drag it
+    const a = await word("MAX_TURNS");
+    const line = await page.evaluate(() => document.querySelector('[data-line="70"]').getBoundingClientRect().height);
+    await page.mouse.move(...a);
+    await page.mouse.down();
+    await page.mouse.move(a[0] + 20, a[1] + 2 * line, { steps: 5 });
+    await page.mouse.up();
+    return page.evaluate(() => getSelection().toString());
+  };
+  await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(`${root}/src/core/helper.ts`)}`);
+  const chosen = await select();
+  await page.keyboard.press("Alt");
+  await page.locator("[data-name-help] input").waitFor();
+  ok(/^Selected code, lines \d+-\d+$/.test(await page.locator("[data-name-help-piece]").textContent()), "Alt on selected code explains that code");
+  await page.mouse.click(700, 20);
+  ok((await marked()).replace(/\W/g, "") === chosen.replace(/\W/g, ""), "and it stays marked, exactly, after a click elsewhere");
+  await shot("explain-selection");
+  await page.keyboard.press("Escape");
+  ok(!(await marked()), "until Escape");
+  await select();
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Alt");
+  await page.keyboard.press("Alt");
+  await page.locator("[data-ask-piece]").waitFor();
+  await bar.locator("input").fill("why these numbers?");
+  await page.keyboard.press("Enter");
+  await bar.getByText(/why these numbers\? \(lines \d+-\d+\)/).waitFor();
+  await page.locator("[data-ask-dim]").click({ position: { x: 5, y: 400 } });
+  ok((await marked()).replace(/\W/g, "") === chosen.replace(/\W/g, ""), "Alt twice asks about the selected code, and marks it");
+  const spot = () => bar.boundingBox();
+  const g = await page.locator("[data-ask-grip]").boundingBox(), was = await spot();
+  await page.mouse.move(g.x + 40, g.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(g.x - 260, g.y - 142, { steps: 5 });
+  await page.mouse.up();
+  const now = await spot();
+  ok(Math.abs(was.x - 300 - now.x) < 3 && now.y < was.y, "the bar can be dragged");
+  await shot("ask-selection");
+  await page.keyboard.press("Escape");
+  ok(!(await marked()) && (await bar.count()) === 0, "Escape closes it and the mark goes");
 }
 
 await page.goto(`${url}/p/${pid}/changes`);
