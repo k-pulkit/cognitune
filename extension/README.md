@@ -158,6 +158,7 @@ All under **cognitune:** in the Command Palette (Ctrl/Cmd+Shift+P).
 | Explain / Data flow / Failure modes / More lenses… | The same as the right-click items, on the current file. |
 | Learn from uncommitted changes | Changes page for the repo. |
 | Install agent skills | Install, update or remove the skills for your coding agent. |
+| Open a project… | Pick any project from a list, whatever folder is open. |
 | Restart server / Stop server | Control the server this window started. |
 | Show log | The server's output. |
 | Quiz me / Ask the tutor… / Teach it back… / Walk me through / Bug hunt / Practice / Review due cards | Listed once the feature is switched on. |

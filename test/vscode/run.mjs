@@ -19,13 +19,13 @@ git("init", "-q"); git("add", "."); git("commit", "-qm", "demo");
 const queue = join(proj, "src/queue.ts");
 writeFileSync(queue, readFileSync(queue, "utf8").replace("private nextId = 1;", "private nextId = 100;"));
 mkdirSync(user, { recursive: true }); mkdirSync(home);
-writeFileSync(join(user, "settings.json"), JSON.stringify({ "cognitune.port": port, "git.openRepositoryInParentFolders": "never", "chat.commandCenter.enabled": false, "workbench.startupEditor": "none", "workbench.secondarySideBar.defaultVisibility": "hidden", "diffEditor.useInlineViewWhenSpaceIsLimited": false, "telemetry.telemetryLevel": "off", "update.mode": "none" }));
+writeFileSync(join(user, "settings.json"), JSON.stringify({ "cognitune.port": port, "git.openRepositoryInParentFolders": "never", "chat.commandCenter.enabled": false, "workbench.startupEditor": "none", ...(process.argv.includes("--agents") ? { "chat.experimental.agentsWindowEditorComments": true, "comments.thread.experimental.style": "floating" } : {}), "workbench.secondarySideBar.defaultVisibility": "hidden", "diffEditor.useInlineViewWhenSpaceIsLimited": false, "telemetry.telemetryLevel": "off", "update.mode": "none" }));
 const result = join(dir, "result.json"), log = join(dir, "prompts");
 writeFileSync(log, "");
-const env = { ...process.env, COGNITUNE_HOME: home, AGENT_LOG: log, TEST_PROJ: proj, TEST_AGENTS: process.argv.includes("--agents") ? "1" : "", TEST_RESULT: result, TEST_HOLD: hold, TEST_AGENT: join(here, "agent.cjs"), TEST_PORT: String(port) };
+const env = { ...process.env, COGNITUNE_HOME: home, AGENT_LOG: log, TEST_PROJ: proj, TEST_CDP: String(port + 700), TEST_AGENTS: process.argv.includes("--agents") ? "1" : "", TEST_RESULT: result, TEST_HOLD: hold, TEST_AGENT: join(here, "agent.cjs"), TEST_PORT: String(port) };
 for (const k of Object.keys(env)) if (k.startsWith("VSCODE_") || k === "ELECTRON_RUN_AS_NODE") delete env[k];
 const code = spawn("code", ["--new-window", `--extensionDevelopmentPath=${join(repo, "extension")}`, `--extensionTestsPath=${join(here, bare ? "bare.cjs" : "suite.cjs")}`,
-  `--user-data-dir=${join(dir, "u")}`, `--extensions-dir=${join(dir, "x")}`, "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", ...(process.argv.includes("--agents") ? ["--agents"] : bare ? [] : [proj])], { env, stdio: "ignore" });
+  `--user-data-dir=${join(dir, "u")}`, `--extensions-dir=${join(dir, "x")}`, `--remote-debugging-port=${port + 700}`, "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", ...(process.argv.includes("--agents") ? ["--agents"] : bare ? [] : [proj])], { env, stdio: "ignore" });
 code.on("exit", () => {});
 for (let i = 0; i < (hold ? 1800 : 300) && !existsSync(result); i++) await new Promise((r) => setTimeout(r, 300));
 if (!existsSync(result)) { console.log("no result: VS Code did not run the checks"); process.exit(1); }

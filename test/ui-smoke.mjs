@@ -232,6 +232,7 @@ await shot("8-progress");
   await page.locator("[data-name-help] .prose-g .codeline").nth(1).click();
   await page.waitForFunction(() => { const b = document.querySelector('[data-line="90"]')?.getBoundingClientRect(); return b && b.top > 0 && b.bottom < innerHeight; });
   ok((await page.locator("[data-name-help]").count()) === 1, "a line named in the answer is a link that shows it");
+  await page.locator("[data-name-help-notes] li").nth(1).waitFor().catch(() => {}); // its last words may still be coming in
   ok((await page.locator("[data-name-help-notes] li").count()) === 2, "a follow-up adds its notes to the earlier ones");
   await page.keyboard.press("Escape");
   ok((await page.locator("[data-name-card], [data-line-note]").count()) === 0, "Escape clears the card and the note");

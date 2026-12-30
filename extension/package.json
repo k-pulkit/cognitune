@@ -46,6 +46,12 @@
         "icon": "$(home)"
       },
       {
+        "command": "cognitune.pickProject",
+        "title": "Open a project…",
+        "category": "cognitune",
+        "icon": "$(folder-opened)"
+      },
+      {
         "command": "cognitune.lensFile",
         "title": "Open this file in cognitune",
         "category": "cognitune",
@@ -195,7 +201,7 @@
       },
       {
         "command": "cognitune.help.more",
-        "title": "Ask",
+        "title": "Send",
         "category": "cognitune"
       }
     ],
@@ -376,7 +382,7 @@
         {
           "command": "cognitune.help.close",
           "group": "navigation@3",
-          "when": "commentController == cognitune"
+          "when": "commentController == cognitune && config.comments.thread.experimental.style != 'floating'"
         }
       ],
       "comments/commentThread/context": [

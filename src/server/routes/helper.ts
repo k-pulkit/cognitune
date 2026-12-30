@@ -1,9 +1,13 @@
 import { stream } from "hono/streaming";
 import { startLive } from "../../core/agent/live.js";
 import { Helper, HELPER_SYSTEM, type HelpRequest, type Piece } from "../../core/helper.js";
+import { likelyFiles } from "../../core/likely.js";
 import { patchOf, Workspace } from "../../core/workspace.js";
-import type { DiffSpec } from "../../core/types.js";
+import type { DiffSpec, FileContent } from "../../core/types.js";
 import type { RouteCtx } from "./ctx.js";
+
+/** A project this small needs no filter: a look at its files shows them all. */
+const SMALL = 40;
 
 /** Running helpers, so a shutdown stops their agents. */
 const running = new Set<Helper>();
@@ -63,6 +67,19 @@ export function helperRoutes(ctx: RouteCtx): void {
       }
     };
     let ask: HelpRequest;
+    const repo = typeof b.file === "string" ? ws.repoOf(b.file) : undefined;
+    const inside = repo && repo !== p.root ? ws.rel(repo) : undefined;
+    /** Which files to start from; found anew for each follow-up, which may need others than the answer before. */
+    const likely = (file?: FileContent, diff?: { rel: string }[]) => {
+      const about = [question, b.project ? piece?.text.slice(0, 300) : undefined].filter(Boolean).join(" ");
+      return async () => {
+        const files = ws.filesFrom(repo);
+        return files.length <= SMALL ? [] : likelyFiles({
+          root: p.root, files, repo, open: file && { path: file.path, text: file.text }, name: b.project ? undefined : b.name || undefined,
+          question: about || undefined, said, changed: diff?.map((d) => d.rel),
+        });
+      };
+    };
     if (b.project) {
       let file;
       try {
@@ -70,14 +87,19 @@ export function helperRoutes(ctx: RouteCtx): void {
       } catch {
         // The file on screen is only context: one that is gone or binary does not stop the question.
       }
-      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, old, piece, question: question!, said, changes: changes(file?.path) };
+      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, old, piece, question: question!, said, repo: inside };
+      ask.changes = changes(file?.path);
+      ask.likely = likely(file, ask.changes);
     } else {
       const file = read(b.file!);
-      ask = { file, old, name: b.name!, line, piece, question, said, changes: changes(file.path) };
+      ask = { file, old, name: b.name!, line, piece, question, said, repo: inside };
+      ask.changes = changes(file.path);
+      ask.likely = likely(file, ask.changes);
     }
     let h = byProject.get(p.id);
     if (!h) {
-      const o = { root: p.root, system: `${HELPER_SYSTEM}\n\nThe project folder is ${p.root}. File paths are relative to it.` };
+      const repos = ws.repos().map((r) => ws.rel(r.path));
+      const o = { root: p.root, system: `${HELPER_SYSTEM}\n\nThe project folder is ${p.root}. File paths are relative to it.${repos.length > 1 ? ` It holds ${repos.length} git repositories: ${repos.slice(0, 40).join(", ")}.` : ""}` };
       h = new Helper(a.helpers.map(({ id, label }) => ({ label, start: () => startLive(id, store.settings(), o) })), Math.min(120, Math.max(1, Number(store.settings()["helper.idleMin"]) || 5)) * 60_000);
       byProject.set(p.id, h);
       running.add(h);

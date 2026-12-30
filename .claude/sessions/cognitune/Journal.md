@@ -203,3 +203,5 @@
 - [2026-12-30 14:53] note: Phase 18 review by a separate reviewer: eight findings, seven fixed (0799ab3); Escape in the reply box still closes everything, as the user asked.
 - [2026-12-30 15:11] note: Released 0.18.0: npm, the GitHub release and the VS Code Marketplace are live.
 - [2026-12-30 16:00] bugfix: Alt+A and the other VS Code commands ask for a project in a list when the window has no folder (the Agents window); before, they stopped or opened the start page; 325/325 tests, 11 checks in the Agents window.
+- [2026-12-30 16:29] decision: (user) Alt and Alt+A start in the git repository of the file, on files picked by a quick filter that runs again for each follow-up; with a folder of several repositories an answer may lead into the others.
+- [2026-12-30 16:29] bugfix: One X on an answer in the Agents window, no redraw while VS Code builds the reply button (two "Ask more"), new command "Open a project…"; 336/336 tests, 183 browser checks, 25 + 13 + 14 checks in VS Code windows.

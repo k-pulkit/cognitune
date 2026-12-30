@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
 import { EditorHelp } from "./editorHelp";
-import { choices, holding, type Known } from "./projects";
+import { type Choice, choices, holding, type Known, rootFor } from "./projects";
 import { COLOR_IDS, findTheme, readSyntax, type ThemeEntry } from "./theme";
 
 /**
@@ -270,7 +270,12 @@ async function folderFor(uri?: vscode.Uri, mustHold = false): Promise<string | u
   if (all.length && !(path && mustHold)) {
     return all.length === 1 ? all[0].uri.fsPath : (await vscode.window.showWorkspaceFolderPick({ placeHolder: "Open which folder in cognitune?" }))?.uri.fsPath;
   }
-  const pick = await vscode.window.showQuickPick(choices(known, path, mustHold), {
+  return pickFolder(choices(known, path, mustHold), mustHold);
+}
+
+/** The folder picked from a list; undefined when it was closed. */
+async function pickFolder(list: Choice[], mustHold = false): Promise<string | undefined> {
+  const pick = await vscode.window.showQuickPick(list, {
     title: "cognitune: which project?", placeHolder: mustHold ? "The agent looks through this folder to answer" : "Type to search your projects", matchOnDescription: true, ignoreFocusOut: true,
   });
   if (!pick || pick.root) return pick?.root;
@@ -772,12 +777,31 @@ export function activate(ctx: vscode.ExtensionContext) {
 
   // Alt+A in the editor.
   const help = new EditorHelp({
-    base, ensureServer: () => ensureServer(ctx), folderFor, projectId, files: projectFiles, log: (l) => out.appendLine(l),
+    base, ensureServer: () => ensureServer(ctx), projectId,
+    folderFor: async (uri, mustHold) => {
+      const known = (await fetchJson<Known[]>("/api/projects")).map((p) => p.root);
+      return (uri.scheme === "file" && rootFor(uri.fsPath, openFolders().map((f) => f.uri.fsPath), known)) || folderFor(uri, mustHold);
+    },
+    files: projectFiles, log: (l) => out.appendLine(l),
     openSettings: () => show(ctx, "/settings"),
   });
   ctx.subscriptions.push(help);
 
   reg("cognitune.open", command(ctx, async (id) => `/p/${id}`));
+  // Always asks, also with a folder open: the way to another project without opening its folder.
+  reg("cognitune.pickProject", async () => {
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "cognitune" }, () => ensureServer(ctx));
+      const here = openFolders().map((f) => ({ name: f.name, root: f.uri.fsPath }));
+      const root = await pickFolder(choices(await fetchJson<Known[]>("/api/projects"), undefined, false, here));
+      if (!root) return;
+      const id = await projectId(root);
+      watchDue(ctx, id);
+      await show(ctx, `/p/${id}`);
+    } catch (e) {
+      void vscode.window.showErrorMessage(`cognitune: ${(e as Error).message}`, "Show log").then((a) => a && out.show());
+    }
+  });
   reg("cognitune.review", command(ctx, async (id) => `/p/${id}/review`));
 
   // From the editor (title or context menu), the Explorer, or the palette (the active editor).

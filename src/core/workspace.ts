@@ -161,6 +161,26 @@ export class Workspace {
     return existsSync(r) ? listFiles(r).map((f) => join(r, f)) : [];
   }
 
+  /** The innermost git repository inside the project that holds `path`; undefined when there is none, or `path` is outside the project. */
+  repoOf(path: string): string | undefined {
+    let at: string;
+    try {
+      at = this.guard(path);
+    } catch {
+      return undefined; // a question about another project than the open file's
+    }
+    for (let d = dirname(at); d === this.project.root || d.startsWith(this.project.root + sep); d = dirname(d)) if (existsSync(join(d, ".git"))) return d;
+    return undefined;
+  }
+
+  /** The project's files, those of `repo` first and all there: a folder of many repositories may be cut before it. */
+  filesFrom(repo?: string): string[] {
+    const all = this.files();
+    if (!repo || repo === this.project.root) return all;
+    const own = listFiles(repo).map((f) => join(repo, f)), has = new Set(own);
+    return [...own, ...all.filter((f) => !has.has(f))];
+  }
+
   graph(): Graph {
     return importGraph(this.project.root, this.files());
   }

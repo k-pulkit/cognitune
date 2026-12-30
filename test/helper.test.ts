@@ -50,6 +50,29 @@ describe("reading helper", () => {
     h.close();
   });
 
+  it("lists the likely files, and with a follow-up only those not listed before", async () => {
+    const a = new Scripted((n) => `answer ${n}`);
+    const h = new Helper([{ label: "A", start: () => a }]);
+    const likely = (...rels: string[]) => async () => rels.map((rel) => ({ rel, why: "has a" }));
+    await h.ask(ask({ likely: likely("b.ts", "c.ts") }), () => {});
+    expect(a.prompts[0]).toContain("=== LIKELY FILES ===\nb.ts  (has a)\nc.ts  (has a)\n=== END ===");
+    await h.ask(ask({ question: "who calls it?", said: "answer 1", likely: likely("c.ts", "d.ts") }), () => {});
+    expect(a.prompts[1]).toContain("=== MORE LIKELY FILES ===\nd.ts  (has a)\n=== END ===");
+    await h.ask(ask({ question: "why?", said: "answer 2", likely: likely("b.ts") }), () => {});
+    expect(a.prompts[2]).not.toContain("LIKELY FILES");
+    // The filter is only a head start: one that fails does not stop the answer.
+    expect(await h.ask(ask({ line: 2, likely: async () => { throw new Error("no"); } }), () => {})).toBe(true);
+    h.close();
+  });
+
+  it("shows a large project as folders, not as the first paths by alphabet", async () => {
+    const a = new Scripted(() => "answer");
+    const h = new Helper([{ label: "A", start: () => a }]);
+    await h.ask({ project: { files: Array.from({ length: 700 }, (_, i) => `src/${i % 2 ? "a" : "b"}/f${i}.ts`) }, question: "what is here?" }, () => {});
+    expect(a.prompts[0]).toContain("=== PROJECT FOLDERS (700 files in all) ===\nsrc/a/ (350)\nsrc/b/ (350)\n=== END ===");
+    h.close();
+  });
+
   it("answers the same name again from memory, but not a follow-up question or a changed file", async () => {
     const a = new Scripted((n) => `answer ${n}`);
     const h = new Helper([{ label: "A", start: () => a }]);

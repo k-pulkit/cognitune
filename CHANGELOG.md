@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-- VS Code without a folder open, such as the Agents window: cognitune asks which project you mean, in a list you can
-  search, with the file's own folder first and **Open another folder…** last. Before, Alt+A stopped with an error and
-  the other commands opened the start page. A file in a project you already use needs no question.
+- Alt+A in VS Code works in the git repository of the file, with no question asked, also in a window without a folder
+  such as the Agents window. If you have a folder of several repositories open, or used one before, the answer starts in
+  the file's repository and can lead into the others. Only for a file in no repository does a list ask for the project.
+- The agent behind Alt and Alt+A starts from a short list of the files that probably matter for your question, found by
+  a quick filter, and picks from there. Each follow-up question filters again and adds the files it needs.
+- New command **cognitune: Open a project…**: pick any project from a list, whatever folder is open. The other
+  commands show that list too when no folder is open; before, they opened the start page.
+- Fixed: two X buttons on an answer in the Agents window, and sometimes two **Ask more** buttons.
+- Where the Agents window does not show answers in the code, Alt+A now says so and offers to turn on VS Code's
+  experimental setting for it.
 
 ## 0.18.0 (2026-12-30)
 

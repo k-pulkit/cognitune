@@ -1,5 +1,6 @@
 // A window with no folder open: which project is asked for in a list.
 const vscode = require("vscode"), { mkdirSync, readFileSync, writeFileSync, existsSync } = require("node:fs"), { join } = require("node:path");
+const { boxesOnScreen } = require("./dom.cjs");
 const sleep = (n) => new Promise((r) => setTimeout(r, n));
 const { TEST_RESULT, TEST_HOLD, TEST_AGENT, TEST_PORT, AGENT_LOG, TEST_PROJ: proj } = process.env;
 const checks = [];
@@ -21,23 +22,59 @@ exports.run = async () => {
     const settle = () => until(async () => { const b = help.boxes(); if (!b || b.busy) return false; await sleep(200); return help.boxes(); });
     const show = async (f) => { const e = await vscode.window.showTextDocument(vscode.Uri.file(join(proj, f)), { preview: false }); e.selection = new vscode.Selection(16, 14, 16, 14); };
 
-    await show("src/queue.ts");
+    // Next to the project, in no repository.
+    mkdirSync(join(proj, "../loose"), { recursive: true });
+    writeFileSync(join(proj, "../loose/a.ts"), readFileSync(join(proj, "src/queue.ts"), "utf8"));
+    await show("../loose/a.ts");
     run("cognitune.help");
     ok(await until(() => fetch(`${api}/health`).then((r) => r.ok, () => false), 25000), "the server starts without a folder");
     await send("/settings", "PUT", { "agent.mode": "claude", "agent.claudeCommand": TEST_AGENT });
     await sleep(1500);
-    ok(help.boxes()?.busy && !(await roots()).length, "Alt+A waits for a project, and adds none by itself", [help.boxes(), await roots()]);
+    ok(help.boxes()?.busy && !(await roots()).length, "for a file in no repository Alt+A waits for a project, and adds none by itself", [help.boxes(), await roots()]);
     await hold("1-explain");
     await run("workbench.action.closeQuickOpen");
     ok(await until(() => help.boxes() === null, 3000), "closing the list closes the answer", help.boxes());
 
     await show("src/queue.ts");
     run("cognitune.help");
-    await sleep(1500);
-    await run("workbench.action.acceptSelectedQuickOpenItem");
     let b = await settle();
-    ok(/holds jobs/.test(b?.main.text[0]) && b.others.length === 2, "the first choice is the file's own folder; the answer comes with its notes", b);
-    ok((await roots()).length === 1 && (await roots())[0].endsWith("/proj"), "that folder is now a project", await roots());
+    ok(/holds jobs/.test(b?.main.text[0]) && b.others.length === 2, "a file in a repository is explained with no question asked, with its notes", b);
+    ok((await roots()).length === 1 && (await roots())[0].endsWith("/proj"), "its repository is the project", await roots());
+
+    await show("src/queue.ts");
+    if (process.env.TEST_AGENTS) {
+      const boxes = (v) => vscode.workspace.getConfiguration().update("chat.experimental.agentsWindowEditorComments", v, vscode.ConfigurationTarget.Global);
+      await boxes(false);
+      run("cognitune.help");
+      await sleep(600);
+      ok(help.boxes() === null, "where the Agents window draws no boxes, no agent is asked for an answer nobody sees", help.boxes());
+      await run("notifications.clearAll");
+      await boxes(true);
+      await sleep(300);
+    }
+
+    // VS Code adds its reply button twice when a box is updated while that button is being made: when the box
+    // appears, and when its editor is shown again.
+    const seen = [];
+    const look = async () => { const main = (await boxesOnScreen()).find((x) => x.title === "inFlight"); seen.push(main ? `${main.asks} ${main.actions.join("+")}` : "none"); };
+    const busy = async (ms) => { for (const t = Date.now(); Date.now() - t < ms && help.open;) { help.open.turns[0] && (help.open.turns[0].text += " "); help.soon(help.open); await sleep(3); } };
+    for (let i = 0; i < 4; i++) {
+      run("cognitune.help");
+      await until(() => help.boxes());
+      await busy(900);
+      await settle();
+      await sleep(400);
+      await look();
+      await vscode.window.showTextDocument(vscode.Uri.file(join(proj, "src/worker.ts")), { preview: false });
+      await sleep(200);
+      const back = show("src/queue.ts");
+      await busy(900);
+      await back;
+      await sleep(400);
+      await look();
+      await run("cognitune.help.close");
+    }
+    ok(seen.every((x) => x === (process.env.TEST_AGENTS ? "1 codicon-arrow-up+codicon-arrow-down+codicon-review-comment-close" : "1 codicon-arrow-up+codicon-arrow-down+codicon-close+codicon-review-comment-collapse")), "one ask button and one X on the box, every time", seen);
 
     await show("src/worker.ts");
     run("cognitune.help");
@@ -47,7 +84,7 @@ exports.run = async () => {
 
     // A question may be about any project.
     const other = join(proj, "../other"), loose = join(proj, "../loose");
-    for (const d of [other, loose]) mkdirSync(d);
+    mkdirSync(other);
     writeFileSync(join(loose, "a.ts"), "export const a = 1;\n");
     writeFileSync(join(other, "b.ts"), "export const b = 1;\n");
     await send("/projects", "POST", { root: other, name: "Other" });
@@ -75,6 +112,14 @@ exports.run = async () => {
     await sleep(1500);
     await run("workbench.action.acceptSelectedQuickOpenItem");
     ok(await until(() => vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /cognitune/i.test(t.label)), 5000), "picking a project opens it in the panel");
+
+    await run("workbench.action.closeAllEditors");
+    const picking = run("cognitune.pickProject");
+    await sleep(1200);
+    await hold("4-pick");
+    await run("workbench.action.acceptSelectedQuickOpenItem");
+    await picking;
+    ok(await until(() => vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /cognitune/i.test(t.label)), 5000), "\"Open a project…\" opens the picked one");
   } catch (e) {
     ok(false, "the run", String(e?.stack ?? e));
   }

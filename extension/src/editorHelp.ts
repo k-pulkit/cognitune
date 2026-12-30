@@ -87,7 +87,14 @@ interface Open {
 const NAME = /[\p{L}_$][\p{L}\p{N}_$]*/u;
 /** Redraw at most this often while text comes in. */
 const DRAW_MS = 80;
+/**
+ * No redraw this soon after a box appears or an editor is shown again. VS Code is making the box's reply button
+ * then, and adds a second one when the box changes in the middle of that.
+ */
+const QUIET_MS = 250;
 const CONTEXT = "cognitune.help";
+/** VS Code's own switch for boxes in the editors of its Agents window; it is off for some people. */
+const AGENTS_BOXES = "chat.experimental.agentsWindowEditorComments";
 
 const linesOf = (r: vscode.Range) => {
   // A selection that ends at the start of a line does not mean that line.
@@ -125,7 +132,7 @@ export class EditorHelp implements vscode.Disposable {
     on("cognitune.help.more", (r: vscode.CommentReply) => this.more(r));
     on("cognitune.help.next", (t?: vscode.CommentThread) => this.step(1, t));
     on("cognitune.help.previous", (t?: vscode.CommentThread) => this.step(-1, t));
-    this.subs.push(this.marked, vscode.window.onDidChangeVisibleTextEditors(() => this.mark()), vscode.workspace.onDidChangeTextDocument((e) => this.edited(e)));
+    this.subs.push(this.marked, vscode.window.onDidChangeVisibleTextEditors(() => { this.quiet(); this.mark(); }), vscode.workspace.onDidChangeTextDocument((e) => this.edited(e)));
   }
 
   dispose(): void {
@@ -154,10 +161,24 @@ export class EditorHelp implements vscode.Disposable {
       file: basename(t.uri.path), scheme: t.uri.scheme, line: t.range!.end.line + 1, label: t.label ?? "", reply: t.canReply,
       by: t.comments.map((c) => c.author.name), text: t.comments.map((c) => (c.body as vscode.MarkdownString).value),
     });
-    return o ? { busy: o.busy, main: say(o.main), others: [...o.boxes.values()].map((b) => say(b.thread)) } : null;
+    return o ? { busy: o.busy || !!o.timer, main: say(o.main), others: [...o.boxes.values()].map((b) => say(b.thread)) } : null;
   }
 
   // ---- asking
+
+  /** In an Agents window that draws no boxes an answer would not be seen: say what to switch on instead. */
+  private noBoxes(): boolean {
+    // Not in the types of the VS Code versions this supports.
+    const agents = (vscode.workspace as { isAgentManaged?: boolean }).isAgentManaged;
+    const settings = vscode.workspace.getConfiguration();
+    if (!agents || settings.get(AGENTS_BOXES) !== false) return false;
+    void vscode.window.showInformationMessage("cognitune: VS Code does not show answers inside the code of the Agents window yet. It has an experimental setting for that.", "Turn it on").then(async (yes) => {
+      if (!yes) return;
+      await settings.update(AGENTS_BOXES, true, vscode.ConfigurationTarget.Global);
+      void vscode.window.setStatusBarMessage("cognitune: ready. Press Alt+A again.", 5000);
+    });
+    return true;
+  }
 
   private nothingHere() {
     void vscode.window.setStatusBarMessage("cognitune: put the cursor on a name, or select code, and press Alt+A. Twice asks about the project.", 5000);
@@ -166,12 +187,14 @@ export class EditorHelp implements vscode.Disposable {
   /** The first press: the box is there at once; the agent is asked when no second press follows. */
   private begin(): void {
     this.close();
+    if (this.noBoxes()) return this.taps.clear();
     const s = this.subject();
     if (s && (s.name || s.piece)) this.show(s, false, s.piece ? `Selected code, ${span(s.piece)}` : s.name!);
   }
 
   async askProject(): Promise<void> {
     this.close();
+    if (this.noBoxes()) return;
     const s = this.subject();
     if (!s) return void vscode.window.showInformationMessage("cognitune: open a file of the project first.");
     const about = s.piece ? `about ${span(s.piece)} of ${basename(s.file)}` : s.diff || s.before ? "about this change or the project" : "about this project";
@@ -280,7 +303,7 @@ export class EditorHelp implements vscode.Disposable {
     }
     if (this.open !== o) return;
     o.busy = false;
-    this.draw(o);
+    this.soon(o);
   }
 
   // ---- drawing
@@ -288,7 +311,7 @@ export class EditorHelp implements vscode.Disposable {
   private box(uri: vscode.Uri, line: number, label: string): vscode.CommentThread {
     if (!this.controller) {
       this.controller = vscode.comments.createCommentController("cognitune", "cognitune");
-      this.controller.options = { prompt: "Ask more", placeHolder: "Ask more about it" };
+      this.controller.options = { prompt: "Ask more", placeHolder: "Type a follow-up question" };
     }
     const at = new vscode.Range(line - 1, 0, line - 1, 0);
     const t = this.controller.createCommentThread(uri, at, []);
@@ -296,6 +319,7 @@ export class EditorHelp implements vscode.Disposable {
     t.canReply = false;
     t.contextValue = "cognitune";
     t.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;
+    this.quiet();
     return t;
   }
 
@@ -310,14 +334,19 @@ export class EditorHelp implements vscode.Disposable {
     o.timer ??= setTimeout(() => {
       o.timer = undefined;
       this.draw(o);
-    }, DRAW_MS);
+    }, Math.max(DRAW_MS, this.quietUntil - Date.now()));
+  }
+
+  private quietUntil = 0;
+  private quiet(): void {
+    this.quietUntil = Date.now() + QUIET_MS;
   }
 
   private draw(o: Open): void {
     if (this.open !== o) return;
     const s = o.subject;
     const text = (md: string, file: string | undefined, turn = 0, cards = 0) =>
-      helpText(md, { files: o.files, root: o.root, file, cards, cardKey: (n) => (o.boxes.has(`${turn}.${n}`) ? `${turn}.${n}` : undefined) });
+      helpText(md, { files: o.files, root: o.root, file, cards, cardKey: (n) => (places.some((p) => p.key === `${turn}.${n}`) ? `${turn}.${n}` : undefined) });
     const places: Place[] = [];
     const lost: string[] = [];
     /** Where a cited file is; undefined while that is being looked up. */
@@ -329,19 +358,23 @@ export class EditorHelp implements vscode.Disposable {
     };
     const said: string[] = [];
     if (o.project) {
+      // The texts link to cards further down, so every card gets its place first.
+      const write: (() => void)[] = [];
       o.turns.forEach((t, i) => {
         const { intro, cards } = splitCards(t.text);
-        const loose: string[] = [];
+        const loose: (() => string)[] = [];
         cards.forEach((c, k) => {
           // The last card is still being written: its place may be half a path.
           if (o.busy && i === o.turns.length - 1 && k === cards.length - 1 && !c.text) return;
           const at = c.path ? place(c.path, c.to ?? c.from!) : null;
           if (at === undefined) return;
-          if (!at) loose.push(`**${c.title}**${c.path ? ` (${c.path}:${c.from})` : ""}\n\n${text(c.text, s.file, i, cards.length)}`);
-          else places.push({ key: `${i}.${k + 1}`, uri: at.uri, line: at.line, from: Math.min(c.from!, at.line), label: `${k + 1}. ${c.title}`, body: text(c.text, at.file, i, cards.length) });
+          if (!at) loose.push(() => `**${c.title}**${c.path ? ` (${c.path}:${c.from})` : ""}\n\n${text(c.text, s.file, i, cards.length)}`);
+          else places.push({ key: `${i}.${k + 1}`, uri: at.uri, line: at.line, from: Math.min(c.from!, at.line), label: `${k + 1}. ${c.title}`, body: "" });
+          if (at) write.push(() => (places.find((p) => p.key === `${i}.${k + 1}`)!.body = text(c.text, at.file, i, cards.length)));
         });
-        said.push([text(intro, s.file, i, cards.length), ...loose].filter(Boolean).join("\n\n"));
+        write.push(() => (said[i] = [text(intro, s.file, i, cards.length), ...loose.map((f) => f())].filter(Boolean).join("\n\n")));
       });
+      write.forEach((f) => f());
     } else {
       const { from, to } = linesOf(s.range);
       const turns = o.turns.map((t, i) => splitHelp(t.text, s.piece ? 0 : from, s.doc.lineCount, !o.busy || i < o.turns.length - 1));
