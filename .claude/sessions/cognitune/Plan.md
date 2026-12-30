@@ -15,15 +15,15 @@
   - [x] 2.3 Escape closes the Alt answer first, then the ask box; with answers in the code, one Escape closes both
 - [x] Step 3 [build]: the API helper stops claiming to look things up — why: it has no tools, but its instructions tell it to search the project and cite lines (from reading the code, not run). Outcome 2026-12-30: 18/18 helper tests (against a local stand-in for the API), commit aa13fb7
   - [x] 3.1 with an API key, answers rest only on the text it was sent, and it says when that is not enough
-- [~] Step 4 [build]: the parts VS Code will share move out of the web app — why: Phase 18 needs them; copying them would be new debt
+- [x] Step 4 [build]: the parts VS Code will share move out of the web app — why: Phase 18 needs them; copying them would be new debt. Outcome 2026-12-30: 307/307 tests, 181 browser checks, commit 0ed098b
   - [x] 4.1 reading the answer stream, notes and cards in `src/core`, used by the web app and the extension
   - [x] 4.2 one pattern for "file:12-20"; today there are four
-- [ ] Step 5 [quick]: split and tidy the reading-help code — why quick: no behavior change
-  - [ ] 5.1 `CodeNames.tsx` (675 lines, five jobs) becomes the name strip, the uses list, the pointer and keys, and the answer card
-  - [ ] 5.2 one store for open answers and marked code, one "code was redrawn" watcher, one previous/next bar
-  - [ ] 5.3 card links are no longer disguised as file links (`card:2`)
-  - [ ] 5.4 selection code moves out of the `AskOnSelect` component, which `lib/` files import from
-- [ ] Step 6 [quick]: unit tests for selected code, the Alt tap and dragging; `docs/TECH-DEBT.md` updated, no tasks: one small change — why quick: tests and text; only the browser test covers these now
+- [~] Step 5 [quick]: split and tidy the reading-help code — why quick: no behavior change
+  - [x] 5.1 `CodeNames.tsx` (675 lines, five jobs) becomes the name strip, the uses list, the pointer and keys, and the answer card
+  - [x] 5.2 one store for open answers and marked code, one "code was redrawn" watcher, one previous/next bar
+  - [x] 5.3 card links are no longer disguised as file links (`card:2`)
+  - [x] 5.4 selection code moves out of the `AskOnSelect` component, which `lib/` files import from
+- [~] Step 6 [quick]: unit tests for selected code, the Alt tap and dragging; `docs/TECH-DEBT.md` updated, no tasks: one small change — why quick: tests and text; only the browser test covers these now
 - [ ] Step 7 [quick]: the app's Help, `cognitune help`, the README and the npm and Marketplace pages lead with Alt and Alt twice, then guides, lenses and the rest, with fresh demo screenshots, no tasks: text, pictures and order only — why quick: no behavior change; the user finds them easy to miss
 
 ## Phase 18 — Reading help in the VS Code editor

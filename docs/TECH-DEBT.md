@@ -11,6 +11,7 @@ structured replies, and the agent lens and cards skills (see [Before 0.13](#befo
 
 ## Contents
 
+- [After 0.17.2 (2026-12-30)](#after-0172-2026-12-30)
 - [Before 0.13 (2026-12-13)](#before-013-2026-12-13)
 - [After agent guides (2026-12-11)](#after-agent-guides-2026-12-11)
 - [Status on 2026-12-11](#status-on-2026-12-11)
@@ -23,6 +24,31 @@ structured replies, and the agent lens and cards skills (see [Before 0.13](#befo
   - [Server](#server)
   - [Web app](#web-app)
 - [Test gaps](#test-gaps)
+
+## After 0.17.2 (2026-12-30)
+
+A review of everything since 0.14.3: the VS Code theme, names and uses, the language servers, Alt and Alt twice,
+answers in the code, and dragging.
+
+### Fixed
+
+- **A click coloured the whole file again**, which froze a 3,000-line file for about two seconds; a file with notes
+  was coloured once per piece. Now once per file (`web/src/lib/codeLines.ts`).
+- **An answer that was cut off looked finished** (`src/core/answer/stream.ts`), an open answer ended or came back at
+  the wrong time (`web/src/lib/openAnswer.ts`), and one Escape closed two things.
+- **The API helper was told to search the project** with no tools to do it (`NO_TOOLS` in `src/core/agent/live.ts`).
+- **Reading an answer was web-only code**: stream, notes, cards and links are now in `src/core/answer/`, with one
+  pattern for `file:12-20` in place of four.
+- **`CodeNames.tsx` did everything** (675 lines): now the strip, the card, and the pointer and keys apart. Three
+  hand-written stores became `web/src/lib/store.ts`; three watchers for redrawn code became `onRedraw`.
+
+### Left for later
+
+- **"Where used" by text blocks the server** (`src/core/uses.ts`): it reads up to 6,000 files one after the other.
+  About 40 ms for 319 files, so a large repo may stall other requests for a second. Fix: read in batches.
+- **The first colouring of a long file blocks the page** once (`web/src/lib/codeLines.ts`). Fix: colour in a worker.
+- **Long files**: `ActionPanel.tsx`, `Practice.tsx` and `extension/src/extension.ts` hold several features each. Split
+  when they are next changed.
 
 ## Before 0.13 (2026-12-13)
 
