@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from "react";
-import { readHelp } from "@core/helpStream";
+import { readHelp } from "@core/answer/stream";
 import { pieceLabel, type CodePiece } from "./codePiece";
 import { reading } from "./reading";
+import { store } from "./store";
 
 /** One question and its answer; the first has no question (the plain explanation). */
 export interface HelpTurn {
@@ -30,27 +30,20 @@ const NONE: HelpState = { turns: [], busy: false, error: null };
  * while the reader is on another page. Nothing runs before `ask()`; `stop()` ends the reply being written.
  */
 export class HelpSession {
-  state = NONE;
+  readonly state = store(NONE);
   private running: AbortController | null = null;
-  private readonly listeners = new Set<() => void>();
 
   /** `about` is read as each question is sent. */
   constructor(private readonly projectId: string, private readonly about: () => HelpAbout) {}
 
-  readonly subscribe = (f: () => void) => {
-    this.listeners.add(f);
-    return () => void this.listeners.delete(f);
-  };
-
   private set(next: Partial<HelpState>) {
-    this.state = { ...this.state, ...next };
-    this.listeners.forEach((f) => f());
+    this.state.set({ ...this.state.get(), ...next });
   }
 
   stop() {
     this.running?.abort();
     this.running = null;
-    if (this.state.busy) this.set({ busy: false });
+    if (this.state.get().busy) this.set({ busy: false });
   }
 
   /** `said`: the answer a follow-up question is about. */
@@ -60,7 +53,7 @@ export class HelpSession {
     const label = "project" in about && about.piece ? `${about.piece.file.split("/").pop()} ${pieceLabel(about.piece)}` : undefined;
     const stop = (this.running = new AbortController());
     const live = () => this.running === stop;
-    this.set({ busy: true, error: null, turns: question ? [...this.state.turns, { question, about: label, text: "" }] : [{ text: "" }] });
+    this.set({ busy: true, error: null, turns: question ? [...this.state.get().turns, { question, about: label, text: "" }] : [{ text: "" }] });
     try {
       const r = await fetch(`/api/projects/${this.projectId}/helper`, {
         method: "POST", headers: { "content-type": "application/json" }, signal: stop.signal,
@@ -69,12 +62,12 @@ export class HelpSession {
       if (!r.ok || !r.body) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `${r.status} ${r.statusText}`);
       await readHelp(r.body, (m) => {
         if (!live()) return;
-        const last = this.state.turns[this.state.turns.length - 1];
-        this.set({ turns: [...this.state.turns.slice(0, -1), { ...last, by: m.by ?? last.by, text: last.text + (m.text ?? "") }] });
+        const { turns } = this.state.get(), last = turns[turns.length - 1];
+        this.set({ turns: [...turns.slice(0, -1), { ...last, by: m.by ?? last.by, text: last.text + (m.text ?? "") }] });
       });
     } catch (e) {
       if (!live()) return;
-      const { turns } = this.state;
+      const { turns } = this.state.get();
       this.set({ turns: turns[turns.length - 1]?.text ? turns : turns.slice(0, -1), error: e instanceof Error ? e.message : String(e) });
     } finally {
       if (live()) {
@@ -85,5 +78,5 @@ export class HelpSession {
   };
 }
 
-const noop = () => () => {};
-export const useHelpState = (s: HelpSession | null): HelpState => useSyncExternalStore(s?.subscribe ?? noop, () => s?.state ?? NONE);
+const nothing = store(NONE);
+export const useHelpState = (s: HelpSession | null): HelpState => (s?.state ?? nothing).use();

@@ -7,7 +7,7 @@ import { FLAGS, WEIGHTS, type GuideView } from "@/lib/guide";
 import { Button, Segmented } from "./ui";
 import { type CodeLinks, Markdown } from "./Markdown";
 import { embedded, toEditor } from "@/lib/embed";
-import { resolveCited } from "@/lib/lines";
+import { resolveCited } from "@core/answer/cites";
 import { useProject } from "@/lib/project";
 
 /** The DOM id of a note, so a link or the map can scroll to it. */

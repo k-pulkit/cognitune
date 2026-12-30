@@ -14,7 +14,7 @@ import { ReviseOnSelect, ReviseToast } from "@/components/Revise";
 import { ShelfControl } from "@/components/Shelves";
 import { CodePane } from "@/components/CodePane";
 import { type CodeLinks, Inline, Markdown } from "@/components/Markdown";
-import { resolveCited } from "@/lib/lines";
+import { resolveCited } from "@core/answer/cites";
 import { embedded, toEditor } from "@/lib/embed";
 import { Split } from "@/components/Split";
 import { Tracer } from "@/components/Tracer";

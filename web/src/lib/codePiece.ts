@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react";
-import { rowsOf } from "@/components/AskOnSelect";
 import { codeOf, numbersOf, rangeOf } from "./codeNames";
+import { rowOfLine, rowsOf } from "./codeRows";
+import { store } from "./store";
 
 /** A piece of code the reader selected, to ask the reading helper about. */
 export interface CodePiece {
@@ -18,6 +18,16 @@ export interface CodePiece {
 export const pieceLabel = (p: Pick<CodePiece, "side" | "from" | "to">) => `${p.from === p.to ? `line ${p.from}` : `lines ${p.from}-${p.to}`}${p.side === "old" ? " (before)" : ""}`;
 
 /**
+ * The side a selection of these rows means. A drag down one side of a split diff takes in the other side's
+ * cells between, so its ends tell; when they differ, the current side if there is any of it.
+ */
+export function sideOf(nums: { old?: number; new?: number }[]): "old" | "new" {
+  const ends = [nums[0], nums[nums.length - 1]];
+  const both = (s: "old" | "new") => ends.every((n) => n[s] !== undefined);
+  return both("new") || (!both("old") && nums.some((n) => n.new !== undefined)) ? "new" : "old";
+}
+
+/**
  * The code a selection covers in `root`, or null. In a diff it is one side: the current one when the
  * selection has any of it, so a drag over removed and added lines means the added ones.
  */
@@ -25,10 +35,7 @@ export function pieceOf(sel: Selection | null, root: HTMLElement, file: string):
   const rows = sel && rowsOf(sel, root);
   if (!rows) return null;
   const nums = rows.map(numbersOf);
-  // A drag down one side of a split diff takes in the other side's cells between: its ends tell which one.
-  const ends = [nums[0], nums[nums.length - 1]];
-  const both = (s: "old" | "new") => ends.every((n) => n[s] !== undefined);
-  const side = both("new") || (!both("old") && nums.some((n) => n.new !== undefined)) ? "new" : "old";
+  const side = sideOf(nums);
   const r = sel.getRangeAt(0);
   const lines = new Map<number, { lo: number; hi: number; text: string }>();
   rows.forEach((row, i) => {
@@ -65,22 +72,25 @@ export function rangesOfPiece(root: HTMLElement, p: CodePiece): Range[] {
   return out;
 }
 
+/** Where the card of a piece goes: around it, or at its last line when it is tall and would leave no room. */
+export function boxOfPiece(root: HTMLElement, p: CodePiece): { left: number; top: number; bottom: number } | null {
+  const a = rowOfLine(root, p.from)?.getBoundingClientRect(), z = rowOfLine(root, p.to)?.getBoundingClientRect();
+  const end = z ?? a;
+  if (!end) return null;
+  const top = a && end.bottom - a.top < window.innerHeight * 0.4 ? a.top : end.top;
+  return { left: end.left + 48, top, bottom: end.bottom };
+}
+
 // ---- what the open answers are about: it stays marked in the code until they close
 type Source = "ask" | "name";
 const by: Record<Source, CodePiece | null> = { ask: null, name: null };
-let all: CodePiece[] = [];
-const listeners = new Set<() => void>();
-const subscribe = (f: () => void) => {
-  listeners.add(f);
-  return () => void listeners.delete(f);
-};
+const marks = store<CodePiece[]>([]);
 export function markPiece(source: Source, p: CodePiece | null): void {
   if (by[source] === p) return;
   by[source] = p;
-  all = [by.name, by.ask].filter((x): x is CodePiece => !!x);
-  listeners.forEach((f) => f());
+  marks.set([by.name, by.ask].filter((x): x is CodePiece => !!x));
 }
-export const useMarkedPieces = () => useSyncExternalStore(subscribe, () => all);
+export const useMarkedPieces = marks.use;
 
 export function paintPieces(ranges: Range[]): void {
   if (typeof Highlight === "undefined" || !CSS.highlights) return;

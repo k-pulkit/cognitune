@@ -189,3 +189,4 @@
 - [2026-12-30 13:54] decision: (user) Step 7 covers all three pages (GitHub, npm, Marketplace) and keeps them good looking, with fresh demo screenshots.
 - [2026-12-30 13:56] code: Phase 17/Step 2 [build] done: a cut-off answer says so, an Alt answer stays and goes on being written through page switches, and Escape closes one thing at a time; 298/298 tests, 181 browser checks; mode loop.
 - [2026-12-30 13:56] code: Phase 17/Step 3 [build] done: with the Anthropic API as the agent, the helper is told it has no tools: it cites only lines it was sent and says when that is not enough; 18/18 helper tests (against a local stand-in for the API); mode loop.
+- [2026-12-30 14:01] code: Phase 17/Step 4 [build] done: reading an answer (stream, notes, cards, links) lives in src/core/answer with one pattern for places, ready for the VS Code editor; 307/307 tests, 181 browser checks; mode loop.

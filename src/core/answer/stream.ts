@@ -3,9 +3,6 @@
  * browser code: the web app and the VS Code extension both read it with this.
  */
 
-/** One line of the stream: which agent answers, some text, or how it ended. */
-export type HelpLine = { by: string } | { text: string } | { done: true } | { stopped: true } | { error: string };
-
 export const CUT_OFF = "The answer was cut off: cognitune's server stopped or the connection broke. Ask again.";
 
 /** Calls `on` for each part. Resolves at `done`; throws when the answer failed, was stopped or was cut off. */

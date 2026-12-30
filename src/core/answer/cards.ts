@@ -1,4 +1,4 @@
-import { codeHref } from "./lines";
+import { PATH, SPAN } from "./cites.js";
 
 /** One part of an answer about the project: a place in the code and what it does there. */
 export interface AskCard {
@@ -10,7 +10,8 @@ export interface AskCard {
   text: string;
 }
 
-const REF = /^\s*[`*(]*([\w@./+-]+\.\w+|[\w@.+-]*\/[\w@./+-]+):(\d+)(?:\s*[-–]\s*(\d+))?[`*)]*\s*$/;
+/** The line under a card's title. Here a path may also have no ending, when it has a folder: `docker/Dockerfile:3`. */
+const REF = new RegExp(`^\\s*[\`*(]*(${PATH}|[\\w@.+-]*/[\\w@./+-]+):${SPAN}[\`*)]*\\s*$`);
 
 /** An answer as its opening words and its cards ("## title", a "path:from-to" line, the text). Safe on half an answer. */
 export function splitCards(answer: string): { intro: string; cards: AskCard[] } {
@@ -30,9 +31,8 @@ export function splitCards(answer: string): { intro: string; cards: AskCard[] } 
   return { intro: intro.replace(/\n#+\s*$/, "").trim(), cards };
 }
 
-const CARD = "card:";
-/** "[2]" in the text becomes a link to card 2, when there is one. */
+/** "[2]" in the text becomes a link to card 2 (`card:2`), when there is one. */
 export const linkCards = (text: string, count: number) =>
-  text.replace(/\[(\d+)\](?!\()/g, (all, n) => (Number(n) >= 1 && Number(n) <= count ? `[card ${n}](${codeHref({ file: `${CARD}${n}`, from: 0, to: 0 })})` : all));
+  text.replace(/\[(\d+)\](?!\()/g, (all, n) => (Number(n) >= 1 && Number(n) <= count ? `[card ${n}](card:${n})` : all));
 /** The card number a link made by linkCards points at. */
-export const cardOf = (file: string) => (file.startsWith(CARD) ? Number(file.slice(CARD.length)) : null);
+export const cardOf = (href: string | undefined) => Number(/^card:(\d+)$/.exec(href ?? "")?.[1] ?? 0) || null;

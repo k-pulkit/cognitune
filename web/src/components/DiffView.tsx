@@ -5,7 +5,7 @@ import { useCodeLines } from "@/lib/codeLines";
 import type { CodeAnswer } from "@/lib/codeAnswers";
 import { CodeAnswerRow } from "./CodeAnswerRow";
 import { GuideNoteRow } from "./GuideNote";
-import type { LineRange } from "./AskOnSelect";
+import type { LineRange } from "@/lib/codeRows";
 
 interface Row {
   kind: "ctx" | "add" | "del" | "hunk";

@@ -1,3 +1,13 @@
+/**
+ * How an agent's answer names places in the code, and turning them into links. No Node and no browser code
+ * in this folder: the web app and the VS Code extension both read answers with it.
+ */
+
+/** A path that ends in a file name with an ending: `src/a.ts`, `a.ts`, `@scope/x.js`. */
+export const PATH = "[\\w@.+/-]*[\\w-]\\.[A-Za-z0-9]{1,12}";
+/** `12`, `12-20`, `12 – 20`: two groups. */
+export const SPAN = "(\\d+)(?:\\s*[-–]\\s*(\\d+))?";
+
 const LINE_GROUP = /\blines?\s+(\d+(?:\s*(?:[-–]|to|,|and)\s*\d+)*)/gi;
 const NUM_OR_SEP = /(\d+)|([-–]|to|,|and)/gi;
 
@@ -58,11 +68,11 @@ export function parseCodeHref(href: string | undefined): CodeRef | null {
 }
 
 /** `path/file.ext`, `file.ext:12`, `file.ext:12-20` (a whole code span). */
-const SPAN_FILE = /^\.?\/?([\w@.+/-]*[\w-]\.[A-Za-z0-9]{1,8})(?::(\d+)(?:\s*[-–]\s*(\d+))?)?$/;
+const SPAN_FILE = new RegExp(`^\\.?/?(${PATH})(?::${SPAN})?$`);
 /** `:12`, `:12-20`: a line in the file named just before. */
-const SPAN_LINE = /^:(\d+)(?:\s*[-–]\s*(\d+))?$/;
+const SPAN_LINE = new RegExp(`^:${SPAN}$`);
 /** file.ext:12 in plain text (no backticks). */
-const TEXT_FILE = /(^|[\s(])([\w@.+/-]*[\w-]\.[A-Za-z0-9]{1,8}):(\d+)(?:\s*[-–]\s*(\d+))?/g;
+const TEXT_FILE = new RegExp(`(^|[\\s(])(${PATH}):${SPAN}`, "g");
 
 /**
  * Lens prose cites code as `src/a.ts:12-20`; each becomes a link to `code:<file>@<from>-<to>`. The

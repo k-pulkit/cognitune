@@ -6,6 +6,12 @@ interface Place { left: number; top: number }
 /** Kept this far inside the window. */
 const EDGE = 8;
 
+/** Where a box of this size may be, nearest to `at`: whole inside the window; its top left corner wins when it is too big. */
+export const inside = (at: Place, box: { width: number; height: number }, win: { innerWidth: number; innerHeight: number }): Place => ({
+  left: Math.max(EDGE, Math.min(at.left, win.innerWidth - box.width - EDGE)),
+  top: Math.max(EDGE, Math.min(at.top, win.innerHeight - box.height - EDGE)),
+});
+
 function saved(key: string): Place | null {
   try {
     const p = JSON.parse(localStorage.getItem(key) ?? "null") as Place | null;
@@ -39,9 +45,9 @@ export function useDragPlace(box: RefObject<HTMLElement>, key: string, open: boo
   const fit = useCallback(() => {
     const el = box.current, p = wanted.current;
     if (!el || !p) return;
-    const b = el.getBoundingClientRect(), scale = screenScale();
-    el.style.left = `${Math.max(EDGE, Math.min(p.left, window.innerWidth - b.width - EDGE)) / scale}px`;
-    el.style.top = `${Math.max(EDGE, Math.min(p.top, window.innerHeight - b.height - EDGE)) / scale}px`;
+    const at = inside(p, el.getBoundingClientRect(), window), scale = screenScale();
+    el.style.left = `${at.left / scale}px`;
+    el.style.top = `${at.top / scale}px`;
   }, [box]);
   // Each render: React does not know the numbers `fit` wrote.
   useLayoutEffect(fit);
@@ -68,8 +74,7 @@ export function useDragPlace(box: RefObject<HTMLElement>, key: string, open: boo
     let last: Place | null = null;
     const move = (m: globalThis.PointerEvent) => {
       if (!last && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 3) return;
-      const { width, height } = el.getBoundingClientRect();
-      last = { left: Math.max(EDGE, Math.min(m.clientX - by.x, window.innerWidth - width - EDGE)), top: Math.max(EDGE, Math.min(m.clientY - by.y, window.innerHeight - height - EDGE)) };
+      last = inside({ left: m.clientX - by.x, top: m.clientY - by.y }, el.getBoundingClientRect(), window);
       set(last);
     };
     const end = () => {

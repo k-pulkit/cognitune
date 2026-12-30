@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUT_OFF, readHelp } from "../src/core/helpStream";
+import { CUT_OFF, readHelp } from "../src/core/answer/stream";
 
 const body = (...chunks: (string | Uint8Array)[]) => new ReadableStream<Uint8Array>({
   start(c) {

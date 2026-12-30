@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { linkifyLines } from "../web/src/lib/lines";
+import { linkifyLines } from "../src/core/answer/cites";
 
 it("links single lines, ranges and lists, keeping the words between them", () => {
   expect(linkifyLines("see line 50.")).toBe("see line [50](codeline:50-50).");
@@ -18,7 +18,7 @@ it("leaves line numbers inside code alone", () => {
 });
 
 // ---- lens code citations ----
-import { linkifyCode, parseCodeHref, resolveCited } from "../web/src/lib/lines";
+import { linkifyCode, parseCodeHref, resolveCited } from "../src/core/answer/cites";
 
 const R = "/repo";
 const files = [`${R}/macros/get_latest_bronze_data.sql`, `${R}/macros/deduplicate.sql`, `${R}/models/a/deduplicate.sql`];
@@ -94,4 +94,22 @@ it("outside a step (a single-file lens's gotchas), bare lines follow the file na
 it("shows a long cited path as its file name", () => {
   const out = linkifyCode("(`macros/get_latest_bronze_data.sql:55-91`)", resolve);
   expect(out.startsWith("([`get_latest_bronze_data.sql:55-91`](code:")).toBe(true);
+});
+
+// ---- one way to name a place, in every part of an answer ----
+import { splitCards } from "../src/core/answer/cards";
+import { splitHelp } from "../src/core/answer/notes";
+
+it("reads a place alike in a note, a card, a code span and plain text", () => {
+  for (const path of ["a.ts", "src/a.ts", "conf/app.properties", "@scope/pkg/x-y.test.js", "docker/my.dockerignore"]) {
+    for (const [at, from, to] of [["12", 12, 12], ["12-20", 12, 20], ["12 – 20", 12, 20]] as const) {
+      const cite = `${path}:${at}`;
+      expect(splitHelp(`@${cite} why`, 1, 5, true).notes, cite).toEqual([{ file: path, line: from, text: "why" }]);
+      expect(splitCards(`x\n## T\n${cite}\ntext`).cards[0], cite).toMatchObject({ path, from, to, text: "text" });
+      for (const md of [`see \`${cite}\``, `see ${cite}`]) {
+        const href = /\]\((code:[^)]+)\)/.exec(linkifyCode(md, (p) => `/r/${p}`))?.[1];
+        expect(parseCodeHref(href), md).toEqual({ file: `/r/${path}`, from, to });
+      }
+    }
+  }
 });

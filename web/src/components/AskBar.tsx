@@ -3,14 +3,14 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, GripHorizontal, Maximize2, Sparkles, X } from "lucide-react";
+import { GripHorizontal, Maximize2, Sparkles, X } from "lucide-react";
 import type { FileContent } from "@core/types";
 import { get } from "@/lib/api";
 import { onAlt } from "@/lib/altTap";
 import { setAnswers, showAnswer, useInCode, type CodeAnswer } from "@/lib/codeAnswers";
 import { markPiece, pieceLabel, type CodePiece } from "@/lib/codePiece";
-import { cardOf, linkCards, splitCards, type AskCard } from "@/lib/askCards";
-import { resolveCited } from "@/lib/lines";
+import { linkCards, splitCards, type AskCard } from "@core/answer/cards";
+import { resolveCited } from "@core/answer/cites";
 import { langOf } from "@/lib/path";
 import { useProject } from "@/lib/project";
 import { useProjectFiles } from "@/lib/projectFiles";
@@ -20,6 +20,7 @@ import { HelpSession, useHelpState } from "@/lib/helpSession";
 import { WhereSwitch } from "./CodeAnswerRow";
 import { CodeView } from "./CodeView";
 import { type CodeLinks, Markdown } from "./Markdown";
+import { Steps } from "./Steps";
 import { ErrorNote, Spinner } from "./ui";
 
 /** Lines of code a card shows; the rest is one click away. */
@@ -120,18 +121,16 @@ export function AskBar() {
       const go = (k: number) => latest.current(newest, k);
       const code: CodeLinks = {
         resolve: (p) => resolveCited(p, files, project.root, path), current: path, step: true,
-        title: (r) => cards[(cardOf(r.file) ?? 0) - 1]?.title,
-        open: (r) => { const k = cardOf(r.file); if (k) go(k); else (reading.go ?? setOpenFile)(r.file, r.from); },
+        open: (r) => (reading.go ?? setOpenFile)(r.file, r.from),
+        card: { title: (k) => cards[k - 1]?.title, open: go },
       };
-      const arrow = "rounded p-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30";
       return [{ id: `ask:${n}`, file: path, line: c.to! - c.from >= SHORT ? c.from : c.to!, node: (
         <>
           <div className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1 font-semibold">{c.title}</span>
             <span className="shrink-0 text-[12px] text-muted">{c.to! > c.from ? `lines ${c.from}-${c.to}` : `line ${c.from}`} · {n} of {cards.length}</span>
-            <button className={arrow} disabled={!near(-1)} onClick={() => go(near(-1))} aria-label="Previous card"><ChevronLeft className="h-4 w-4" /></button>
-            <button className={arrow} disabled={!near(1)} onClick={() => go(near(1))} aria-label="Next card"><ChevronRight className="h-4 w-4" /></button>
+            <Steps back="Previous card" next="Next card" onBack={near(-1) ? () => go(near(-1)) : undefined} onNext={near(1) ? () => go(near(1)) : undefined} />
           </div>
           {c.text && <Markdown className="name-docs mt-1" code={code}>{linkCards(c.text, cards.length)}</Markdown>}
           {by && <p className="mt-1 text-right text-[11px] text-muted" data-ask-by>{by}</p>}
@@ -186,14 +185,12 @@ export function AskBar() {
             {turns.map((t, i) => {
               const code: CodeLinks = {
                 resolve: (p) => resolve(p),
-                title: (r) => { const n = cardOf(r.file); return n ? t.cards[n - 1]?.title : undefined; },
-                open: (r) => {
-                  const n = cardOf(r.file);
-                  if (!n) return jump(r.file, r.from);
+                open: (r) => jump(r.file, r.from),
+                card: { title: (n) => t.cards[n - 1]?.title, open: (n) => {
                   if (inCode && i === newest) return show(i, n);
                   setActive(`${i}:${n}`);
                   scroll.current?.querySelector(`[data-ask-card="${i}:${n}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                },
+                } },
               };
               return (
                 <div key={i} data-ask-turn={i}>

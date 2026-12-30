@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Store } from "../src/core/store.js";
 import { createApi } from "../src/server/app.js";
-import { cardOf, linkCards, splitCards } from "../web/src/lib/askCards.js";
-import { joinNotes, splitHelp } from "../web/src/lib/helpNotes.js";
+import { cardOf, linkCards, splitCards } from "../src/core/answer/cards.js";
+import { joinNotes, splitHelp } from "../src/core/answer/notes.js";
 import { isName, wordAt, wordsIn } from "../web/src/lib/codeNames.js";
 
 process.env.COGNITUNE_AGENT = "fake";
@@ -74,7 +74,8 @@ describe("cards in an answer about the project", () => {
   it("links [n] to a card that exists, and leaves code and links alone", () => {
     const out = linkCards("see [2], a[9] and [1](http://x)", 2);
     expect(out).toContain("a[9] and [1](http://x)");
-    expect(cardOf(decodeURIComponent(/code:([^@]+)@/.exec(out)![1]))).toBe(2);
+    expect(out).toContain("[card 2](card:2)");
+    expect(["card:2", "code:a.ts@1-1", undefined].map(cardOf)).toEqual([2, null, null]);
   });
 });
 

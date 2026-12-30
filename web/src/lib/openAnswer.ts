@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from "react";
-import type { CodeName } from "./codeNames";
-import { keyOf } from "./codeNames";
+import { keyOf, type CodeName } from "./codeNames";
 import type { CodePiece } from "./codePiece";
 import { HelpSession } from "./helpSession";
+import { store } from "./store";
 
 /** A name (or selected code) a card is open for. */
 export interface CardAt {
@@ -26,26 +25,24 @@ export interface OpenAnswer {
   card: CardAt;
   session: HelpSession;
 }
-let open: OpenAnswer | null = null;
-const listeners = new Set<() => void>();
-const subscribe = (f: () => void) => {
-  listeners.add(f);
-  return () => void listeners.delete(f);
-};
+const open = store<OpenAnswer | null>(null);
 function put(next: OpenAnswer | null) {
-  if (open === next) return;
-  open?.session.stop();
-  open = next;
-  listeners.forEach((f) => f());
+  if (open.get() !== next) open.get()?.session.stop();
+  open.set(next);
 }
 
 /** Have the agent explain `card`; nothing happens when that is what is open. */
 export function explain(projectId: string, card: CardAt): void {
-  if (open?.projectId === projectId && idOf(open.card) === idOf(card)) return;
+  const now = open.get();
+  if (now?.projectId === projectId && idOf(now.card) === idOf(card)) return;
   const { at, file, piece } = card;
   const session = new HelpSession(projectId, () => (piece ? { file, name: "", line: piece.from, piece } : { file, name: at.name, line: at.line }));
   put({ projectId, card, session });
   void session.ask();
 }
 export const closeAnswer = () => put(null);
-export const useOpenAnswer = (projectId: string): OpenAnswer | null => useSyncExternalStore(subscribe, () => (open?.projectId === projectId ? open : null));
+export const openAnswer = open.get;
+export function useOpenAnswer(projectId: string): OpenAnswer | null {
+  const now = open.use();
+  return now?.projectId === projectId ? now : null;
+}

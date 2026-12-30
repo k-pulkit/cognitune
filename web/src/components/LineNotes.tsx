@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Sparkles } from "lucide-react";
-import { numbersOf } from "@/lib/codeNames";
-import type { LineNote } from "@/lib/helpNotes";
+import { followCode, rowOfLine } from "@/lib/codeRows";
+import type { LineNote } from "@core/answer/notes";
 import { screenScale } from "@/lib/zoom";
 
 const GAP = 20;
@@ -11,32 +11,6 @@ const CHAR = 6.6, AROUND = 34;
 
 /** `left` when the whole note fits after its line; else only `right`, for a marker at the pane's edge. */
 interface Placed extends LineNote { left?: number; right: number; top: number; height: number; width: number }
-
-/** The drawn row of a current-file line (the right half of a split diff). */
-export function rowOfLine(root: HTMLElement, line: number): HTMLElement | null {
-  for (const el of root.querySelectorAll<HTMLElement>("[data-line], [data-new]")) if (numbersOf(el).new === line) return el;
-  return null;
-}
-
-/** Call `f` now and whenever the code moves or is drawn again, at most once a frame. */
-export function followCode(root: HTMLElement, f: () => void): () => void {
-  let frame = 0;
-  const soon = () => { frame ||= requestAnimationFrame(() => { frame = 0; f(); }); };
-  const seen = new MutationObserver(soon);
-  seen.observe(root, { childList: true, subtree: true });
-  const size = new ResizeObserver(soon);
-  size.observe(root);
-  document.addEventListener("scroll", soon, true);
-  window.addEventListener("resize", soon);
-  f();
-  return () => {
-    cancelAnimationFrame(frame);
-    seen.disconnect();
-    size.disconnect();
-    document.removeEventListener("scroll", soon, true);
-    window.removeEventListener("resize", soon);
-  };
-}
 
 /**
  * The helper's notes, after the end of their lines. They float over the code, so no line moves; where a note

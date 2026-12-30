@@ -13,11 +13,11 @@
   - [x] 2.1 an answer that is cut off (server stopped) says so; today it looks complete
   - [x] 2.2 an answer left open is still there, and still being written, after a switch to another page; only Escape, Close or a new Alt answer ends it
   - [x] 2.3 Escape closes the Alt answer first, then the ask box; with answers in the code, one Escape closes both
-- [~] Step 3 [build]: the API helper stops claiming to look things up — why: it has no tools, but its instructions tell it to search the project and cite lines (from reading the code, not run)
+- [x] Step 3 [build]: the API helper stops claiming to look things up — why: it has no tools, but its instructions tell it to search the project and cite lines (from reading the code, not run). Outcome 2026-12-30: 18/18 helper tests (against a local stand-in for the API), commit aa13fb7
   - [x] 3.1 with an API key, answers rest only on the text it was sent, and it says when that is not enough
-- [ ] Step 4 [build]: the parts VS Code will share move out of the web app — why: Phase 18 needs them; copying them would be new debt
-  - [ ] 4.1 reading the answer stream, notes and cards in `src/core`, used by the web app and the extension
-  - [ ] 4.2 one pattern for "file:12-20"; today there are four
+- [~] Step 4 [build]: the parts VS Code will share move out of the web app — why: Phase 18 needs them; copying them would be new debt
+  - [x] 4.1 reading the answer stream, notes and cards in `src/core`, used by the web app and the extension
+  - [x] 4.2 one pattern for "file:12-20"; today there are four
 - [ ] Step 5 [quick]: split and tidy the reading-help code — why quick: no behavior change
   - [ ] 5.1 `CodeNames.tsx` (675 lines, five jobs) becomes the name strip, the uses list, the pointer and keys, and the answer card
   - [ ] 5.2 one store for open answers and marked code, one "code was redrawn" watcher, one previous/next bar

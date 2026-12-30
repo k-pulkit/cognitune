@@ -1,7 +1,8 @@
 import { type CSSProperties, createContext, memo, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { type CodeRef, linkifyCode, parseCodeHref } from "@/lib/lines";
+import { cardOf } from "@core/answer/cards";
+import { type CodeRef, linkifyCode, parseCodeHref } from "@core/answer/cites";
 import { useCodeThemes, useLook } from "@/lib/theme";
 import { shiki } from "@/lib/shiki";
 import { hex, type Rgb } from "@/lib/vscodeTheme";
@@ -147,9 +148,9 @@ const BASE: Components = {
   },
   a: function Link({ href, children: c }) {
     const code = useContext(CodeClick);
-    const target = code && parseCodeHref(href);
-    if (target) return <CodeLink target={target} open={code!.open} title={code!.title?.(target)}>{c}</CodeLink>;
     const onLineClick = useContext(LineClick);
+    const link = code && codeLink(code, href, c);
+    if (link) return link;
     const ref = onLineClick && /^codeline:(\d+)-(\d+)$/.exec(href ?? "");
     if (ref) return <button type="button" className="codeline" onClick={() => onLineClick(Number(ref[1]), Number(ref[2]))}>{c}</button>;
     return <WebLink href={href}>{c}</WebLink>;
@@ -187,18 +188,19 @@ export interface CodeLinks {
   /** `current` is this block's own file (a lens step or concept): bare lines stay on it. */
   step?: boolean;
   open: (ref: CodeRef, e: React.MouseEvent) => void;
-  /** The tooltip of a link; default: its file and lines. */
-  title?: (ref: CodeRef) => string | undefined;
+  /** The cards an answer's "[2]" means (see linkCards). */
+  card?: { title: (n: number) => string | undefined; open: (n: number) => void };
 }
 const CodeClick = createContext<CodeLinks | undefined>(undefined);
 
-function CodeLink({ target, open, title, children: c }: { target: CodeRef; open: CodeLinks["open"]; title?: string; children: React.ReactNode }) {
-  const at = target.from === target.to ? `line ${target.from}` : `lines ${target.from}-${target.to}`;
-  return (
-    <button type="button" className="codeline" title={title ?? `${target.file}, ${at}`} onClick={(e) => open(target, e)}>
-      {c}
-    </button>
-  );
+/** The button for a link to code or to a card, or null for any other link. */
+function codeLink(code: CodeLinks, href: string | undefined, children: React.ReactNode) {
+  const n = code.card && cardOf(href);
+  if (n) return <button type="button" className="codeline" title={code.card!.title(n)} onClick={() => code.card!.open(n)}>{children}</button>;
+  const ref = parseCodeHref(href);
+  if (!ref) return null;
+  const at = ref.from === ref.to ? `line ${ref.from}` : `lines ${ref.from}-${ref.to}`;
+  return <button type="button" className="codeline" title={`${ref.file}, ${at}`} onClick={(e) => code.open(ref, e)}>{children}</button>;
 }
 
 export const Markdown = memo(function Markdown({
@@ -238,8 +240,8 @@ const INLINE: Components = {
   p: ({ children: c }) => <>{c}{" "}</>,
   a: function InlineLink({ href, children: c }) {
     const code = useContext(CodeClick);
-    const target = code && parseCodeHref(href);
-    if (target) return <CodeLink target={target} open={code!.open} title={code!.title?.(target)}>{c}</CodeLink>;
+    const link = code && codeLink(code, href, c);
+    if (link) return link;
     return <WebLink href={href}>{c}</WebLink>;
   },
   img: Picture,

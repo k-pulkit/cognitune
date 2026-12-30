@@ -1,3 +1,5 @@
+import { PATH, SPAN } from "./cites.js";
+
 /** A short note the reading helper leaves on another line. Shown until the card closes, never saved. */
 export interface LineNote {
   /** The other file it is in, as the answer cites it; none for the file asked about. */
@@ -11,7 +13,7 @@ export const MAX_NOTES = 20;
 
 /** What a model may put around a note, whatever the prompt says: a list mark, bold, backticks round the place or the whole line. */
 const LEAD = "^\\s*(?:[-*+]\\s+|\\d+[.)]\\s+)?[*_`]*@";
-const NOTE = new RegExp(`${LEAD}(?:\\.?/)?(?:([\\w@.+/-]*[\\w-]\\.[A-Za-z0-9]{1,8}):)?(\\d+)(?:\\s*[-–]\\s*\\d+)?[*_\`]*(?:[:\\s]|[-–—]\\s)[*_\`]*\\s*(.*)$`);
+const NOTE = new RegExp(`${LEAD}(?:\\.?/)?(?:(${PATH}):)?${SPAN}[*_\`]*(?:[:\\s]|[-–—]\\s)[*_\`]*\\s*(.*)$`);
 /** The start of a note still being written. */
 const HALF = new RegExp(`${LEAD}\\S*$`);
 /** Two notes on one line, each in backticks. */
@@ -48,7 +50,7 @@ export function splitHelp(answer: string, at: number, lines: number, done: boole
       return;
     }
     if (!done && i === all.length - 1) return;
-    const [file, line, note] = [m[1], Number(m[2]), words(m[3])];
+    const [file, line, note] = [m[1], Number(m[2]), words(m[4])];
     const fits = line >= 1 && (!!file || (line !== at && line <= lines));
     if (note && fits && notes.size < MAX_NOTES) notes.set(`${file ?? ""}:${line}`, { ...(file ? { file } : {}), line, text: note });
   });

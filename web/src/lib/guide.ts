@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { GUIDE_WEIGHTS, type DiffSpec, type Guide, type GuideDepth, type GuideRead, type GuideFlag, type GuideNote, type GuideWeight } from "@core/types";
 import { post, useJob } from "@/lib/api";
 import { useProject } from "@/lib/project";
-import type { LineRange } from "@/components/AskOnSelect";
+import type { LineRange } from "@/lib/codeRows";
 
 /** A guide for the current selection: what the page draws, and how the action panel starts one. */
 export interface GuideCtl {

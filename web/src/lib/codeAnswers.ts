@@ -1,4 +1,5 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { store } from "./store";
 
 /**
  * Answers drawn inside the code, each under the line it is about. The ask bar and a name's explanation put
@@ -15,47 +16,39 @@ type Source = "ask" | "name";
 
 const EMPTY: CodeAnswer[] = [];
 const by: Record<Source, CodeAnswer[]> = { ask: EMPTY, name: EMPTY };
-let all: CodeAnswer[] = EMPTY;
-let inCode = false;
-try {
-  inCode = localStorage.getItem("cognitune.answersInCode") === "1";
-} catch {
-  /* private mode */
-}
-const listeners = new Set<() => void>();
-const subscribe = (f: () => void) => {
-  listeners.add(f);
-  return () => void listeners.delete(f);
-};
-const changed = () => listeners.forEach((f) => f());
+const all = store(EMPTY);
 
 export function setAnswers(source: Source, list: CodeAnswer[]): void {
   if (!list.length && !by[source].length) return;
   by[source] = list;
-  all = [...by.name, ...by.ask];
-  changed();
+  all.set([...by.name, ...by.ask]);
 }
 
 /** The answers to draw in `file`; none when `file` is missing (a diff that is not of the files as they are now). */
 export function useCodeAnswers(file: string | null | undefined): CodeAnswer[] {
-  const list = useSyncExternalStore(subscribe, () => all);
+  const list = all.use();
   return useMemo(() => (file ? list.filter((a) => a.file === file) : EMPTY), [list, file]);
 }
 
-/** Whether answers go in the code or in their own pane; kept in this browser. */
-export function useInCode(): [boolean, (on: boolean) => void] {
-  const on = useSyncExternalStore(subscribe, () => inCode);
-  return [on, setInCode];
-}
-function setInCode(on: boolean) {
-  inCode = on;
+const IN_CODE = "cognitune.answersInCode";
+function savedInCode() {
   try {
-    localStorage.setItem("cognitune.answersInCode", on ? "1" : "0");
+    return localStorage.getItem(IN_CODE) === "1";
+  } catch {
+    return false; // private mode
+  }
+}
+const inCode = store(savedInCode());
+function setInCode(on: boolean) {
+  try {
+    localStorage.setItem(IN_CODE, on ? "1" : "0");
   } catch {
     /* private mode */
   }
-  changed();
+  inCode.set(on);
 }
+/** Whether answers go in the code or in their own pane; kept in this browser. */
+export const useInCode = (): [boolean, (on: boolean) => void] => [inCode.use(), setInCode];
 
 /** Bring an answer into view once it is drawn: its file may still be loading. */
 export function showAnswer(id: string): void {

@@ -7,7 +7,7 @@ import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelpPage } from "@/pages/Help";
-import { createBrowserRouter, isRouteErrorResponse, Navigate, Outlet, RouterProvider, useParams, useRouteError } from "react-router-dom";
+import { createBrowserRouter, isRouteErrorResponse, Outlet, RouterProvider, useParams, useRouteError } from "react-router-dom";
 import { Shell } from "./components/Shell";
 import { Empty, Button } from "./components/ui";
 import { EmbedBridge } from "./lib/embed";

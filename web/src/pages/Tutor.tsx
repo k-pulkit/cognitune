@@ -11,7 +11,7 @@ import { BackLink, useArchive } from "@/components/BackLink";
 import { ResumedJob } from "@/components/ResumedJob";
 import { CodePane } from "@/components/CodePane";
 import { Markdown } from "@/components/Markdown";
-import { linkifyLines } from "@/lib/lines";
+import { linkifyLines } from "@core/answer/cites";
 import { Split } from "@/components/Split";
 import { Button, Empty, ErrorNote, JobProgress, Spinner } from "@/components/ui";
 
