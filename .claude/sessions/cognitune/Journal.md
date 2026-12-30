@@ -179,3 +179,4 @@
 - [2026-12-29 01:27] decision: (user) the agent decides how far to look and how many notes or cards to leave, not fixed limits; design/reading-help.md updated.
 - [2026-12-29 01:27] note: 0.17.0 released: npm, VS Code Marketplace and GitHub; links in Alt answers, notes in other files, answers that stay while you follow them.
 - [2026-12-29 02:29] note: 0.17.1 released: npm, VS Code Marketplace and GitHub; notes in an Alt answer are read however the agent formats them.
+- [2026-12-30 10:13] note: 0.17.2 released: npm, VS Code Marketplace and GitHub; Alt and Alt twice on selected code, a movable ask box, answers that stay until Escape.
