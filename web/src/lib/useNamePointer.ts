@@ -35,8 +35,8 @@ export function useNamePointer(root: RefObject<HTMLElement>, projectId: string, 
   const card = useRef<HTMLDivElement>(null);
   const hide = useCallback(() => {
     setRested(null);
-    closeAnswer();
-  }, []);
+    closeAnswer(projectId);
+  }, [projectId]);
   const latest = useRef({ ...on, hovered, answer });
   latest.current = { ...on, hovered, answer };
   // Another file ends the docs card; an open answer waits in the corner, with the way back.
@@ -69,7 +69,7 @@ export function useNamePointer(root: RefObject<HTMLElement>, projectId: string, 
       // Like a name: only code of the file as it is now.
       if (!file || !box || piece.side === "old" || !lines || piece.to > lines.length) return false;
       const next: CardAt = { at: { name: pieceLabel(piece), side: "new", line: piece.to, col: 0, text: "" }, box, file, lines: lines.length, piece };
-      if (answer && idOf(answer.card) === idOf(next)) return false;
+      if (answer && idOf(answer.card) === idOf(next) && !answer.session.state.get().error) return false;
       clearTimeout(rest);
       clearTimeout(leave);
       same = true;
@@ -130,10 +130,12 @@ export function useNamePointer(root: RefObject<HTMLElement>, projectId: string, 
       } else picking = setTimeout(() => pick(name), CLICK_MS);
     };
     const closeTop = () => {
-      const { pick, picked, hovered } = latest.current;
-      if (hovered) hide();
+      const { pick, picked, answer, file } = latest.current;
+      // A name with no docs has no card, and no answer is drawn without a file: there is nothing to close then.
+      const shown = answer ? !!file : !!card.current;
+      if (shown) hide();
       else if (picked) pick(null);
-      return !!(hovered || picked);
+      return shown || !!picked;
     };
     reading.closeTop = closeTop;
     const key = (e: KeyboardEvent) => {

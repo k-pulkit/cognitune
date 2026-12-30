@@ -117,7 +117,16 @@ describe("the open answer", () => {
     explain("p", card("c")); // while b is still being written
     expect(stopped[1]).toBe(true);
     expect(openAnswer()!.card.at.name).toBe("c");
-    closeAnswer();
+    closeAnswer("another project");
+    expect(openAnswer()!.card.at.name).toBe("c");
+
+    // Cut off: asking about the same thing again starts anew.
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    answers[2].close();
+    await vi.waitFor(() => expect(openAnswer()!.session.state.get().error).toMatch(/cut off/));
+    explain("p", card("c"));
+    await vi.waitFor(() => expect(answers).toHaveLength(4));
+    closeAnswer("p");
     expect(openAnswer()).toBeNull();
   });
 });

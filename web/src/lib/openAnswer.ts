@@ -31,16 +31,19 @@ function put(next: OpenAnswer | null) {
   open.set(next);
 }
 
-/** Have the agent explain `card`; nothing happens when that is what is open. */
+/** Have the agent explain `card`; nothing happens when that is what is open, unless its answer failed. */
 export function explain(projectId: string, card: CardAt): void {
   const now = open.get();
-  if (now?.projectId === projectId && idOf(now.card) === idOf(card)) return;
+  if (now?.projectId === projectId && idOf(now.card) === idOf(card) && !now.session.state.get().error) return;
   const { at, file, piece } = card;
   const session = new HelpSession(projectId, () => (piece ? { file, name: "", line: piece.from, piece } : { file, name: at.name, line: at.line }));
   put({ projectId, card, session });
   void session.ask();
 }
-export const closeAnswer = () => put(null);
+/** Close this project's answer; one left open in another project stays there. */
+export function closeAnswer(projectId: string): void {
+  if (open.get()?.projectId === projectId) put(null);
+}
 export const openAnswer = open.get;
 export function useOpenAnswer(projectId: string): OpenAnswer | null {
   const now = open.use();

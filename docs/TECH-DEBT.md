@@ -46,7 +46,8 @@ answers in the code, and dragging.
 
 - **"Where used" by text blocks the server** (`src/core/uses.ts`): it reads up to 6,000 files one after the other.
   About 40 ms for 319 files, so a large repo may stall other requests for a second. Fix: read in batches.
-- **The first colouring of a long file blocks the page** once (`web/src/lib/codeLines.ts`). Fix: colour in a worker.
+- **The first colouring of a long file blocks the page** once (`web/src/lib/codeLines.ts`). Files over
+  4,000 lines stay plain, with or without notes. Fix: colour in a worker.
 - **Long files**: `ActionPanel.tsx`, `Practice.tsx` and `extension/src/extension.ts` hold several features each. Split
   when they are next changed.
 
