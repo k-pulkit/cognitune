@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- VS Code without a folder open, such as the Agents window: cognitune asks which project you mean, in a list you can
+  search, with the file's own folder first and **Open another folder…** last. Before, Alt+A stopped with an error and
+  the other commands opened the start page. A file in a project you already use needs no question.
+
 ## 0.18.0 (2026-12-30)
 
 - **Alt+A in the VS Code editor.** Put the cursor on a name, or select code, and press Alt+A: your agent explains it in

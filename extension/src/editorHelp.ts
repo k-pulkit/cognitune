@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import * as vscode from "vscode";
 import { splitCards } from "../../src/core/answer/cards";
@@ -21,7 +22,8 @@ import { Taps } from "./taps";
 export interface HelpHost {
   base(): string;
   ensureServer(): Promise<void>;
-  folderFor(uri?: vscode.Uri): Promise<string | undefined>;
+  /** The project's folder, asked for when it is not clear; undefined when the user closed that question. */
+  folderFor(uri: vscode.Uri, mustHold: boolean): Promise<string | undefined>;
   projectId(root: string): Promise<string>;
   /** Absolute paths of the project's files. */
   files(id: string): Promise<string[]>;
@@ -243,8 +245,10 @@ export class EditorHelp implements vscode.Disposable {
     try {
       const s = o.subject;
       await this.host.ensureServer();
-      const root = await this.host.folderFor(s.doc.uri.scheme === "file" ? s.doc.uri : vscode.Uri.file(s.file));
-      if (!root) throw new Error("open a folder first: the agent looks through it to answer.");
+      // To explain code its file must be in the project; a question can be about any project.
+      const root = o.root || (await this.host.folderFor(vscode.Uri.file(s.file), !o.project));
+      if (this.open !== o) return;
+      if (!root) return this.close();
       const id = await this.host.projectId(root);
       if (this.open !== o) return;
       o.root = root;
@@ -492,7 +496,7 @@ function fileOf(uri: vscode.Uri): string | undefined {
   if (path) return vscode.Uri.file(path).fsPath;
   // Other tools' diffs mostly keep the path under a scheme of their own.
   const as = vscode.Uri.file(uri.path);
-  return uri.path.startsWith("/") && vscode.workspace.getWorkspaceFolder(as) ? as.fsPath : undefined;
+  return uri.path.startsWith("/") && (vscode.workspace.getWorkspaceFolder(as) || existsSync(as.fsPath)) ? as.fsPath : undefined;
 }
 
 /**

@@ -19,6 +19,7 @@ On a Mac keyboard, Alt is Option ⌥.
 
 - It works in any file of the folder you have open, with edits you have not saved, and on both sides of a diff: your
   changes, a commit, or the diff a coding agent shows you.
+- No folder open, as in the Agents window? cognitune lists your projects and you pick one.
 - Links and the arrows on each box take you from note to note. Ask more in the box.
 - An answer stays while you switch tabs, until **Esc** or the next **Alt+A**. Nothing is saved, and no agent runs
   before you press.

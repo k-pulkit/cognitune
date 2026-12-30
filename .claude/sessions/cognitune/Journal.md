@@ -202,3 +202,4 @@
 - [2026-12-30 14:53] code: Phase 18/Step 6 [quick] done: Help, the command help, both READMEs and the changelog show Alt+A, with a picture from a real agent; 183 browser checks; mode loop.
 - [2026-12-30 14:53] note: Phase 18 review by a separate reviewer: eight findings, seven fixed (0799ab3); Escape in the reply box still closes everything, as the user asked.
 - [2026-12-30 15:11] note: Released 0.18.0: npm, the GitHub release and the VS Code Marketplace are live.
+- [2026-12-30 16:00] bugfix: Alt+A and the other VS Code commands ask for a project in a list when the window has no folder (the Agents window); before, they stopped or opened the start page; 325/325 tests, 11 checks in the Agents window.

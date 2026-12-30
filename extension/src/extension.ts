@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
 import { EditorHelp } from "./editorHelp";
+import { choices, holding, type Known } from "./projects";
 import { COLOR_IDS, findTheme, readSyntax, type ThemeEntry } from "./theme";
 
 /**
@@ -250,15 +251,30 @@ async function spawnServer(ctx: vscode.ExtensionContext): Promise<void> {
   });
 }
 
-/** The folder to open as a project: the one holding `uri`, else the only (or a picked) workspace folder. */
-async function folderFor(uri?: vscode.Uri): Promise<string | undefined> {
-  if (uri) {
-    const f = vscode.workspace.getWorkspaceFolder(uri);
-    if (f) return f.uri.fsPath;
+/** The folders open in this window that are on this disk; the Agents window may have none, or ones of its own kind. */
+const openFolders = () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file");
+
+/**
+ * The folder to open as a project: the one holding `uri`, else the only (or a picked) workspace folder, else a
+ * known project that holds `uri`, else one picked from a list. Undefined when the user closed the list. With
+ * `mustHold`, only folders that hold `uri` are offered. The server must be up.
+ */
+async function folderFor(uri?: vscode.Uri, mustHold = false): Promise<string | undefined> {
+  const own = uri && vscode.workspace.getWorkspaceFolder(uri);
+  if (own?.uri.scheme === "file") return own.uri.fsPath;
+  const all = openFolders();
+  const path = uri?.scheme === "file" ? uri.fsPath : undefined;
+  const known = !all.length || (path && mustHold) ? await fetchJson<Known[]>("/api/projects") : [];
+  const held = path && holding(path, known.map((p) => p.root));
+  if (held) return held;
+  if (all.length && !(path && mustHold)) {
+    return all.length === 1 ? all[0].uri.fsPath : (await vscode.window.showWorkspaceFolderPick({ placeHolder: "Open which folder in cognitune?" }))?.uri.fsPath;
   }
-  const all = vscode.workspace.workspaceFolders ?? [];
-  if (all.length <= 1) return all[0]?.uri.fsPath;
-  return (await vscode.window.showWorkspaceFolderPick({ placeHolder: "Open which folder in cognitune?" }))?.uri.fsPath;
+  const pick = await vscode.window.showQuickPick(choices(known, path, mustHold), {
+    title: "cognitune: which project?", placeHolder: mustHold ? "The agent looks through this folder to answer" : "Type to search your projects", matchOnDescription: true, ignoreFocusOut: true,
+  });
+  if (!pick || pick.root) return pick?.root;
+  return (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: "Use this folder" }))?.[0]?.fsPath;
 }
 
 type Skill = { name: string; scope: "user" | "project"; installed: boolean; current: boolean };
@@ -548,7 +564,7 @@ async function refreshStatus() {
     loadPanel(lastPath, panelLostServer ? "a different server answers after contact was lost" : "the app in the panel never said ready within 10 s");
   // Follow this folder's project if it already is one; never add it just for the status bar.
   if (!state.pid) {
-    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const root = openFolders()[0]?.uri.fsPath;
     try {
       const known = (await fetchJson<{ id: string; root: string }[]>("/api/projects")).find((p) => p.root === root);
       if (known) state.pid = known.id;
@@ -596,9 +612,9 @@ function command(ctx: vscode.ExtensionContext, body: (id: string, arg?: unknown,
   return async (arg?: unknown, all?: unknown) => {
     try {
       const uri = arg instanceof vscode.Uri ? arg : (arg as { rootUri?: vscode.Uri })?.rootUri ?? fileEditor()?.document.uri;
-      const root = await folderFor(uri);
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "cognitune" }, () => ensureServer(ctx));
-      if (!root) return show(ctx, "/");
+      const root = await folderFor(uri);
+      if (!root) return;
       const id = await projectId(root);
       watchDue(ctx, id);
       const path = await body(id, arg, all);
@@ -707,7 +723,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   // Opening the view shows cards due, but only from a server that is already running: just
   // looking at the sidebar should not start one.
   const quietDue = async () => {
-    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const root = openFolders()[0]?.uri.fsPath;
     if (!root || !(await alive())) return;
     try {
       const id = await projectId(root);
@@ -757,7 +773,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   // Alt+A in the editor.
   const help = new EditorHelp({
     base, ensureServer: () => ensureServer(ctx), folderFor, projectId, files: projectFiles, log: (l) => out.appendLine(l),
-    openSettings: command(ctx, async () => "/settings"),
+    openSettings: () => show(ctx, "/settings"),
   });
   ctx.subscriptions.push(help);
 
