@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.1 (2026-12-30)
 
 - Alt+A in VS Code works in the git repository of the file, with no question asked, also in a window without a folder
   such as the Agents window. If you have a folder of several repositories open, or used one before, the answer starts in

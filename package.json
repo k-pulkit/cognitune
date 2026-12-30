@@ -1,6 +1,6 @@
 {
   "name": "cognitune",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "Understand any codebase with the agent you already have. Alt explains a name or selected code, Alt twice answers any question about the project; guides leave notes between the lines, lenses explain through one question.",
   "license": "MIT",
   "type": "module",

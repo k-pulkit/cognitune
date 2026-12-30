@@ -2,7 +2,7 @@
   "name": "cognitune",
   "displayName": "cognitune",
   "description": "Understand the code you (or an AI) wrote. Alt+A explains a name or selected code right in the editor, Alt+A twice answers any question about the project; guides and lenses go deeper. With your own agent.",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "publisher": "k-pulkit",
   "license": "MIT",
   "icon": "icon.png",

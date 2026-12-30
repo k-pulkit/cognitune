@@ -120,6 +120,21 @@ exports.run = async () => {
     await run("workbench.action.acceptSelectedQuickOpenItem");
     await picking;
     ok(await until(() => vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /cognitune/i.test(t.label)), 5000), "\"Open a project…\" opens the picked one");
+
+    // A folder of repositories that depend on each other, used as a project before.
+    const many = join(proj, "../many");
+    for (const r of ["api", "web"]) {
+      mkdirSync(join(many, r, ".git"), { recursive: true });
+      writeFileSync(join(many, r, "a.ts"), "export const total = 1;\n");
+    }
+    await send("/projects", "POST", { root: many, name: "Many" });
+    const e = await vscode.window.showTextDocument(vscode.Uri.file(join(many, "web/a.ts")), { preview: false });
+    e.selection = new vscode.Selection(0, 14, 0, 14);
+    const had = prompts().length;
+    run("cognitune.help");
+    await until(() => prompts().length > had);
+    ok(/REPOSITORY: web\//.test(prompts().at(-1)) && /AT: web\/a\.ts:1/.test(prompts().at(-1)) && !(await roots()).some((r) => r.endsWith("/web")), "a repository in a known folder of several: the agent has the folder, and starts in the repository", [prompts().at(-1), await roots()]);
+    await settle();
   } catch (e) {
     ok(false, "the run", String(e?.stack ?? e));
   }
