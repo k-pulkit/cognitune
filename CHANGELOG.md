@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- An Alt answer stays open when you click in the code or open another file; Escape closes it.
+- Alt twice: a click beside the bar moves it to the corner instead of closing it; Escape closes it.
+
 ## 0.17.1 (2026-12-29)
 
 - Notes in an Alt answer land on their lines, as links, also when the agent writes them in backticks, bold or a list.

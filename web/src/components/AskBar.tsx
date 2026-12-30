@@ -28,7 +28,8 @@ const SHORT = 12;
 /**
  * Alt twice: a search bar in the middle of the window for a question about the project. The reading helper's
  * agent answers with short cards that point at code and at each other. Opening a card's code moves the bar to
- * the corner, so the answer stays beside the code. With "In code", the cards sit under their lines instead and
+ * the corner, so the answer stays beside the code; so does a click beside the bar. Only Escape, the X or Alt
+ * twice again close it. With "In code", the cards sit under their lines instead and
  * the corner keeps only the list of them. For exploring: nothing is saved.
  */
 export function AskBar() {
@@ -145,7 +146,7 @@ export function AskBar() {
 
   return createPortal(
     <>
-      {center && <div className="fixed inset-0 z-40 bg-black/25" onPointerDown={() => setMode("closed")} />}
+      {center && <div className="fixed inset-0 z-40 bg-black/25" onPointerDown={() => setMode("corner")} data-ask-dim />}
       <div data-ask-bar={mode} role="dialog" aria-label="Ask about this project"
         className={clsx("app-zoom fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-panel text-[13.5px] shadow-2xl",
           center ? "left-1/2 top-[14vh] max-h-[72vh] w-[min(700px,92vw)] -translate-x-1/2" : "bottom-10 right-4 max-h-[56vh] w-[min(340px,80vw)]")}>

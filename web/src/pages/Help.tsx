@@ -151,7 +151,7 @@ const GROUPS: Group[] = [
           "Click or select a name: every use in the code shown lights up. The strip below counts them and steps through them.",
           "Where used lists every use in the project. Definition (or Ctrl/Cmd + click) goes to where the name is made.",
           "Rest on a name to see its type and docs.",
-          "Press Alt on it: your agent explains it in a few sentences and may leave short notes on the lines that matter, in other files too. Ask more in the card. Escape clears it all.",
+          "Press Alt on it: your agent explains it in a few sentences and may leave short notes on the lines that matter, in other files too. Ask more in the card. It stays open while you click around; Escape clears it all.",
           "Press Alt twice, anywhere in the project: a bar opens for any question about the code. The answer comes as cards that open their code and point at each other. In Changes the agent also gets the diff, so you can ask what a change does.",
           "In pane or In code, on any answer: keep it in its own card, or put each part under the lines it is about.",
         ],

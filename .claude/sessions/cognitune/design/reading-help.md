@@ -17,7 +17,7 @@ Help while reading code in Explore and Changes: names, their uses, and an agent 
 - `web/src/lib/altTap.ts`: Alt alone (a tap or a short hold) and Alt twice. Alt with another key or the mouse is neither.
 - The agent decides how far to look and how much to leave: it starts at the name or question, follows the code across files while that changes the answer, then keeps the places that matter. The prompt says so (`HELPER_SYSTEM`); the page only stops a runaway answer (20 notes).
 - Alt on a name: 2-4 sentences in the card, and notes on lines of the file (`@12 text`) or of another one (`@src/b.ts:7 text`). A note is drawn after its line when it fits, else as a marker that opens on hover. A follow-up's notes join the earlier ones.
-- `file.ext:12` and "line 12" in an answer are links. When the name goes out of view, or a link leads to another file, the card waits in the corner of the code with a way back; the conversation goes along from Changes to Explore. A click in the code beside the card, or Escape, ends it.
+- `file.ext:12` and "line 12" in an answer are links. When the name goes out of view, or a link leads to another file, the card waits in the corner of the code with a way back; the conversation goes along from Changes to Explore. It stays open through clicks, scrolling and other files; only Escape, its Close button, or Alt on another name ends it.
 - Alt twice: `AskBar`, a question about the project. The answer is cards (`## title`, a `path:from-to` line, text) that link to code and to each other as `[2]`. Opening a card's code moves the bar to the corner.
 
 ## In pane or in code

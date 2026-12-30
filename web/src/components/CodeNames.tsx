@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -162,20 +162,17 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
   const card = useRef<HTMLDivElement>(null);
   const [helping, setHelping] = useState(!!brought);
   const pinned = useRef(!!brought);
-  /** The name of an open explanation is out of view, or in another file. */
-  const away = useRef(false);
   const hide = useCallback(() => {
     setHovered(null);
     setHelping(false);
     pinned.current = false;
-    away.current = false;
     carried = null;
   }, []);
   const latest = useRef({ pick, define, picked, hovered, live, file, lines });
   latest.current = { pick, define, picked, hovered, live, file, lines };
-  // Another file ends it, unless its own link led there or this is the way back.
+  // Another file ends the docs card; an explanation waits in the corner, with the way back.
   useEffect(() => {
-    if (!pinned.current || !file || (file !== carried?.to && file !== latest.current.hovered?.file)) hide();
+    if (!pinned.current || !file) hide();
   }, [file, hide]);
   useEffect(() => {
     const el = root.current;
@@ -203,7 +200,7 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
     };
     const later = () => {
       clearTimeout(leave);
-      // An open explanation stays until a click elsewhere, Escape, or Alt on another name.
+      // An open explanation stays until Escape, its Close button, or Alt on another name.
       if (!pinned.current) leave = setTimeout(hide, LEAVE_MS);
     };
     const move = (e: PointerEvent) => {
@@ -230,10 +227,8 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
     };
     const down = (e: PointerEvent) => {
       clearTimeout(picking);
-      const t = e.target as HTMLElement;
-      if (card.current?.contains(t) || (pinned.current && t.closest("[data-code-answer]"))) return;
-      // An explanation and its notes stay while the reader scrolls, follows them or works elsewhere; a click in the code beside it ends them.
-      if (pinned.current && (away.current || !el.contains(t) || (t === el && (e.offsetX >= el.clientWidth || e.offsetY >= el.clientHeight)))) return;
+      // A click ends the docs card, never an explanation.
+      if (pinned.current || onCard(e.target)) return;
       clearTimeout(rest);
       hide();
     };
@@ -265,7 +260,8 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
         if (hovered) hide();
         else if (picked) pick(null);
       } else if (e.key === "F12" && (hovered?.file === file || picked)) {
-        const at = hovered?.file === file ? hovered!.at : picked!.at;
+        // An explanation stays open while other names are clicked: then the clicked one is meant.
+        const at = hovered?.file === file && !(pinned.current && picked) ? hovered!.at : picked!.at;
         e.preventDefault();
         pick(at);
         if (e.shiftKey) setList("uses");
@@ -317,7 +313,7 @@ export function CodeNames({ root, file, text, diff, onGo: goTo }: {
   return (
     <>
       {hovered && file && (docs.data || helping) && (
-        <NameCard key={`${hovered.file}:${keyOf(hovered.at)}`} root={root} card={card} open={file} hovered={hovered} start={hovered === brought?.hovered ? brought.turns : undefined} away={away} docs={docs.data ?? ""}
+        <NameCard key={`${hovered.file}:${keyOf(hovered.at)}`} root={root} card={card} open={file} hovered={hovered} start={hovered === brought?.hovered ? brought.turns : undefined} docs={docs.data ?? ""}
           helping={helping} onHelp={() => { setHelping(true); pinned.current = true; }} onClose={hide} onGo={onGo} />
       )}
       {picked && (
@@ -353,11 +349,11 @@ function StripButton({ on, icon, children, ...rest }: { on: boolean; icon: React
  * The card at a name: the language server's docs, then the agent's part. That part is a hint until Alt starts
  * it; then the answer, short notes on the lines that matter, and a box for a question.
  */
-function NameCard({ root, card, open, hovered, start, away, docs: loaded, helping, onHelp, onClose, onGo }: {
+function NameCard({ root, card, open, hovered, start, docs: loaded, helping, onHelp, onClose, onGo }: {
   root: RefObject<HTMLElement>; card: RefObject<HTMLDivElement>;
   /** The file on screen: not the name's own after a link led to another. */
   open: string;
-  hovered: Hovered; start?: HelpTurn[]; away: MutableRefObject<boolean>; docs: string;
+  hovered: Hovered; start?: HelpTurn[]; docs: string;
   helping: boolean; onHelp: () => void; onClose: () => void; onGo: (path: string, line: number) => void;
 }) {
   const { project, rel } = useProject();
@@ -408,11 +404,10 @@ function NameCard({ root, card, open, hovered, start, away, docs: loaded, helpin
       const b = open === file ? usesIn(el, at.name).find((u) => u.key === keyOf(at))?.ranges[0].getBoundingClientRect() : undefined;
       const inView = seen(b) || (embed && seen(el.querySelector('[data-code-answer="name"]')?.getBoundingClientRect()));
       if (seen(b)) setBox((o) => (o.left === b!.left && o.top === b!.top && o.bottom === b!.bottom ? o : { left: b!.left, top: b!.top, bottom: b!.bottom }));
-      away.current = !inView;
       const to = { right: window.innerWidth - view.right + 16, bottom: window.innerHeight - view.bottom + 12 };
       setDock((o) => (inView ? null : o && o.right === to.right && o.bottom === to.bottom ? o : to));
     });
-  }, [helping, embed, root, at, open, file, away]);
+  }, [helping, embed, root, at, open, file]);
   const scale = screenScale();
   const [left, setLeft] = useState(first.left / scale);
   useLayoutEffect(() => {
