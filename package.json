@@ -37,6 +37,7 @@
     "build": "vite build && tsup",
     "start": "node dist/cli.js",
     "test": "vitest run",
+    "test:vscode": "node test/vscode/run.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json && tsc --noEmit -p extension/tsconfig.json",
     "build:ext": "tsup --config extension/tsup.config.ts && node extension/sync.mjs",
     "package:ext": "npm run build && npm run build:ext && cd extension && vsce package --no-dependencies -o cognitune.vsix"

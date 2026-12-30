@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve, sep, basename } from "node:path";
 import { importGraph } from "./graph.js";
 import type { DiffFile, DiffSpec, FileContent, GitRepo, Graph, Project, TreeNode } from "./types.js";
@@ -188,6 +189,13 @@ export class Workspace {
     const slice = truncated ? buf.subarray(0, MAX_FILE_BYTES) : buf;
     const text = slice.includes(0) ? "(binary file)" : slice.toString("utf8");
     return { path: abs, rel: this.rel(abs), lang: langOf(abs), text, hash: hashText(text), truncated };
+  }
+
+  /** A project file with this text in place of what is on disk: unsaved edits, or an old version. It need not exist. */
+  asRead(path: string, text: string): FileContent {
+    const abs = this.guard(path);
+    const cut = text.slice(0, MAX_FILE_BYTES);
+    return { path: abs, rel: this.rel(abs), lang: langOf(abs), text: cut, hash: hashText(cut), truncated: cut.length < text.length };
   }
 
   hash(path: string): string | null {
@@ -412,6 +420,26 @@ class Snapshot extends Workspace {
     let d = this.diffs.get(key);
     if (!d) this.diffs.set(key, (d = super.diff(spec, o)));
     return d;
+  }
+}
+
+/** The change between two texts as a patch, for a diff that git does not know. Empty when they are the same. */
+export function patchOf(rel: string, before: string, after: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "cognitune-diff-"));
+  try {
+    writeFileSync(join(dir, "a"), before);
+    writeFileSync(join(dir, "b"), after);
+    try {
+      git(dir, ["diff", "--no-index", "--no-color", "--no-ext-diff", "--", "a", "b"]);
+      return "";
+    } catch (e) {
+      // Exit code 1 only says that they differ.
+      const out = String((e as { stdout?: unknown }).stdout ?? "");
+      const at = out.indexOf("@@");
+      return at < 0 ? "" : `--- a/${rel}\n+++ b/${rel}\n${out.slice(at)}`;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 

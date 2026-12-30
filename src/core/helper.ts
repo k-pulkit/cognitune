@@ -60,6 +60,8 @@ export interface Piece {
 export interface ProjectHelp {
   project: { files: string[] };
   file?: FileContent;
+  /** `file` is the version before the change. */
+  old?: boolean;
   piece?: Piece;
   question: string;
   said?: string;
@@ -74,6 +76,8 @@ export interface NameHelp {
   line: number;
   /** Selected code, in place of a name: `line` is its first. */
   piece?: Piece;
+  /** `file` is the version before the change. */
+  old?: boolean;
   question?: string;
   /** The answer the question is about: it may have come from the cache, or from a session that has ended. */
   said?: string;
@@ -95,6 +99,7 @@ const MAX_LISTED = 600;
 
 /** Characters of a diff sent, over all its files. */
 const MAX_PATCH = 60_000;
+const OLD = ", the OLD version before the change, with its own line numbers";
 const digest = (s = "") => createHash("sha1").update(s).digest("hex");
 
 /** Characters of a selected piece sent; the file itself is there too. */
@@ -261,7 +266,7 @@ export class Helper {
     this.sent.add(key);
     return [
       listed ? "" : `=== PROJECT FILES${r.project.files.length > list.length ? ` (${list.length} of ${r.project.files.length})` : ""} ===\n${list.join("\n")}\n=== END ===\n`,
-      show && f ? `=== FILE ${f.rel} (${f.lang}) ===\n${show.text}\n=== END ===\n` : "",
+      show && f ? `=== FILE ${f.rel} (${f.lang}${r.old ? OLD : ""}) ===\n${show.text}\n=== END ===\n` : "",
       this.change(r),
       r.changes?.length ? "IN A DIFF" : "",
       "PROJECT QUESTION",
@@ -279,10 +284,10 @@ export class Helper {
     // A part of a long file is sent for each name: the next one may be outside it.
     if (body.whole) this.sent.add(r.file.hash);
     return [
-      known ? "" : `=== FILE ${r.file.rel} (${r.file.lang}) ===\n${body.text}\n=== END ===\n`,
+      known ? "" : `=== FILE ${r.file.rel} (${r.file.lang}${r.old ? OLD : ""}) ===\n${body.text}\n=== END ===\n`,
       this.change(r),
       r.changes?.length ? "IN A DIFF" : "",
-      r.piece ? selected(r.piece) : `NAME: ${r.name}\nAT: ${r.file.rel}:${r.line}\nLINE: ${line}`,
+      r.piece ? selected(r.piece) : `NAME: ${r.name}\nAT: ${r.file.rel}:${r.line}${r.old ? " (in the old version)" : ""}\nLINE: ${line}`,
       r.question ? `${r.said ? `YOU SAID: ${r.said}\n` : ""}QUESTION: ${r.question}` : "",
     ].filter(Boolean).join("\n");
   }

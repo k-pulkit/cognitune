@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
+import { EditorHelp } from "./editorHelp";
 import { COLOR_IDS, findTheme, readSyntax, type ThemeEntry } from "./theme";
 
 /**
@@ -281,6 +282,13 @@ async function projectId(root: string): Promise<string> {
   });
   projectIds.set(root, p.id);
   return p.id;
+}
+
+interface TreeNode { path: string; kind: "file" | "dir"; children?: TreeNode[] }
+/** The project's files, as absolute paths. */
+async function projectFiles(id: string): Promise<string[]> {
+  const flat = (n: TreeNode): string[] => (n.kind === "file" ? [n.path] : (n.children ?? []).flatMap(flat));
+  return (await fetchJson<TreeNode[]>(`/api/projects/${id}/tree`, { timeoutMs: 20_000 })).flatMap(flat);
 }
 
 /** Show the app at `path` (e.g. /p/<id>/today): move the open panel there, or open a new one. */
@@ -746,6 +754,13 @@ export function activate(ctx: vscode.ExtensionContext) {
     return undefined;
   }));
 
+  // Alt+A in the editor.
+  const help = new EditorHelp({
+    base, ensureServer: () => ensureServer(ctx), folderFor, projectId, files: projectFiles, log: (l) => out.appendLine(l),
+    openSettings: command(ctx, async () => "/settings"),
+  });
+  ctx.subscriptions.push(help);
+
   reg("cognitune.open", command(ctx, async (id) => `/p/${id}`));
   reg("cognitune.review", command(ctx, async (id) => `/p/${id}/review`));
 
@@ -823,6 +838,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     const repo = (arg as { rootUri?: vscode.Uri })?.rootUri?.fsPath;
     return `/p/${id}/changes${repo ? `?repo=${encodeURIComponent(repo)}` : ""}`;
   }));
+  return { help }; // for the test run in a real editor (test/vscode)
 }
 
 export function deactivate() {

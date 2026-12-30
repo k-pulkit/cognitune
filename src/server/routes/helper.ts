@@ -1,7 +1,7 @@
 import { stream } from "hono/streaming";
 import { startLive } from "../../core/agent/live.js";
 import { Helper, HELPER_SYSTEM, type HelpRequest, type Piece } from "../../core/helper.js";
-import { Workspace } from "../../core/workspace.js";
+import { patchOf, Workspace } from "../../core/workspace.js";
 import type { DiffSpec } from "../../core/types.js";
 import type { RouteCtx } from "./ctx.js";
 
@@ -28,7 +28,7 @@ export function helperRoutes(ctx: RouteCtx): void {
 
   api.post("/projects/:pid/helper", async (c) => {
     const p = project(c);
-    const b = await body<{ project?: boolean; file?: string; name?: string; line?: number; question?: string; said?: string; diff?: DiffSpec; piece?: { file?: string; side?: string; from?: number; to?: number; text?: string } }>(c);
+    const b = await body<{ project?: boolean; file?: string; name?: string; line?: number; question?: string; said?: string; diff?: DiffSpec; content?: string; old?: boolean; before?: { file?: string; text?: string; now?: string }; piece?: { file?: string; side?: string; from?: number; to?: number; text?: string } }>(c);
     const line = Number(b.line);
     const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
     const question = text(b.question, 1000), said = text(b.said, 6000);
@@ -40,8 +40,19 @@ export function helperRoutes(ctx: RouteCtx): void {
     if (!a.helpers.length) return fail(c, 503, a.info.detail);
     const ws = new Workspace(p);
     const piece: Piece | undefined = s && { rel: ws.rel(s.file!), from: s.from!, to: s.to!, old: s.side === "old", text: s.text! };
+    // An editor sends the text it shows: unsaved edits, or the old side of a diff.
+    const read = (path: string) => (typeof b.content === "string" ? ws.asRead(path, b.content) : ws.read(path));
+    const old = b.old === true || undefined;
     /** The diff on screen, every file of it, with `first` leading. */
     const changes = (first?: string) => {
+      const known = fromGit(first);
+      const x = b.before;
+      // A diff git cannot tell (an agent's proposal, another tool's): the editor sent both texts.
+      if (typeof x?.file !== "string" || typeof x.text !== "string" || typeof x.now !== "string" || known?.some((f) => f.rel === ws.rel(x.file!))) return known;
+      const patch = patchOf(ws.rel(x.file), x.text, x.now);
+      return patch ? [{ rel: ws.rel(x.file), patch }, ...(known ?? [])] : known;
+    };
+    const fromGit = (first?: string) => {
       const d = b.diff;
       if (!d || typeof d.base !== "string" || typeof d.head !== "string") return undefined;
       try {
@@ -55,14 +66,14 @@ export function helperRoutes(ctx: RouteCtx): void {
     if (b.project) {
       let file;
       try {
-        file = typeof b.file === "string" ? ws.read(b.file) : undefined;
+        file = typeof b.file === "string" ? read(b.file) : undefined;
       } catch {
         // The file on screen is only context: one that is gone or binary does not stop the question.
       }
-      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, piece, question: question!, said, changes: changes(file?.path) };
+      ask = { project: { files: ws.files().map((f) => ws.rel(f)) }, file, old, piece, question: question!, said, changes: changes(file?.path) };
     } else {
-      const file = ws.read(b.file!);
-      ask = { file, name: b.name!, line, piece, question, said, changes: changes(file.path) };
+      const file = read(b.file!);
+      ask = { file, old, name: b.name!, line, piece, question, said, changes: changes(file.path) };
     }
     let h = byProject.get(p.id);
     if (!h) {

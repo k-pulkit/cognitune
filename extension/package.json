@@ -162,6 +162,41 @@
         "title": "Install agent skills",
         "category": "cognitune",
         "icon": "$(hubot)"
+      },
+      {
+        "command": "cognitune.help",
+        "title": "Explain this in the editor (twice: ask about the project)",
+        "category": "cognitune",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "cognitune.help.ask",
+        "title": "Ask your agent about this project…",
+        "category": "cognitune",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "cognitune.help.close",
+        "title": "Close the answer",
+        "category": "cognitune",
+        "icon": "$(close)"
+      },
+      {
+        "command": "cognitune.help.next",
+        "title": "Next note",
+        "category": "cognitune",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "cognitune.help.previous",
+        "title": "Previous note",
+        "category": "cognitune",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "cognitune.help.more",
+        "title": "Ask",
+        "category": "cognitune"
       }
     ],
     "menus": {
@@ -251,6 +286,22 @@
         {
           "command": "cognitune.review",
           "when": "cognitune.feature.review"
+        },
+        {
+          "command": "cognitune.help.more",
+          "when": "false"
+        },
+        {
+          "command": "cognitune.help.close",
+          "when": "cognitune.help"
+        },
+        {
+          "command": "cognitune.help.next",
+          "when": "cognitune.help"
+        },
+        {
+          "command": "cognitune.help.previous",
+          "when": "cognitune.help"
         }
       ],
       "cognitune.menu": [
@@ -310,6 +361,30 @@
           "group": "4_open@2",
           "when": "listMultiSelection || explorerResourceIsFolder"
         }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "cognitune.help.previous",
+          "group": "navigation@1",
+          "when": "commentController == cognitune"
+        },
+        {
+          "command": "cognitune.help.next",
+          "group": "navigation@2",
+          "when": "commentController == cognitune"
+        },
+        {
+          "command": "cognitune.help.close",
+          "group": "navigation@3",
+          "when": "commentController == cognitune"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "cognitune.help.more",
+          "group": "inline",
+          "when": "commentController == cognitune"
+        }
       ]
     },
     "configuration": {
@@ -348,6 +423,23 @@
           "light": "media/lens-light.svg",
           "dark": "media/lens-dark.svg"
         }
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "cognitune.help",
+        "key": "alt+a",
+        "when": "editorTextFocus || cognitune.help"
+      },
+      {
+        "command": "cognitune.help.close",
+        "key": "alt+escape",
+        "when": "cognitune.help && !inQuickOpen && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !inSnippetMode && !parameterHintsVisible && !inlineSuggestionVisible && !referenceSearchVisible && !dirtyDiffVisible && vim.mode != 'Insert' && vim.mode != 'Visual'"
+      },
+      {
+        "command": "cognitune.help.close",
+        "key": "escape",
+        "when": "cognitune.help && !inQuickOpen && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !inSnippetMode && !parameterHintsVisible && !inlineSuggestionVisible && !referenceSearchVisible && !dirtyDiffVisible && vim.mode != 'Insert' && vim.mode != 'Visual'"
       }
     ]
   }

@@ -128,6 +128,15 @@ describe("reading helper", () => {
     h.close();
   });
 
+  it("says when the file is the version before the change", async () => {
+    const a = new Scripted(() => "x");
+    const h = new Helper([{ label: "A", start: () => a }]);
+    await h.ask(ask({ old: true }), () => {});
+    expect(a.prompts[0]).toMatch(/=== FILE [^\n]+OLD version before the change/);
+    expect(a.prompts[0]).toMatch(/^AT: .*\(in the old version\)$/m);
+    h.close();
+  });
+
   it("closing it mid-answer starts no other agent", async () => {
     const a = new Scripted(() => "hang");
     let others = 0;

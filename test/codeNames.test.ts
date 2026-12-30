@@ -112,6 +112,11 @@ describe("uses and helper routes", () => {
     expect(lines.map((l) => l.text ?? "").join("")).toBe("Fake help 1: `take` holds a value used on this line.\n@3 A fake note on the next line.");
     expect(lines.at(-1)).toEqual({ done: true });
     expect((await post(`/projects/${pid}/helper`, { file: "/etc/hosts", name: "x", line: 1 })).status).toBeGreaterThanOrEqual(400);
+    // An editor's text may be of a file that is not on disk (yet, or any more), but never of one outside the project.
+    const read = async (b: object) => (await post(`/projects/${pid}/helper`, { name: "x", line: 1, ...b })).status;
+    expect(await read({ file: join(root, "src/gone.ts") })).toBe(404);
+    expect(await read({ file: join(root, "src/gone.ts"), content: "x" })).toBe(200);
+    expect(await read({ file: "/etc/hosts", content: "x" })).toBeGreaterThanOrEqual(400);
     expect((await post(`/projects/${pid}/helper`, { file: join(root, "src/a.ts"), name: "take", line: 0 })).status).toBe(400);
   });
 });

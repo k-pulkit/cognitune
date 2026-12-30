@@ -61,7 +61,9 @@ export interface CodeRef {
 }
 
 const CODE_URL = "code:";
-export const codeHref = (r: CodeRef) => `${CODE_URL}${encodeURIComponent(r.file)}@${r.from}-${r.to}`;
+/** Text as part of a markdown link: a round bracket, as in the folder "(shop)", would end the link. */
+export const linkPart = (s: string) => encodeURIComponent(s).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"));
+export const codeHref = (r: CodeRef) => `${CODE_URL}${linkPart(r.file)}@${r.from}-${r.to}`;
 export function parseCodeHref(href: string | undefined): CodeRef | null {
   const m = href?.startsWith(CODE_URL) ? /^code:([^@]+)@(\d+)-(\d+)$/.exec(href) : null;
   return m ? { file: decodeURIComponent(m[1]), from: Number(m[2]), to: Number(m[3]) } : null;
