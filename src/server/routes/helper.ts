@@ -47,10 +47,10 @@ export function helperRoutes(ctx: RouteCtx): void {
     const changes = (first?: string) => {
       const known = fromGit(first);
       const x = b.before;
-      // A diff git cannot tell (an agent's proposal, another tool's): the editor sent both texts.
-      if (typeof x?.file !== "string" || typeof x.text !== "string" || typeof x.now !== "string" || known?.some((f) => f.rel === ws.rel(x.file!))) return known;
-      const patch = patchOf(ws.rel(x.file), x.text, x.now);
-      return patch ? [{ rel: ws.rel(x.file), patch }, ...(known ?? [])] : known;
+      // The two texts on screen win over git's: they have unsaved edits, and a diff may be one git cannot tell.
+      if (typeof x?.file !== "string" || typeof x.text !== "string" || typeof x.now !== "string") return known;
+      const rel = ws.rel(x.file), patch = patchOf(rel, x.text, x.now);
+      return [...(patch ? [{ rel, patch }] : []), ...(known ?? []).filter((f) => f.rel !== rel)];
     };
     const fromGit = (first?: string) => {
       const d = b.diff;

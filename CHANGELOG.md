@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Alt+A in the VS Code editor.** Put the cursor on a name, or select code, and press Alt+A: your agent explains it in
+  a box under the line, with notes on the other lines that matter, in other files too. Press Alt+A twice to ask about
+  the project: each part of the answer sits under the code it is about. Ask more in the box. It works with unsaved
+  edits and on both sides of any diff, and stays until Escape or the next Alt+A. The keys can be changed in Keyboard
+  Shortcuts.
+- Links to files in folders with round brackets in their name, such as `app/(shop)/page.tsx`, work.
 - Clicking a name in a long file no longer freezes the page: code is coloured once, not again on every click. Answers in
   the code appear faster too, and a long comment keeps its colour around them.
 - An Alt answer stays open, and goes on being written, while you look at another page. Escape, Close or a new Alt answer

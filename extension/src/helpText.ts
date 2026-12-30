@@ -15,6 +15,12 @@ export const goLink = (label: string, to: GoTo) => `[${label}](${run(GO, to)})`;
 export const ESC = `Press **Esc** to [close](${run(CLOSE)})`;
 export const settingsLink = `[Open Settings](${run(SETTINGS)})`;
 
+/**
+ * The agent read files nobody checked, and a picture's address can carry text away: no markdown for a box may load one.
+ * The character in between is invisible, so code such as `a![0]` looks the same.
+ */
+export const noPictures = (md: string) => md.replace(/!(?=\[)/g, "!\u2060");
+
 export interface TextIn {
   /** The project's files and folder, to find what a cited path means. */
   files: string[];
@@ -28,10 +34,9 @@ export interface TextIn {
 
 /** Links in `md` to code (`queue.ts:12`) and to cards (`[2]`) made to work in the editor. */
 export function helpText(md: string, t: TextIn): string {
-  // The agent read files nobody checked: nothing in its answer may load a picture. Code spans are left as they are.
-  const safe = md.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part, i) => (i % 2 ? part : part.replace(/!\[/g, "!\\["))).join("");
-  const linked = linkifyCode(t.cards ? linkCards(safe, t.cards) : safe, (p) => resolveCited(p, t.files, t.root, t.file), t.file, true);
-  return linked.replace(/\]\(((?:code|card):[^)\s]*)\)/g, (all, href: string) => {
+  const linked = linkifyCode(t.cards ? linkCards(md, t.cards) : md, (p) => resolveCited(p, t.files, t.root, t.file), t.file, true);
+  // Cards named one after the other ("[2][3]") would read as one word.
+  return linked.replace(/(\]\(card:[^)\s]*\)),?[ \t]*(?=\[[^\]\n]*\]\(card:)/g, "$1, ").replace(/\]\(((?:code|card):[^)\s]*)\)/g, (all, href: string) => {
     const code = parseCodeHref(href);
     if (code) return `](${run(GO, { file: code.file, line: code.from } satisfies GoTo)})`;
     const box = t.cardKey?.(cardOf(href) ?? 0);

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { helpText } from "../extension/src/helpText";
+import { helpText, noPictures } from "../extension/src/helpText";
+import { moved } from "../extension/src/moved";
 import { Taps } from "../extension/src/taps";
 import { patchOf } from "../src/core/workspace.js";
 
@@ -41,11 +42,40 @@ describe("an answer as text for the editor", () => {
     const o = { cards: 2, cardKey: (n: number) => (n === 2 ? "0.2" : undefined) };
     expect(text("as in [2], not [1] or [9]", o)).toBe('as in [card 2](command:cognitune.help.go?[{"box":"0.2"}]), not [card 1] or [9]');
   });
+  it("puts a comma between cards named one after the other", () => {
+    const o = { cards: 3, cardKey: (n: number) => `0.${n}` };
+    for (const md of ["retries [2][3].", "retries [2] [3].", "retries [2], [3]."]) expect(text(md, o).replace(/\]\(command[^)]*\)/g, "]")).toBe("retries [card 2], [card 3].");
+  });
   it("keeps a bracket in a path from ending the link", () => {
     const f = "/p/app/(shop)/page.ts";
     expect(helpText("`page.ts:2`", { files: [f], root: "/p" })).toMatch(/\]\([^()]*\)$/);
   });
-  it("loads no pictures, and leaves code as it is", () => expect(text("![x](https://e.x/p.png) `a![0]`")).toBe("!\\[x](https://e.x/p.png) `a![0]`"));
+  it("loads no pictures, however they are written", () => {
+    for (const md of ["![x](https://e.x/p.png)", "a \\` ![x](https://e.x/p.png) `", "**![x](https://e.x/p.png)**", "![x][r]"]) expect(noPictures(md)).not.toContain("![");
+  });
+});
+
+describe("the code asked about, after edits", () => {
+  const was = "one\ntwo\nthree\n", two: [number, number] = [4, 7];
+  /** The piece after changes given as [from, to, text], in the text before them. */
+  const after = (...edits: [number, number, string][]) => {
+    let s = was;
+    for (const [a, b, t] of [...edits].sort((x, y) => y[0] - x[0])) s = s.slice(0, a) + t + s.slice(b);
+    const [a, b] = moved(two, edits.map(([from, to, text]) => ({ rangeOffset: from, rangeLength: to - from, text })));
+    return s.slice(a, b);
+  };
+  it("is still that code, whatever changed around it", () => {
+    expect(after([0, 0, "zero\nzero\n"])).toBe("two");
+    expect(after([0, 4, ""])).toBe("two");
+    expect(after([8, 13, "3"])).toBe("two");
+    expect(after([0, 0, "0\n"], [8, 8, "2.5\n"])).toBe("two");
+  });
+  it("grows and shrinks with edits inside it", () => {
+    expect(after([5, 6, "WWW"])).toBe("tWWWo");
+    expect(after([5, 7, ""])).toBe("t");
+    expect(after([0, 5, "x"])).toBe("wo");
+    expect(after([0, 14, ""])).toBe("");
+  });
 });
 
 describe("a diff git does not know", () => {

@@ -4,7 +4,8 @@ import { splitCards } from "../../src/core/answer/cards";
 import { resolveCited } from "../../src/core/answer/cites";
 import { type LineNote, joinNotes, splitHelp } from "../../src/core/answer/notes";
 import { readHelp } from "../../src/core/answer/stream";
-import { CLOSE, ESC, GO, type GoTo, goLink, helpText, SETTINGS, settingsLink } from "./helpText";
+import { CLOSE, ESC, GO, type GoTo, goLink, helpText, noPictures, SETTINGS, settingsLink } from "./helpText";
+import { moved } from "./moved";
 import { Taps } from "./taps";
 
 /**
@@ -41,8 +42,10 @@ interface Subject {
   file: string;
   /** The version before the change: the left side of a diff. */
   old: boolean;
-  /** The name's place, or the selected code's. */
+  /** The name's place, or the selected code's. It moves with edits. */
   range: vscode.Range;
+  /** The diff it is shown in. */
+  tab?: vscode.TabInputTextDiff;
   name?: string;
   piece?: { file: string; side: "old" | "new"; from: number; to: number; text: string };
   diff?: { repo?: string; base: string; head: string };
@@ -114,13 +117,13 @@ export class EditorHelp implements vscode.Disposable {
     const on = (name: string, f: (...a: never[]) => unknown) => this.subs.push(vscode.commands.registerCommand(name, f));
     on("cognitune.help", () => this.taps.press());
     on("cognitune.help.ask", () => this.askProject());
-    on(CLOSE, () => this.close());
+    on(CLOSE, () => { this.taps.clear(); this.close(); });
     on(SETTINGS, () => host.openSettings());
     on(GO, (to: GoTo) => this.go(to));
     on("cognitune.help.more", (r: vscode.CommentReply) => this.more(r));
     on("cognitune.help.next", (t?: vscode.CommentThread) => this.step(1, t));
     on("cognitune.help.previous", (t?: vscode.CommentThread) => this.step(-1, t));
-    this.subs.push(this.marked, vscode.window.onDidChangeVisibleTextEditors(() => this.mark()));
+    this.subs.push(this.marked, vscode.window.onDidChangeVisibleTextEditors(() => this.mark()), vscode.workspace.onDidChangeTextDocument((e) => this.edited(e)));
   }
 
   dispose(): void {
@@ -202,15 +205,28 @@ export class EditorHelp implements vscode.Disposable {
       doc, file, old, range,
       ...(word ? { name: doc.getText(word) } : {}),
       ...(selected ? { piece: { file, side: old ? "old" as const : "new" as const, ...linesOf(range), text: doc.getText(range) } } : {}),
-      ...(tab ? changeOf(tab, file) : {}),
+      ...(tab ? { tab, ...changeOf(tab, file) } : {}),
     };
   }
+
+  /** A follow-up is about the same code, on the line where it is by then. */
+  private edited({ document, contentChanges }: vscode.TextDocumentChangeEvent): void {
+    const s = this.open?.subject;
+    if (!s || document !== s.doc || !contentChanges.length) return;
+    // One edit may hold several changes; its offsets count in the text before it, as `asked` does.
+    s.range = new vscode.Range(...(moved(this.asked, contentChanges).map((n) => document.positionAt(n)) as [vscode.Position, vscode.Position]));
+    this.asked = [document.offsetAt(s.range.start), document.offsetAt(s.range.end)];
+    if (s.piece) Object.assign(s.piece, linesOf(s.range), { text: document.getText(s.range) });
+  }
+  /** Where `range` is, as offsets in the text. */
+  private asked: [number, number] = [0, 0];
 
   private show(s: Subject, project: boolean, label: string): Open {
     const o: Open = {
       subject: s, project, main: this.box(s.doc.uri, linesOf(s.range).to, label), boxes: new Map(), turns: [], busy: true, root: "", files: [], stop: new AbortController(),
     };
     this.open = o;
+    this.asked = [s.doc.offsetAt(s.range.start), s.doc.offsetAt(s.range.end)];
     this.lengths.clear();
     this.draw(o);
     this.mark();
@@ -239,7 +255,7 @@ export class EditorHelp implements vscode.Disposable {
         method: "POST", headers: { "content-type": "application/json" }, signal: o.stop.signal,
         body: JSON.stringify({
           ...(o.project ? { project: true } : { name: s.name ?? "", line: from }),
-          file: s.file, piece: s.piece, question, said, diff: s.diff, before: s.before, old: s.old,
+          file: s.file, piece: s.piece, question, said, diff: s.diff, before: (s.tab && changeOf(s.tab, s.file).before) ?? s.before, old: s.old,
           ...(s.doc.isDirty || s.doc.uri.scheme !== "file" ? { content: s.doc.getText() } : {}),
         }),
       });
@@ -280,7 +296,7 @@ export class EditorHelp implements vscode.Disposable {
   }
 
   private comment(name: string, md: string): vscode.Comment {
-    const body = new vscode.MarkdownString(md, true);
+    const body = new vscode.MarkdownString(noPictures(md), true);
     body.isTrusted = { enabledCommands: [GO, CLOSE, SETTINGS] };
     return { author: { name }, body, mode: vscode.CommentMode.Preview };
   }
@@ -303,7 +319,7 @@ export class EditorHelp implements vscode.Disposable {
     /** Where a cited file is; undefined while that is being looked up. */
     const place = (path: string, line: number, near?: string) => {
       const file = resolveCited(path, o.files, o.root, near);
-      const uri = file === undefined ? undefined : file === s.file && !s.old ? s.doc.uri : vscode.Uri.file(file);
+      const uri = file === undefined ? undefined : file === s.file && (o.project || !s.old) ? s.doc.uri : vscode.Uri.file(file);
       const lines = uri ? this.lengthOf(uri, o) : o.files.length || !o.busy ? null : undefined;
       return lines === undefined ? undefined : lines === null || !uri ? null : { uri, file: file!, line: Math.min(line, lines) };
     };
@@ -332,8 +348,12 @@ export class EditorHelp implements vscode.Disposable {
         const at = own(n) ? { uri: s.doc.uri, file: s.file, line: Math.min(n.line, s.doc.lineCount) } : place(n.file!, n.line, s.file);
         if (own(n) && !s.piece && n.line === to) continue;
         if (at === undefined) continue;
-        if (at) places.push({ key: `${at.uri.toString()}:${n.line}`, uri: at.uri, line: at.line, label: "", body: text(n.text, at.file) });
-        else lost.push(`- ${n.file}:${n.line}: ${text(n.text, s.file)}`);
+        if (at) {
+          // The agent may name one line in two ways ("@34", "@src/queue.ts:34"): that is one box.
+          const key = `${at.uri.toString()}:${at.line}`, body = text(n.text, at.file), there = places.find((p) => p.key === key);
+          if (!there) places.push({ key, uri: at.uri, line: at.line, label: "", body });
+          else if (there.body !== body) there.body += `\n\n${body}`;
+        } else lost.push(`- ${n.file}:${n.line}: ${text(n.text, s.file)}`);
       }
       places.forEach((p, i) => (p.label = `Note ${i + 1} of ${places.length}`));
     }

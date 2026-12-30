@@ -1,18 +1,36 @@
 # cognitune for VS Code
 
 **Understand the code you (or an AI) just wrote, with the agent you already have.**
-Press **Alt** on a name or on selected code and it is explained right there. Press **Alt twice** and
-ask anything about the project. Guides put notes through a whole change, and lenses turn a question into
-a lesson you keep. It all happens in a panel beside your editor; your code is never changed.
+Press **Alt+A** in the editor and the name at the cursor, or the code you selected, is explained right there.
+Press it **twice** and ask anything about the project. Guides put notes through a whole change, and lenses turn
+a question into a lesson you keep, in a panel beside your editor. Your code is never changed.
+
+![Alt+A on inFlight in queue.ts: a box under the line names the agent, explains the name, links five notes on other lines, and has a field to ask more](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/editor-alt-a.png)
+
+## One key to start with: Alt+A
+
+On a Mac keyboard, Alt is Option ⌥.
+
+| Press, in the editor | And your agent |
+|---|---|
+| **Alt+A** on a name, or on code you selected | explains it in a box under the line, with short notes on the other lines that matter, in other files too. |
+| **Alt+A twice** | answers a question about the project, the open file or the selected code. Each part of the answer sits under the code it is about. |
+| **Esc** | closes the answer and all its notes. |
+
+- It works in any file of the folder you have open, with edits you have not saved, and on both sides of a diff: your
+  changes, a commit, or the diff a coding agent shows you.
+- Links and the arrows on each box take you from note to note. Ask more in the box.
+- An answer stays while you switch tabs, until **Esc** or the next **Alt+A**. Nothing is saved, and no agent runs
+  before you press.
+- Other keys? Search for *cognitune* in VS Code's Keyboard Shortcuts.
+
+## In the panel: Alt and Alt twice
 
 ![Alt on a name explains it under its line, Alt on selected lines explains those, and Alt twice answers a question about the project with cards of code](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/alt.gif)
 
 <sub>Real answers on the demo repo; the waits are shortened.</sub>
 
-## Two keys to start with
-
-Open the file you are in with the cognitune button in the editor's title bar. Then, in the panel (on a Mac
-keyboard, Alt is Option ⌥):
+Open the file you are in with the cognitune button in the editor's title bar. In the panel, Alt alone does it:
 
 | Press | And your agent |
 |---|---|
@@ -33,14 +51,13 @@ Click a name to light up its uses and list them across the project; rest on it f
 
 1. Have a model CLI you already use: **Claude Code** (`claude`), **Codex** (`codex`) or **GitHub
    Copilot CLI** (`copilot`), logged in. Or set `ANTHROPIC_API_KEY`. cognitune never asks for a key.
-2. Open a file and click the cognitune button in the editor's title bar: the file opens in the panel. Rest on a
-   name and press **Alt**.
+2. Open a file, put the cursor on a name and press **Alt+A**.
 3. For a longer explanation, right-click a file or folder and pick **cognitune → Explain**. A notification shows
    progress; the lens opens beside the code.
 
    ![Progress notification: cognitune: Explain · 1 file: 15s](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-progress.png)
 
-A new install starts small: Alt and Alt twice, guides, lenses and the diff of your changes. Quizzes, a tutor and
+A new install starts small: Alt+A, Alt and Alt twice, guides, lenses and the diff of your changes. Quizzes, a tutor and
 review wait in **Settings → Features** until you want them.
 
 ## Out of the box
@@ -158,7 +175,7 @@ container, the server runs on that side, next to your code, and the panel reache
 Code's port forwarding.
 
 Your lenses, guides, scores and review cards are plain JSON files in `~/.cognitune` on that machine.
-Lenses and guides are made from the files you pick; with Alt, your agent may also read the rest of the
+Lenses and guides are made from the files you pick; with Alt and Alt+A, your agent may also read the rest of the
 project. cognitune never writes to your folders, and its model calls
 do not show up in your own `claude --resume` list.
 

@@ -52,6 +52,7 @@ exports.run = async () => {
     help.more({ thread: help.open.main, text: "How many tries?" });
     b = await settle(3);
     ok(b?.main.by.join() === [b?.main.by[0], "You", b?.main.by[0]].join() && /Three/.test(b.main.text[2]) && b.others.length === 3, "a follow-up in the box; its note joins the others", b);
+    ok(b?.others.filter((o) => o.line === 34).length === 1 && /taken[^]*Counted again/.test(b.others.find((o) => o.line === 34).text[0]), "two notes on one line share a box", b);
     ok(/YOU SAID: `inFlight`[^]*QUESTION: How many tries\?/.test(prompts().at(-1)), "the agent gets the answer it is about", prompts().at(-1));
     await run("cognitune.help.close");
     ok(help.boxes() === null, "close removes everything");
@@ -65,6 +66,11 @@ exports.run = async () => {
     ok(b?.main.label === "Selected code, lines 48-53", "selected code: its lines", b);
     ok(/^1\| \/\/ not saved$/m.test(prompts().at(-1)) && /^SELECTED CODE: src\/queue\.ts:48-53$/m.test(prompts().at(-1)), "unsaved edits are sent as they are on screen", prompts().at(-1));
     await hold("3-selection");
+    await e.edit((x) => x.insert(new vscode.Position(0, 0), "// one more\n"));
+    help.more({ thread: help.open.main, text: "And after an edit?" });
+    await settle();
+    ok(/^SELECTED CODE: src\/queue\.ts:49-54$/m.test(prompts().at(-1)), "a follow-up after an edit is about the same code", prompts().at(-1));
+    await run("undo");
     await run("undo");
     await vscode.workspace.saveAll();
 

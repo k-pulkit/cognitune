@@ -1,7 +1,7 @@
 {
   "name": "cognitune",
   "displayName": "cognitune",
-  "description": "Understand the code you (or an AI) wrote. Alt explains a name or selected code, Alt twice answers any question about the project; guides and lenses go deeper. In a panel beside your code, with your own agent.",
+  "description": "Understand the code you (or an AI) wrote. Alt+A explains a name or selected code right in the editor, Alt+A twice answers any question about the project; guides and lenses go deeper. With your own agent.",
   "version": "0.17.2",
   "publisher": "k-pulkit",
   "license": "MIT",
@@ -429,17 +429,17 @@
       {
         "command": "cognitune.help",
         "key": "alt+a",
-        "when": "editorTextFocus || cognitune.help"
+        "when": "editorTextFocus || cognitune.help && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !panelFocus && !activeWebviewPanelId"
       },
       {
         "command": "cognitune.help.close",
         "key": "alt+escape",
-        "when": "cognitune.help && !inQuickOpen && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !inSnippetMode && !parameterHintsVisible && !inlineSuggestionVisible && !referenceSearchVisible && !dirtyDiffVisible && vim.mode != 'Insert' && vim.mode != 'Visual'"
+        "when": "cognitune.help && !inQuickOpen && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !inSnippetMode && !parameterHintsVisible && !inlineSuggestionVisible && !referenceSearchVisible && !dirtyDiffVisible && !markersNavigationVisible && !editorHasMultipleSelections && vim.mode != 'Insert' && vim.mode != 'Visual'"
       },
       {
         "command": "cognitune.help.close",
         "key": "escape",
-        "when": "cognitune.help && !inQuickOpen && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !inSnippetMode && !parameterHintsVisible && !inlineSuggestionVisible && !referenceSearchVisible && !dirtyDiffVisible && vim.mode != 'Insert' && vim.mode != 'Visual'"
+        "when": "cognitune.help && !inQuickOpen && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !inSnippetMode && !parameterHintsVisible && !inlineSuggestionVisible && !referenceSearchVisible && !dirtyDiffVisible && !markersNavigationVisible && !editorHasMultipleSelections && vim.mode != 'Insert' && vim.mode != 'Visual'"
       }
     ]
   }
