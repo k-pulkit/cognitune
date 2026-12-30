@@ -1,15 +1,11 @@
 import { Fragment, isValidElement, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { GuideNote } from "@core/types";
-import { shiki } from "@/lib/shiki";
-import { useCodeThemes } from "@/lib/theme";
+import { useCodeLines } from "@/lib/codeLines";
 import type { CodeAnswer } from "@/lib/codeAnswers";
 import { CodeAnswerRow } from "./CodeAnswerRow";
 import { GuideNoteRow } from "./GuideNote";
 import type { LineRange } from "./AskOnSelect";
-
-/** Plain-text fallback above this size; shiki gets slow on huge diffs. */
-const MAX_HIGHLIGHT_LINES = 4000;
 
 interface Row {
   kind: "ctx" | "add" | "del" | "hunk";
@@ -84,39 +80,19 @@ interface SideLines {
  * fit any view of the same file (only the changes, or all of it).
  */
 function useHighlightedLines(rows: Row[], lang: string): SideLines {
-  const [lines, setLines] = useState<SideLines>({ old: new Map(), new: new Map() });
-  const themes = useCodeThemes();
-  useEffect(() => {
-    const oldSide = rows.filter((r) => r.kind === "ctx" || r.kind === "del");
-    const newSide = rows.filter((r) => r.kind === "ctx" || r.kind === "add");
-    if (lang === "text" || Math.max(oldSide.length, newSide.length) > MAX_HIGHLIGHT_LINES) {
-      setLines({ old: new Map(), new: new Map() });
-      return;
-    }
-    let live = true;
-    shiki()
-      .then(async (s) => {
-        if (!(lang in s.bundledLanguages)) return;
-        const side = async (part: Row[], num: (r: Row) => number | undefined) => {
-          const out = new Map<number, string>();
-          if (!part.length) return out;
-          const html = await s.codeToHtml(part.map((r) => r.text).join("\n"), { lang, themes, defaultColor: false });
-          const found = new DOMParser().parseFromString(html, "text/html").querySelectorAll(".line");
-          part.forEach((r, i) => {
-            const n = num(r);
-            if (found[i] && n !== undefined) out.set(n, found[i].innerHTML);
-          });
-          return out;
-        };
-        const next = { old: await side(oldSide, (r) => r.left), new: await side(newSide, (r) => r.right) };
-        if (live) setLines(next);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
+  const parts = useMemo(() => {
+    const side = (kind: Row["kind"], num: "left" | "right") => {
+      const part = rows.filter((r) => r.kind === "ctx" || r.kind === kind);
+      return { text: part.map((r) => r.text).join("\n"), nums: part.map((r) => r[num]) };
     };
-  }, [rows, lang, themes]);
-  return lines;
+    return { old: side("del", "left"), new: side("add", "right") };
+  }, [rows]);
+  const before = useCodeLines(parts.old.text, lang), after = useCodeLines(parts.new.text, lang);
+  return useMemo(() => {
+    const byNumber = (lines: string[] | null, nums: (number | undefined)[]) =>
+      new Map((lines ?? []).flatMap((l, i): [number, string][] => (nums[i] === undefined ? [] : [[nums[i]!, l]])));
+    return { old: byNumber(before, parts.old.nums), new: byNumber(after, parts.new.nums) };
+  }, [parts, before, after]);
 }
 
 /** After a jump to a line, the time its file has to finish drawing. */

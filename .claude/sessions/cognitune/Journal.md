@@ -180,3 +180,7 @@
 - [2026-12-29 01:27] note: 0.17.0 released: npm, VS Code Marketplace and GitHub; links in Alt answers, notes in other files, answers that stay while you follow them.
 - [2026-12-29 02:29] note: 0.17.1 released: npm, VS Code Marketplace and GitHub; notes in an Alt answer are read however the agent formats them.
 - [2026-12-30 10:13] note: 0.17.2 released: npm, VS Code Marketplace and GitHub; Alt and Alt twice on selected code, a movable ask box, answers that stay until Escape.
+- [2026-12-30 13:45] plan: Plan approved: Phase 17 (cleanup after reading help, 6 steps) and Phase 18 (Alt+A in the VS Code editor, 6 steps).
+- [2026-12-30 13:45] decision: (user) in the VS Code editor Alt+A gives the short answer and Alt+A twice opens the ask box; on from the start, and a new answer replaces the last.
+- [2026-12-30 13:45] decision: (user) the cleanup of the features since 0.14.3 comes before the VS Code work.
+- [2026-12-30 13:49] code: Phase 17/Step 1 [build] done: a file is coloured once and kept; clicks, notes and answers only mark or cut its lines (a click froze 3,000 lines for 1.9 s, now not at all); 296/296 tests, 176 browser checks; mode loop.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Clicking a name in a long file no longer freezes the page: code is coloured once, not again on every click. Answers in
+  the code appear faster too, and a long comment keeps its colour around them.
+
 ## 0.17.2 (2026-12-30)
 
 - Select a piece of code and press Alt: the agent explains that piece. With Alt twice, the question is about it. The

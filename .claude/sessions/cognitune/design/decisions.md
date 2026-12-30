@@ -12,3 +12,12 @@ A: (agent, mode loop) keep your pick
 - Colours too faint to read on the theme's background are moved toward its text colour until they can be read.
 - A theme file the extension cannot read (WSL, SSH, old .tmTheme) → the built-in light or dark code colours.
 - Word-by-word language-server (semantic) colours are not copied.
+
+## Phase 17
+
+What you would notice (picks by the agent, mode loop):
+- A code file shows uncoloured for a moment the first time it opens, as today; after that, clicks, notes and answers never recolour it.
+- An answer cut off by a stopped server keeps its text and says that it was cut off.
+- An answer is carried to another page only by a link in it. Leaving the page any other way ends it.
+- Escape closes one thing at a time: the Alt answer, then the ask box.
+- With only an API key, the helper answers from the open file (and the diff) and says when that is not enough.

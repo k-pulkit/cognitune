@@ -1,88 +1,59 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import clsx from "clsx";
-import type { BundledLanguage } from "shiki";
-import { shiki } from "@/lib/shiki";
-import { useCodeThemes } from "@/lib/theme";
+import { useCodeLines } from "@/lib/codeLines";
+import { plainLines } from "@/lib/htmlLines";
 
-/** Plain-text fallback above this size; shiki gets slow on huge files. */
-const MAX_HIGHLIGHT_LINES = 4000;
-
-
-const ALIAS: Record<string, string> = { docker: "dockerfile", make: "makefile", text: "text" };
-
-function escapeHtml(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function plainHtml(text: string, mark: (n: number) => string) {
-  return `<pre><code>${text
-    .split("\n")
-    .map((l, i) => `<span class="line ${mark(i + 1)}" data-line="${i + 1}">${escapeHtml(l)}</span>`)
-    .join("\n")}</code></pre>`;
+interface Mark { from: number; to: number; cls: string }
+interface LinesProps {
+  /** Number the first line as this (a snippet from the middle of a file). Marks and focus use file numbers too. */
+  firstLine?: number;
+  focusLine?: number | null;
+  marks?: Mark[];
+  className?: string;
+  onLineClick?: (line: number) => void;
 }
 
 /**
  * Read-only code with line numbers. `focusLine` scrolls to and marks a line;
  * `marks` adds a class to ranges (e.g. practice holes).
  */
-export function CodeView({
-  text, lang, focusLine, marks, className, onLineClick, firstLine = 1,
-}: {
-  /** Number the first line as this (a snippet from the middle of a file). Marks and focus use file numbers too. */
-  firstLine?: number;
-  text: string;
-  lang: string;
-  focusLine?: number | null;
-  marks?: { from: number; to: number; cls: string }[];
-  className?: string;
-  onLineClick?: (line: number) => void;
-}) {
-  const [html, setHtml] = useState<string>("");
+export function CodeView({ text, lang, ...rest }: LinesProps & { text: string; lang: string }) {
+  const coloured = useCodeLines(text, lang);
+  const lines = useMemo(() => coloured ?? plainLines(text), [coloured, text]);
+  return <CodeLines lines={lines} {...rest} />;
+}
+
+/** Lines of HTML as code. Marks are classes put on the drawn lines, so a new mark does not draw the code again. */
+export function CodeLines({ lines, focusLine, marks, className, onLineClick, firstLine = 1 }: LinesProps & { lines: string[] }) {
   const box = useRef<HTMLDivElement>(null);
   /** A line the user clicked is already in view; do not scroll to it. */
   const clicked = useRef<number | null>(null);
+  const html = useMemo(() => `<pre class="shiki"><code>${lines.map((l, i) => `<span class="line" data-line="${i + 1}">${l}</span>`).join("\n")}</code></pre>`, [lines]);
 
-  const themes = useCodeThemes();
-
-  useEffect(() => {
-    let live = true;
-    const mark = (local: number) => {
-      const n = local + firstLine - 1;
-      const cls = (marks ?? []).filter((x) => n >= x.from && n <= x.to).map((x) => x.cls);
-      return clsx(cls, n === focusLine && "hl");
-    };
-    const lines = text.split("\n").length;
-    if (lines > MAX_HIGHLIGHT_LINES || lang === "text") {
-      setHtml(plainHtml(text, mark));
-      return;
+  useLayoutEffect(() => {
+    const drawn = box.current?.querySelectorAll<HTMLElement>("[data-line]");
+    if (!drawn) return;
+    const put: [Element, string[]][] = [];
+    for (const m of [...(marks ?? []), ...(focusLine ? [{ from: focusLine, to: focusLine, cls: "hl" }] : [])]) {
+      const names = m.cls.split(/\s+/).filter(Boolean);
+      for (let n = Math.max(m.from, firstLine); n <= Math.min(m.to, firstLine + drawn.length - 1); n++) {
+        const el = drawn[n - firstLine];
+        el.classList.add(...names);
+        put.push([el, names]);
+      }
     }
-    setHtml((h) => h || plainHtml(text, mark));
-    shiki()
-      .then(async (s) => {
-        const language = (ALIAS[lang] ?? lang) as BundledLanguage;
-        const out = await s.codeToHtml(text, {
-          lang: language in s.bundledLanguages ? language : "text",
-          themes,
-          defaultColor: false,
-          transformers: [{ line(node, n) { node.properties["data-line"] = n; const c = mark(n); if (c) this.addClassToHast(node, c); } }],
-        });
-        if (live) setHtml(out);
-      })
-      .catch(() => live && setHtml(plainHtml(text, mark)));
-    return () => {
-      live = false;
-    };
-  }, [text, lang, focusLine, marks, firstLine, themes]);
+    return () => put.forEach(([el, names]) => el.classList.remove(...names));
+  }, [html, marks, focusLine, firstLine]);
 
   useEffect(() => {
-    // The highlighter re-renders after a click too, so keep the guard until another line is focused.
+    // The colours come after a click too, so keep the guard until another line is focused.
     if (!focusLine || !box.current) return;
     const el = box.current.querySelector<HTMLElement>(`[data-line="${focusLine - firstLine + 1}"]`);
     // The line is in another piece of the same file (see NotedCode): a later focus here must scroll.
     if (!el) clicked.current = null;
     if (clicked.current === focusLine) return;
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [html, focusLine]);
+  }, [html, focusLine, firstLine]);
 
   return (
     <div
