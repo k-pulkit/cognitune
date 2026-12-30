@@ -160,3 +160,23 @@ Append-only archive of finished phases.
   - [x] 5.4 selection code moves out of the `AskOnSelect` component, which `lib/` files import from
 - [x] Step 6 [quick]: unit tests for selected code, the Alt tap and dragging; `docs/TECH-DEBT.md` updated, no tasks: one small change — why quick: tests and text; only the browser test covers these now. Outcome 2026-12-30: 308/308 tests, 183 browser checks, commits a2cd84f, f921fe4, 30067da
 - [x] Step 7 [quick]: the app's Help, `cognitune help`, the README and the npm and Marketplace pages lead with Alt and Alt twice, then guides, lenses and the rest, with fresh demo screenshots, no tasks: text, pictures and order only — why quick: no behavior change; the user finds them easy to miss. Outcome 2026-12-30: 308/308 tests, 183 browser checks, commit 66d6cd2
+
+## Phase 18 — Reading help in the VS Code editor
+
+- [x] Step 1 [spike]: a throwaway extension answers, in half a day at most: do Alt+A and Alt+A twice both fire, and can a comment box stream text, stay until Escape and sit in a diff? — why spike: the rest depends on what VS Code allows. Outcome 2026-12-30: yes to all, tried by the user; Escape needs a rule that also holds inside the box
+- [x] Step 2 [build]: Alt+A explains the name at the cursor, or the selected code, in a box under the line — why: the short answer without opening the panel. Outcome 2026-12-30: 322/322 tests, 25 checks in a real VS Code window, commits 0195994, 0799ab3
+  - [x] 2.1 the answer streams into the box, with the name of the agent that wrote it
+  - [x] 2.2 the selected code stays marked, and the box stays through tab switches while the file is open, until Escape or a new Alt+A
+  - [x] 2.3 a file with unsaved edits is explained as it is on screen
+  - [x] 2.4 a follow-up question can be typed in the box
+  - [x] 2.5 a clear message when no agent is set up or the server cannot start
+- [x] Step 3 [build]: the answer's notes appear under their own lines, in other files too — why: the answer is often somewhere else. Outcome 2026-12-30: 322/322 tests, 25 checks in a real VS Code window, commits 0195994, 0799ab3
+  - [x] 3.1 notes in this file and in other files, all gone on Escape
+  - [x] 3.2 file and line mentions are links that jump there, with next and previous note
+- [x] Step 4 [build]: Alt+A twice opens VS Code's input box for a question about the project — why: exploring by asking. Outcome 2026-12-30: 322/322 tests, 25 checks in a real VS Code window, commits 0195994, 0799ab3
+  - [x] 4.1 the question takes the open file and the selected code with it
+  - [x] 4.2 each card is a box on its own lines; the summary links to the cards
+- [x] Step 5 [build]: both work in VS Code's diff view, on the new and the old side — why: reviewing what an agent changed. Outcome 2026-12-30: 322/322 tests, 25 checks in a real VS Code window, commits 0195994, 0799ab3
+  - [x] 5.1 a question from a diff carries the change with it
+  - [x] 5.2 removed lines can be selected and asked about
+- [x] Step 6 [quick]: Help, both READMEs, CHANGELOG, no tasks: one small change — why quick: text only. Outcome 2026-12-30: 322/322 tests, 25 checks in a real VS Code window, commits 0195994, 0799ab3

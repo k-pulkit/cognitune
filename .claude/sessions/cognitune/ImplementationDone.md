@@ -1400,3 +1400,48 @@ What turns an agent's answer into text, notes, cards and links has no browser co
 **What you get:** nothing new to see; the VS Code editor can now read answers with the same code as the web app.
 **Know this:** the extension imports it in Phase 18, not yet.
 **Read in this order:** `cites.ts` → `notes.ts` → `cards.ts`
+
+## 2026-12-30 — Phase 18 / Steps 2-5 [build] — Alt+A in the VS Code editor
+Repo: .
+Status: done 2026-12-30
+
+### SPEC
+- (user) Alt+A explains, Alt+A twice asks; on from the start; a new answer replaces the last one.
+- (user) The box names the agent and says "Press Esc to close"; Escape removes the answer and every note, also from inside the box.
+- (agent, mode loop) Steps 2 to 5 are built together: one class draws the box, the notes and the cards, in a file and in a diff.
+- (agent, mode loop) A quick first press shows the box at once and asks the agent after 0.3 s, so a double press wastes no agent turn.
+
+### Approach
+`extension.ts` keeps the server and the panel. `editorHelp.ts` owns the open answer: what was asked, the turns, the
+comment threads. It posts to the same `/projects/:pid/helper` as the web app and reads the reply with `src/core/answer`.
+Pure parts stand apart so they can be tested without VS Code: `taps.ts` (one press, two, held) and `helpText.ts` (markdown with command links).
+The box shows before the server is up, so every failure is said inside it.
+
+### Code
+- `src/server/routes/helper.ts` (agent): takes `content` (text on screen), `old` (it is the version before the change), `before` (other side of a diff git does not know).
+- `src/core/workspace.ts` new `asRead(path, text)`, `patchOf(rel, before, after)` (agent).
+- `src/core/helper.ts` (agent): `old` marks the FILE and the AT line.
+- `extension/src/taps.ts`, `helpText.ts`, `editorHelp.ts` new (agent).
+- `extension/package.json` (agent): commands, Alt+A, Escape and Option+Escape while an answer is open, comment menus.
+
+### Edge cases
+- Cursor not on a name → one line in the status bar, nothing asked. Alt+A held down → one press.
+- Unsaved edits → the text on screen is sent. Old side of a diff → its own text and line numbers; its notes stay on the old side.
+- A diff made by a tool, not git → the change is worked out from its two texts.
+- A note in a file that is gone → said in the box instead. A line past the end → the last line.
+- No agent, server down, answer cut off → the reason in the box; Alt+A asks again.
+
+### Tests
+- taps: one, two, held, slow second press, a third press. Text: code and card links become commands, pictures are cut.
+- API: unsaved text and the old version reach the agent; a diff git does not know becomes a CHANGE.
+- A test run in a real VS Code window with the fake agent: explain, follow-up, notes in other files, close, question with cards, both sides of a diff, no agent.
+
+### BUILD notes
+- Main symbols: `EditorHelp` (extension/src/editorHelp.ts), `Taps` (taps.ts), `helpText` and `noPictures` (helpText.ts), `moved` (moved.ts), `asRead` and `patchOf` (src/core/workspace.ts).
+- `npm run test:vscode` opens a VS Code window of its own with a stand-in agent (test/vscode/).
+- Review by a separate reviewer: eight findings, seven fixed. Kept: Escape in the reply box closes everything, as the user asked.
+
+### Report
+**What you get:** Alt+A and Alt+A twice in the VS Code editor, in files and on both sides of a diff.
+**Know this:** VS Code lists the boxes in its own Comments panel too; an extension cannot turn that off for its own boxes.
+**Read in this order:** `editorHelp.ts` → `helpText.ts` → `taps.ts`
