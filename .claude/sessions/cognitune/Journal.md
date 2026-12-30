@@ -188,3 +188,4 @@
 - [2026-12-30 13:54] decision: (user) Help, cognitune help, the README and the npm and Marketplace pages lead with Alt and Alt twice, then guides, then lenses, then the rest; new step 7 in Phase 17.
 - [2026-12-30 13:54] decision: (user) Step 7 covers all three pages (GitHub, npm, Marketplace) and keeps them good looking, with fresh demo screenshots.
 - [2026-12-30 13:56] code: Phase 17/Step 2 [build] done: a cut-off answer says so, an Alt answer stays and goes on being written through page switches, and Escape closes one thing at a time; 298/298 tests, 181 browser checks; mode loop.
+- [2026-12-30 13:56] code: Phase 17/Step 3 [build] done: with the Anthropic API as the agent, the helper is told it has no tools: it cites only lines it was sent and says when that is not enough; 18/18 helper tests (against a local stand-in for the API); mode loop.

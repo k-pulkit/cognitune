@@ -9,12 +9,12 @@
 - [x] Step 1 [build]: code is coloured once per file, not on every click — why: a click on a name freezes the page 0.6 s on 1,000 lines, almost 2 s on 3,000. Outcome 2026-12-30: 296/296 tests, 176 browser checks, commit 9ac9326
   - [x] 1.1 marking a line changes only that line, not the whole file's colouring
   - [x] 1.2 a file with notes or answers in it is coloured once, then cut into parts; a long comment keeps its colour after a cut
-- [~] Step 2 [build]: three wrong behaviours, each with a test — why: seen in a browser with the released build
+- [x] Step 2 [build]: three wrong behaviours, each with a test — why: seen in a browser with the released build. Outcome 2026-12-30: 298/298 tests, 181 browser checks, commit ed899cb
   - [x] 2.1 an answer that is cut off (server stopped) says so; today it looks complete
   - [x] 2.2 an answer left open is still there, and still being written, after a switch to another page; only Escape, Close or a new Alt answer ends it
   - [x] 2.3 Escape closes the Alt answer first, then the ask box; with answers in the code, one Escape closes both
-- [ ] Step 3 [build]: the API helper stops claiming to look things up — why: it has no tools, but its instructions tell it to search the project and cite lines (from reading the code, not run)
-  - [ ] 3.1 with an API key, answers rest only on the text it was sent, and it says when that is not enough
+- [~] Step 3 [build]: the API helper stops claiming to look things up — why: it has no tools, but its instructions tell it to search the project and cite lines (from reading the code, not run)
+  - [x] 3.1 with an API key, answers rest only on the text it was sent, and it says when that is not enough
 - [ ] Step 4 [build]: the parts VS Code will share move out of the web app — why: Phase 18 needs them; copying them would be new debt
   - [ ] 4.1 reading the answer stream, notes and cards in `src/core`, used by the web app and the extension
   - [ ] 4.2 one pattern for "file:12-20"; today there are four

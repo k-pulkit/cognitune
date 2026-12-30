@@ -229,6 +229,15 @@ class CodexLive extends JsonLineAgent {
   }
 }
 
+/**
+ * The API gives the model no tools, while the helper's instructions tell it to search the project: without
+ * this it would name files and lines it has never seen.
+ */
+export const NO_TOOLS = `YOU HAVE NO TOOLS IN THIS CONVERSATION. This replaces everything above about searching the project or opening files.
+- You know only the text sent here: the FILE and CHANGE blocks, SELECTED CODE, and a list of file names. A name in the list says nothing about what is in that file.
+- Name, link or leave notes and cards only on lines you were shown. Never guess a path's content or a line number.
+- When the answer needs code you were not shown, say what you can from this file, then name in one sentence what to open and ask about next.`;
+
 /** The API has no process to keep: the conversation is the messages sent so far. */
 class SdkLive implements LiveAgent {
   closed = false;
@@ -241,7 +250,7 @@ class SdkLive implements LiveAgent {
     let out = "";
     try {
       const s = this.client.messages.stream(
-        { model: this.model, max_tokens: 1500, system: this.o.system, messages: [...this.messages, { role: "user", content: prompt }] }, { signal: stop.signal });
+        { model: this.model, max_tokens: 1500, system: `${this.o.system}\n\n${NO_TOOLS}`, messages: [...this.messages, { role: "user", content: prompt }] }, { signal: stop.signal });
       s.on("text", (t) => { out += t; onText(t); });
       await s.finalMessage();
     } catch (e) {

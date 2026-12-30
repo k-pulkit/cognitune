@@ -1,9 +1,11 @@
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeAgent } from "../src/core/agent/index.js";
-import { startLive, type LiveAgent } from "../src/core/agent/live.js";
+import { NO_TOOLS, startLive, type LiveAgent } from "../src/core/agent/live.js";
 import { Helper, type HelpEvent, type NameHelp } from "../src/core/helper.js";
 import { DEFAULT_SETTINGS } from "../src/core/store.js";
 import { providerOrder, type FileContent } from "../src/core/types.js";
@@ -218,6 +220,42 @@ describe("live sessions", () => {
     expect(await run(a)).toBe("read-only true SYS");
     await expect(run(a)).rejects.toThrow("limit reached");
     a.close();
+  });
+
+  it("the API: told that it has no tools, and keeps the conversation", async () => {
+    const seen: { system: string; messages: unknown[]; tools?: unknown }[] = [];
+    const server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (d) => (body += d)).on("end", () => {
+        seen.push(JSON.parse(body));
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        for (const e of [
+          { type: "message_start", message: { id: "m", type: "message", role: "assistant", model: "x", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
+          { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+          { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "hi" } },
+          { type: "content_block_stop", index: 0 },
+          { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } },
+          { type: "message_stop" },
+        ]) res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
+        res.end();
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    vi.stubEnv("ANTHROPIC_BASE_URL", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    vi.stubEnv("ANTHROPIC_API_KEY", "test");
+    try {
+      const a = startLive("sdk", DEFAULT_SETTINGS, { system: "SEARCH THE PROJECT", root: "/p" });
+      let text = "";
+      await a.ask("one", (d) => (text += d));
+      await a.ask("two", () => {});
+      expect(text).toBe("hi");
+      expect(seen[0].system.endsWith(NO_TOOLS)).toBe(true);
+      expect(seen[0].tools).toBeUndefined();
+      expect(seen[1].messages).toHaveLength(3);
+    } finally {
+      vi.unstubAllEnvs();
+      server.close();
+    }
   });
 
   it("a CLI that dies, or is not there, fails the question with its reason", async () => {
