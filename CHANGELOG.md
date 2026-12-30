@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.2 (2026-12-30)
 
 - Select a piece of code and press Alt: the agent explains that piece. With Alt twice, the question is about it. The
   code stays marked while the answer is open.
