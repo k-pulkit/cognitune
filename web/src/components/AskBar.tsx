@@ -16,7 +16,7 @@ import { useProject } from "@/lib/project";
 import { useProjectFiles } from "@/lib/projectFiles";
 import { onOpenAsk, reading } from "@/lib/reading";
 import { useDragPlace } from "@/lib/useDragPlace";
-import { useHelper } from "@/lib/useHelper";
+import { HelpSession, useHelpState } from "@/lib/helpSession";
 import { WhereSwitch } from "./CodeAnswerRow";
 import { CodeView } from "./CodeView";
 import { type CodeLinks, Markdown } from "./Markdown";
@@ -48,7 +48,11 @@ export function AskBar() {
   const scroll = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const drag = useDragPlace(box, `cognitune.askPlace.${mode === "corner" ? "corner" : "center"}`, mode !== "closed");
-  const h = useHelper(project.id, useMemo(() => ({ project: true as const, file: () => reading.file ?? openFile ?? undefined, piece: () => piece }), [openFile, piece]));
+  const about = useRef({ openFile, piece });
+  about.current = { openFile, piece };
+  const [session] = useState(() => new HelpSession(project.id, () => ({ project: true, file: reading.file ?? about.current.openFile ?? undefined, piece: about.current.piece ?? undefined })));
+  useEffect(() => () => session.stop(), [session]);
+  const h = useHelpState(session);
   const files = useProjectFiles(project.id, mode !== "closed");
 
   useEffect(() => {
@@ -69,9 +73,9 @@ export function AskBar() {
     if (mode === "closed") return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // In the corner, a name's card or strip in the code closes first, unless the reader is in the bar.
-      if (mode === "corner" && !(e.target as HTMLElement).closest?.("[data-ask-bar]") && document.querySelector("[data-name-card], [data-name-strip]")) return;
       e.stopPropagation();
+      // In the corner, an answer about a name or a picked name closes first, unless the reader is in the bar.
+      if (mode === "corner" && !(e.target as HTMLElement).closest?.("[data-ask-bar]") && reading.closeTop?.()) return;
       setMode("closed");
     };
     window.addEventListener("keydown", key, true);
@@ -154,7 +158,7 @@ export function AskBar() {
     setQuestion("");
     setActive("");
     if (inCode) setMode("corner");
-    void h.ask(q, h.turns[h.turns.length - 1]?.text);
+    void session.ask(q, h.turns[h.turns.length - 1]?.text);
   };
 
   return createPortal(

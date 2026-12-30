@@ -275,7 +275,56 @@ await shot("8-progress");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(100);
   ok((await page.locator("[data-code-answer]").count()) === 0, "closing the bar takes the cards out of the code");
+  // An Alt answer in the code and the ask bar: Escape closes one at a time, the answer first.
+  const help = page.locator("[data-name-help]");
+  const explain = async (w) => {
+    const at = await word(w);
+    await page.mouse.move(at[0] - 2, at[1]);
+    await page.mouse.move(...at);
+    await page.waitForTimeout(450); // not the second tap of the one before
+    await page.keyboard.press("Alt");
+    await help.locator("input").waitFor();
+  };
+  await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(`${root}/src/core/helper.ts`)}`);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator("[data-ask-dim]").click({ position: { x: 5, y: 400 } });
+  await explain("MAX_TURNS");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(150);
+  ok((await help.count()) === 0 && (await bar.count()) === 1, "Escape closes the answer in the code, not the ask bar with it");
+  await page.keyboard.press("Escape");
+  ok((await bar.count()) === 0, "a second Escape closes the bar");
   await page.evaluate(() => localStorage.setItem("cognitune.answersInCode", "0"));
+  // An answer stays while you look at another page, and goes on being written.
+  await page.goto(`${url}/p/${pid}/explore?open=${encodeURIComponent(`${root}/src/core/helper.ts`)}`);
+  const away = async (first) => {
+    await page.locator(`a[href$="/library"]`).first().click();
+    await page.locator(".code-view").first().waitFor({ state: "detached" });
+    await first?.();
+    await page.goBack();
+    await word("MAX_TURNS");
+  };
+  let release;
+  const wait = new Promise((r) => (release = r));
+  await page.route("**/helper", async (r) => { await wait; await r.continue(); });
+  const name = await word("MAX_TURNS");
+  await page.mouse.move(name[0] - 2, name[1]);
+  await page.mouse.move(...name);
+  await page.waitForTimeout(450);
+  await page.keyboard.press("Alt");
+  await help.waitFor();
+  await away(async () => { release(); await page.waitForTimeout(500); });
+  await page.unroute("**/helper");
+  ok(/Fake help/.test(await help.textContent()) && (await page.locator("[data-line-note]").count()) === 1, "an answer goes on while you are on another page, and is there when you come back");
+  await page.keyboard.press("Escape");
+  await away();
+  ok((await help.count()) === 0, "after Escape it does not come back");
+  // A server that stops in the middle of an answer.
+  await page.route("**/helper", (r) => r.fulfill({ contentType: "application/x-ndjson", body: '{"by":"X"}\n{"text":"Half an ans"}\n' }));
+  await explain("MAX_CACHE");
+  ok(/Half an ans/.test(await help.textContent()) && /cut off/.test(await help.textContent()), "an answer that was cut off says so");
+  await page.unroute("**/helper");
+  await page.keyboard.press("Escape");
   // Selected code: Alt explains it, Alt twice asks about it, and it stays marked.
   const marked = () => page.evaluate(() => [...(CSS.highlights.get("asked-code") ?? [])].map((r) => r.toString()).join("|"));
   const select = async () => {

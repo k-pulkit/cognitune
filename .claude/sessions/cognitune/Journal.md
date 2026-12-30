@@ -184,3 +184,7 @@
 - [2026-12-30 13:45] decision: (user) in the VS Code editor Alt+A gives the short answer and Alt+A twice opens the ask box; on from the start, and a new answer replaces the last.
 - [2026-12-30 13:45] decision: (user) the cleanup of the features since 0.14.3 comes before the VS Code work.
 - [2026-12-30 13:49] code: Phase 17/Step 1 [build] done: a file is coloured once and kept; clicks, notes and answers only mark or cut its lines (a click froze 3,000 lines for 1.9 s, now not at all); 296/296 tests, 176 browser checks; mode loop.
+- [2026-12-30 13:53] decision: (user) an open answer stays through tab and page switches until Escape or a new Alt answer; in VS Code, for as long as its file is open.
+- [2026-12-30 13:54] decision: (user) Help, cognitune help, the README and the npm and Marketplace pages lead with Alt and Alt twice, then guides, then lenses, then the rest; new step 7 in Phase 17.
+- [2026-12-30 13:54] decision: (user) Step 7 covers all three pages (GitHub, npm, Marketplace) and keeps them good looking, with fresh demo screenshots.
+- [2026-12-30 13:56] code: Phase 17/Step 2 [build] done: a cut-off answer says so, an Alt answer stays and goes on being written through page switches, and Escape closes one thing at a time; 298/298 tests, 181 browser checks; mode loop.

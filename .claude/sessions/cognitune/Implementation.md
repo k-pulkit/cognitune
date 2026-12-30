@@ -1,36 +1,35 @@
 # Implementation (in progress) — cognitune
 
-## Phase 17 / Step 1 [build] — Code is coloured once per file
+## Phase 17 / Step 2 [build] — Three wrong behaviours
 Repo: .
 Status: REVIEW
 
 ### Approach
-`CodeView` runs Shiki over the whole text whenever the focused line or a mark changes, because the marks are baked into the HTML.
-One hook gives a text's coloured lines and remembers them; the marks become classes put on the drawn lines.
-`NotedCode` colours the whole file once and hands each piece its lines, so a cut never restarts the highlighter.
+- The server ends an answer with `done`, `stopped` or `error`; the reader ignored a stream that ends with none. It now counts as cut off.
+- An open answer lived in the card's component, with a copy (`carried`) for links to another page. The conversation now lives outside the pages, so any page can show it and it keeps being written.
+- The ask box looked for the answer's card in the page to decide who takes Escape. It now asks the code pane to close its top thing.
 
 ### Code
-- `web/src/lib/codeLines.ts` new (agent): `useCodeLines(text, lang): string[] | null`, a small cache, `linesOfHtml`, `plainLines`.
-- `web/src/components/CodeView.tsx` (agent): draws lines, own or given; marks and focus as classes in a layout effect.
-- `web/src/components/NotedCode.tsx` (agent): colours once, slices.
-- `web/src/components/DiffView.tsx` `useHighlightedLines` (agent): on the same hook.
+- `src/core/helpStream.ts` new `readHelp(body, on)` (agent): the stream's lines as events; throws when stopped, failed or cut off.
+- `web/src/lib/helpSession.ts` new `HelpSession` (agent), in place of `useHelper.ts`; `web/src/lib/openAnswer.ts` new (agent): the one open answer.
+- `web/src/components/CodeNames.tsx` (agent): `carried`, `helping`, `pinned` go; `closeTop`; `web/src/lib/reading.ts` `closeTop` (agent); `web/src/components/AskBar.tsx` key handler (agent).
 
 ### Edge cases
-- over 4,000 lines, or an unknown language → plain text, as before
-- the theme changes → coloured again under its own key
-- CRLF files → same lines as the server counts
+- cut off before any text → the message alone; after some text → the text stays, with the message
+- focus in the ask box → Escape closes the box first
 
 ### Tests
-- 1.1 a click on a line keeps the drawn code elements (smoke); lines of HTML = lines of text (unit, real Shiki)
-- 1.2 a block comment cut by a note keeps its colour (smoke)
+- 2.1 `test/helpStream.test.ts`: done, stopped, error, cut off, a character split over two chunks; smoke: a cut-off answer says so
+- 2.2 smoke: leave the page while an answer is written, come back: it is there, whole; after Escape it is not
+- 2.3 smoke: Alt answer and ask box open, in code: two Escapes, one each
 
 ### BUILD notes
-- Main symbols: `useCodeLines` (web/src/lib/codeLines.ts:51), `linesOfHtml` (web/src/lib/htmlLines.ts), `CodeLines` (web/src/components/CodeView.tsx:32).
-- The review blamed the click handler; the profile showed the highlighter (WebAssembly), started by the focused line.
-- Still there: the first time a long file opens, colouring it blocks the page once, as before.
+- Escape: with "In code" on, the answer has no card or strip in the page, so the ask box took the key and closing it took the answer along.
+- Changed while building, on the user's word: 2.2 was "does not come back", now "stays through page switches".
+- Main symbols: `readHelp` (src/core/helpStream.ts), `HelpSession` (web/src/lib/helpSession.ts), `explain`, `closeAnswer`, `useOpenAnswer` (web/src/lib/openAnswer.ts).
 
 ### Report
-**What you get:** clicking a name no longer freezes the page. 3,000 lines: 1.9 s before, nothing now. An answer placed in the code: 2.4 s before, 0.6 s now.
-**Try it:** open a long file in Explore, click names, press Alt with "In code" on.
-**Know this:** the times are from a headless browser on this Mac with a generated file.
-**Read in this order:** `codeLines.ts` → `CodeView.tsx` → `NotedCode.tsx`
+**What you get:** a cut-off answer says so; an Alt answer stays, and goes on being written, while you look at other pages; Escape closes one thing at a time.
+**Try it:** press Alt on a name, go to the Library, come back.
+**Know this:** a reload of the browser tab still ends an open answer. The Alt twice box already lived outside the pages.
+**Read in this order:** `helpStream.ts` → `helpSession.ts` → `openAnswer.ts` → `CodeNames.tsx`

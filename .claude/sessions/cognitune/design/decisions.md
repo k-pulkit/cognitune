@@ -18,6 +18,6 @@ A: (agent, mode loop) keep your pick
 What you would notice (picks by the agent, mode loop):
 - A code file shows uncoloured for a moment the first time it opens, as today; after that, clicks, notes and answers never recolour it.
 - An answer cut off by a stopped server keeps its text and says that it was cut off.
-- An answer is carried to another page only by a link in it. Leaving the page any other way ends it.
+- (user) An open answer stays through tab and page switches until Escape, Close or a new Alt answer. It keeps being written meanwhile.
 - Escape closes one thing at a time: the Alt answer, then the ask box.
 - With only an API key, the helper answers from the open file (and the diff) and says when that is not enough.

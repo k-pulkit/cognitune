@@ -4,6 +4,12 @@
 
 - Clicking a name in a long file no longer freezes the page: code is coloured once, not again on every click. Answers in
   the code appear faster too, and a long comment keeps its colour around them.
+- An Alt answer stays open, and goes on being written, while you look at another page. Escape, Close or a new Alt answer
+  ends it.
+- An answer that was cut off (the server stopped, the connection broke) says so instead of looking finished.
+- With an Alt answer and the Alt twice box both open, Escape closes one at a time, the answer first.
+- With the Anthropic API as the agent, an answer says when it was not sent enough code, instead of guessing at files it
+  cannot open.
 
 ## 0.17.2 (2026-12-30)
 
