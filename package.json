@@ -1,7 +1,7 @@
 {
   "name": "cognitune",
   "version": "0.17.2",
-  "description": "Understand any codebase: lenses that explain code through one question, guides that leave notes between the lines, written by you or your coding agent. Quizzes, practice and spaced review when you want them.",
+  "description": "Understand any codebase with the agent you already have. Alt explains a name or selected code, Alt twice answers any question about the project; guides leave notes between the lines, lenses explain through one question.",
   "license": "MIT",
   "type": "module",
   "repository": {

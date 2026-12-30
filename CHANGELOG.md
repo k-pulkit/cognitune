@@ -10,6 +10,11 @@
 - With an Alt answer and the Alt twice box both open, Escape closes one at a time, the answer first.
 - With the Anthropic API as the agent, an answer says when it was not sent enough code, instead of guessing at files it
   cannot open.
+- When the agent says something, looks at files and then goes on, the next part starts a new paragraph. Before, the two
+  ran together, and a card or note right after could be lost.
+- Alt works again on the same name after an answer that failed.
+- Help, `cognitune --help` and the pages on GitHub, npm and the Marketplace start with Alt and Alt twice, then guides,
+  then lenses.
 
 ## 0.17.2 (2026-12-30)
 

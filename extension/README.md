@@ -1,27 +1,63 @@
 # cognitune for VS Code
 
-**Right-click code you (or an AI) just wrote, and make sure you actually understand it.**
-A lens explains it through one question, a guide puts short notes between its lines, and your
-coding agent can write both for you. Everything opens in a panel beside your editor; your code is
-never changed.
+**Understand the code you (or an AI) just wrote, with the agent you already have.**
+Press **Alt** on a name or on selected code and it is explained right there. Press **Alt twice** and
+ask anything about the project. Guides put notes through a whole change, and lenses turn a question into
+a lesson you keep. It all happens in a panel beside your editor; your code is never changed.
 
-![An Explain lens on queue.ts open in a panel beside the code, with the cognitune sidebar](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode.png)
+![Alt on a name explains it under its line, Alt on selected lines explains those, and Alt twice answers a question about the project with cards of code](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/alt.gif)
+
+<sub>Real answers on the demo repo; the waits are shortened.</sub>
+
+## Two keys to start with
+
+Open the file you are in with the cognitune button in the editor's title bar. Then, in the panel (on a Mac
+keyboard, Alt is Option ⌥):
+
+| Press | And your agent |
+|---|---|
+| **Alt** on a name, or on code you selected | explains it right there, with short notes on the other lines that matter, in other files too. |
+| **Alt twice** anywhere | answers any question about the project, the change you are reviewing or the selected code, with cards that open the code. |
+
+Both work on a file and on the diff of your uncommitted changes. The answer stays until **Esc**, also when you
+switch files or pages. **In code** puts each part under the lines it is about, **In pane** keeps it in a card.
+Nothing is saved, and no agent runs before you press.
+
+![Asking about an uncommitted change: each part of the answer sits under its lines in the diff](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-in-code.png)
+
+Click a name to light up its uses and list them across the project; rest on it for its type and docs.
+
+![A clicked name: every use in the file is highlighted, and the list below shows its uses across the project](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/name-uses.png)
 
 ## Get started
 
 1. Have a model CLI you already use: **Claude Code** (`claude`), **Codex** (`codex`) or **GitHub
    Copilot CLI** (`copilot`), logged in. Or set `ANTHROPIC_API_KEY`. cognitune never asks for a key.
-2. Right-click a file or folder in the Explorer, or inside the editor, and open **cognitune**.
-3. Pick **Explain**. A notification shows progress; the lens opens in a panel beside the code.
+2. Open a file and click the cognitune button in the editor's title bar: the file opens in the panel. Rest on a
+   name and press **Alt**.
+3. For a longer explanation, right-click a file or folder and pick **cognitune → Explain**. A notification shows
+   progress; the lens opens beside the code.
 
    ![Progress notification: cognitune: Explain · 1 file: 15s](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-progress.png)
 
-A new install starts small: lenses, guides and the diff of your changes. Quizzes, a tutor and
+A new install starts small: Alt and Alt twice, guides, lenses and the diff of your changes. Quizzes, a tutor and
 review wait in **Settings → Features** until you want them.
 
 ## Out of the box
 
-### Right-click: cognitune
+### Guides: notes through a file or a change
+
+*Learn from uncommitted changes* (Source Control title bar, or the sidebar) opens your diff. Pick **Guide**, and
+short notes appear under the lines that matter, in the order to read them, each marked by how much it matters.
+The same works on whole files. Select lines and **Ask about these lines** to add your own.
+
+![Changes: an uncommitted change with the guide's notes inside the diff](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/changes.png)
+
+### Lenses: right-click, cognitune
+
+A lens is a short lesson that answers one question about the code, each step beside its own lines.
+
+![An Explain lens on queue.ts open in a panel beside the code, with the cognitune sidebar](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode.png)
 
 Works on one file, several selected files (Ctrl/Cmd+click), a folder (its files, minus
 `node_modules`, build output and your `files.exclude`), or the file in the editor.
@@ -49,18 +85,6 @@ In the panel, **open in editor** on any file jumps to it here at that line.
   - spinning `cognitune`: starting.
   - `cognitune · Lens 23s`: a job running, with a timer.
   - `🎓 cognitune`: ready. Click to open.
-
-### Reading help in the panel
-
-In Explore and in Changes, click a name to light up its uses and list them across the project, and rest
-on it for its type and docs. Press **Alt** on a name, or on code you selected, and your agent explains it in place. Press **Alt
-twice**, or **Ask** in the status bar, to ask about the project, the change you are reviewing or the selected code.
-Answers stay in a card, or with **In code** sit under the lines they are about. Nothing is saved, and no
-agent runs before you ask.
-
-![Asking about an uncommitted change: each part of the answer sits under its lines in the diff](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-in-code.png)
-
-![Alt on a name: its type, then the agent's short explanation with notes on other lines](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/explain-name.png)
 
 ## Your coding agent writes into it
 
@@ -134,14 +158,15 @@ container, the server runs on that side, next to your code, and the panel reache
 Code's port forwarding.
 
 Your lenses, guides, scores and review cards are plain JSON files in `~/.cognitune` on that machine.
-The model reads only the files you pick; cognitune never writes to your folders, and its model calls
+Lenses and guides are made from the files you pick; with Alt, your agent may also read the rest of the
+project. cognitune never writes to your folders, and its model calls
 do not show up in your own `claude --resume` list.
 
 The same app also runs without VS Code: `npx cognitune ./your-repo` opens it in a browser, with the
 same data.
 
-Built and tested on **Windows with VS Code connected to WSL (Ubuntu)**. macOS, a Linux desktop, and
-VS Code over SSH or in a container should work the same way, but have not been tried yet. Please
+Built and tested on **macOS**, and on **Windows with VS Code connected to WSL (Ubuntu)**. A Linux desktop, and
+VS Code over SSH or in a container, should work the same way, but have not been tried yet. Please
 [open an issue](https://github.com/k-pulkit/cognitune/issues) if something is off.
 
 ## More

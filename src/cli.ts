@@ -28,6 +28,13 @@ Usage: cognitune [folder] [options]
   --demo           Try it with a small sample repo and canned answers (no model, temp data)
   -h, --help       Show this help
 
+In the app, while you read a file (Explore) or a diff (Changes):
+  Alt              On a name or on selected code: your agent explains it there
+  Alt Alt          Ask anything about the project, the change or the selected code
+  Esc              Close the answer
+  Guide, Lens      In the right pane: notes through the code, or a lesson you keep
+  ?                All shortcuts (Ctrl/Cmd+H for help)
+
 ${COMMANDS_HELP}
 
 Data lives in ~/.cognitune (COGNITUNE_HOME). Your folders are never written. Old archive

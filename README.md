@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="#two-keys-to-start-with"><b>Alt, Alt Alt</b></a> ·
   <a href="#two-ways-to-run-it"><b>Try it</b></a> ·
   <a href="#what-you-do-in-it"><b>What you do in it</b></a> ·
   <a href="#why-it-works"><b>Why it works</b></a> ·
@@ -25,10 +26,24 @@ AI makes code faster to write and easier to not understand.
 **cognitune turns the model around: it does not write code for you. It teaches you the code you have, then checks that you got it.**
 
 <p align="center">
-  <img alt="Asking cognitune whether a retry queue still needs jitter: the lens answers with a table, and a code link opens the cited lines beside the text" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/demo.gif" width="860">
+  <img alt="Reading queue.ts: Alt on a name explains it under its line, Alt on selected lines explains those, and Alt twice opens a box that answers a question about the project with cards of code" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/alt.gif" width="860">
   <br>
-  <sub>Ask a question about three files; the lens answers first, then walks the code. Each citation opens the lines it means. Real model output on the bundled demo repo.</sub>
+  <sub>Real answers on the bundled demo repo; the waits are shortened.</sub>
 </p>
+
+## Two keys to start with
+
+| Press | And your agent |
+|---|---|
+| <kbd>Alt</kbd> on a name, or on code you selected | explains it right there in a few sentences, with short notes on the other lines that matter, in other files too. |
+| <kbd>Alt</kbd> <kbd>Alt</kbd> anywhere | answers any question about the project, the change you are reviewing or the selected code, with cards that open the code. |
+
+They work while you read a file (**Explore**) and while you review a diff (**Changes**), with the Claude Code, Codex or
+Copilot you already have. (On a Mac keyboard, Alt is Option <kbd>⌥</kbd>.) The answer stays until <kbd>Esc</kbd>, also when you switch files or pages. Nothing is saved,
+and no agent runs before you press.
+
+When you want more than a quick answer: **guides** put notes through a whole change or file, and **lenses** turn a
+question into a short lesson you keep.
 
 ## Two ways to run it
 
@@ -54,35 +69,47 @@ and status bar show what is running. The [extension's page](extension/README.md)
 Both run the same app with the same data, so progress made in one shows in the other.
 
 > [!NOTE]
-> Built and tested on Windows with VS Code connected to WSL (Ubuntu). macOS, a Linux desktop, and VS Code over
-> SSH or in a container should work the same way, but have not been tried yet. Reports welcome.
+> Built and tested on macOS, and on Windows with VS Code connected to WSL (Ubuntu). A Linux desktop, and VS Code over
+> SSH or in a container, should work the same way, but have not been tried yet. Reports welcome.
 
 - **No new account, no key.** It runs Claude Code, Codex or Copilot with that CLI's own login.
-- **Read-only.** It works from the files you tick, and cognitune never writes to your folders.
+- **Read-only.** cognitune never writes to your folders.
 - **Local.** A web app on `127.0.0.1`. Your notes and scores are plain JSON files in `~/.cognitune`.
-
-<p align="center">
-  <picture>
-    <img alt="A lens about a retry queue: the idea in one sentence, why it matters, then the words you need first" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/lens.png" width="860">
-  </picture>
-  <br>
-  <sub>A lens: one question, answered about the files you picked. Every screenshot is real model output on the bundled 100-line demo repo.</sub>
-</p>
 
 ## What you do in it
 
-A new install starts small: **guides, lenses, Changes and Library**. Everything else waits in **Settings >
+A new install starts small: **Alt and Alt twice, guides, lenses, Changes and Library**. Everything else waits in **Settings >
 Features** until you want it, so the first thing you meet is a short list, not a dashboard.
 
 ### Out of the box
 
 | | |
 |---|---|
+| **Alt and Alt twice** | **Alt** on a name or on selected code: your agent explains it on the spot. **Alt twice**: ask anything about the project, the change in front of you or the selected code. **In pane** keeps answers in their own card; **In code** puts each part under the lines it is about. Ask more in the same card. |
+| **Names** | Click a name to light up its uses, list them across the project or go to its definition; rest on it for its type and docs. |
 | **Guide** | Short notes from the model under the lines that matter, inside the code: in Explore as you read a file, and inside the diff in Changes. Pick Light, Standard or Thorough, steer it in your own words, and start from a 3-5 line brief. Step from note to note with ← and →. Select lines and **Ask about these lines**. Notes move with the code, and **Update** asks the model only about what changed. |
-| **Reading help** | Click a name to light up its uses, list them across the project or go to its definition; rest on it for its type and docs. Press **Alt** and your agent explains it, or the code you selected, on the spot, with short notes on the lines that matter, in other files too. Press **Alt twice** to ask about the whole project, or about the change you are reviewing or the selected code, and get cards that open the code. **In pane** keeps answers in their own card; **In code** puts each one under the lines it is about. In Explore and in Changes; nothing is saved, and no agent runs before the first Alt. |
 | **Lens** | Pick files, pick a question: *Explain*, *Data flow*, *Failure modes*, *Trace a run*, *History*, or your own. You get a lesson where every step shows its own lines of code. Ask a follow-up and the answer joins the same lens. |
 | **Changes** | A split diff of two git refs, or of your uncommitted work, with a guide's notes inside it. Good before you merge code you did not write. |
 | **Library** | Everything you made in one list, newest first, plus a tab per kind. Topic shelves that **Organize** fills for you, **Code changed** for what is out of date, and **Refresh** for what your agent just added. Beside any open file, **Related** lists what you made for it. |
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Six selected lines of queue.ts, still marked: the explanation sits under them, with short notes under other lines, numbered 2 to 4 of 4" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/explain-selection.png"></td>
+    <td width="50%"><img alt="Alt twice: a box in the middle of the window answers What happens to a job that keeps failing, with numbered cards that show their code and link to each other" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-cards.png"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Alt on selected code.</b> The answer goes under it, with notes on the other lines that matter.</sub></td>
+    <td><sub><b>Alt twice.</b> Ask about the project. The answer is cards with their code, linked to each other.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="Alt twice in Changes, with In code on: a question about an uncommitted change, and a part of the answer under its lines in the diff" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-in-code.png"></td>
+    <td width="50%"><img alt="Alt on inFlight in queue.ts: its type from the language server, a short explanation from the agent, and notes on three other lines" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/explain-name.png"></td>
+  </tr>
+  <tr>
+    <td><sub><b>In a diff.</b> Ask about the change in front of you: each part of the answer sits under its own lines.</sub></td>
+    <td><sub><b>In pane.</b> The same answer in its own card, with the name's type on top.</sub></td>
+  </tr>
+</table>
 
 <p align="center">
   <img alt="Explore with a guide open: notes sit between the lines of queue.ts, each with a weight, and the brief and reading order on the right" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/guide.png" width="860">
@@ -96,24 +123,11 @@ Features** until you want it, so the first thing you meet is a short list, not a
   <sub><b>Changes.</b> A guide reads your uncommitted change with you, note by note.</sub>
 </p>
 
-<table>
-  <tr>
-    <td width="50%"><img alt="Alt twice in Explore: a bar in the middle of the window answers What happens to a job that keeps failing, with numbered cards that show their code and link to each other" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-cards.png"></td>
-    <td width="50%"><img alt="Alt twice in Changes, with In code on: a question about an uncommitted change, and a part of the answer under its lines in the diff" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/ask-in-code.png"></td>
-  </tr>
-  <tr>
-    <td><sub><b>Alt twice.</b> Ask about the project. The answer is cards with their code, linked to each other.</sub></td>
-    <td><sub><b>In code.</b> Ask about the change in front of you: each part of the answer sits under its own lines.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img alt="Alt on inFlight in queue.ts: its type from the language server, a short explanation from the agent, and notes on three other lines" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/explain-name.png"></td>
-    <td width="50%"><img alt="A clicked name: every use of take in queue.ts is highlighted, and the list below shows its uses across the project" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/name-uses.png"></td>
-  </tr>
-  <tr>
-    <td><sub><b>Alt on a name.</b> Its type, then your agent's explanation and notes on the lines that matter.</sub></td>
-    <td><sub><b>Click a name.</b> Its uses light up, with a list across the project.</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img alt="Asking cognitune whether a retry queue still needs jitter: the lens answers with a table, and a code link opens the cited lines beside the text" src="https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/demo.gif" width="860">
+  <br>
+  <sub><b>Lens.</b> Ask a question about three files; it answers first, then walks the code. Each citation opens the lines it means. Real model output on the bundled demo repo.</sub>
+</p>
 
 <table>
   <tr>
@@ -285,6 +299,9 @@ Three findings from learning research decide how the features you switch on beha
 
 | | |
 |---|---|
+| **Alt** | On a name or on selected code, in Explore and in Changes: your agent explains it in a few sentences and may leave notes on other lines, in other files too, with arrows to step through them. File and line mentions are links. Ask more in the same card. It stays, and goes on being written, while you open other files and pages; Escape, Close or a new Alt ends it. |
+| **Alt twice** | A box for any question about the project (also **Ask** in the status bar). The agent looks through the code itself and answers with cards: a title, the lines, what they do, links between them. In Changes it gets the whole diff. Select code first to ask about that piece. Drag the box by its top edge; Escape closes it. |
+| **Names** | Click a name to light up its uses. **Where used** lists them across the project, **Definition** goes to where it is made, resting on it shows its type and docs. Exact with the language server (Python, TypeScript/JavaScript, YAML; one click installs it), by text without. |
 | **Lenses** | See code through one question: *Explain*, *Data flow*, *State over time*, *Failure modes*, *Contracts*, *Concepts*, *The change*, *Trace a run* (a debugger without running: line by line with the variables), *History* (why it is like this, from git), or your own. Tick **My take first** to write your own guess before the lens; it opens with where you differ. On a diff, that becomes **Predict first**. Ask follow-ups at the end; the answers are added to the same lens. A lens shows a banner when its code changes; a refresh rewrites only the parts that are no longer true. Select any text to **revise** just that part with an instruction (with undo); walkthroughs work the same way. In the Library, **Organize** puts new lenses, quizzes, walkthroughs and the rest on topic shelves shared by every tab (quiz, rework, merge or rename a shelf), or view them by code area. Beside any open file, **Related** lists what you made for it. |
 | **Guide** | Notes under the lines that matter, inside the code in Explore and inside the diff in Changes. Light, Standard or Thorough; an optional steer; a 3-5 line brief and a reading order on top. Each note has a weight (Attention, Core, Minor). ← and → step from note to note. One guide per selection, kept: it comes back when you pick the same files. Notes move with lines that moved; **Update** asks the model only about the changed parts. Select lines and **Ask about these lines**; ask about one note; **Make a lens** for a longer lesson on the same code. Above 4,000 lines, an agent that can open files reads them itself, and **Refine** narrows the files to your steer. Cited lines (`queue.ts:42`) are links. |
 | **Your agent's guide** | The `cognitune-guide` skill lets your coding agent write a guide for code it wrote and save it with `cognitune guide import <file>`. cognitune checks every note against the code and sends a note on a wrong line back. The agent can also list its guides (`guide list`), print one to edit (`guide show <id>`), replace it (`guide import --update <id>`) and delete it (`guide delete <id>`). Install from Settings > Agent skills, the **Agent skills** row in the VS Code sidebar, or `cognitune skills install [--project]`: one install writes it to `.claude/skills` (Claude Code) and `.agents/skills` (Codex, Copilot). Installing a skill also puts `~/.cognitune/bin` on your PATH (one marked block in your shell's startup file; Settings can remove it), so agents run a plain `cognitune`, Copilot included, with no extra flags. Open a new terminal after the first install. |
@@ -307,7 +324,8 @@ Three findings from learning research decide how the features you switch on beha
 | **Around the app** | **Activity** in the status bar shows running jobs with a timer. Back and forward arrows (<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd>) go through the pages you visited. Zoom like VS Code (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd>), and separate sizes for the interface, code and notes in Settings. Help has one section at a time with search. |
 
 Context is what you pick: tick files in the tree, or add extra folders (docs, notes, design files) to a
-project as context. The model works from what you give it. Long jobs keep running if you leave the page;
+project as context. Lenses and guides work from what you give them; with Alt, your
+agent also looks through the project itself. Long jobs keep running if you leave the page;
 the status bar says when they are ready. <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>K</kbd> jumps anywhere; <kbd>?</kbd> lists shortcuts.
 
 </details>

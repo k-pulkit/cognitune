@@ -1,7 +1,7 @@
 {
   "name": "cognitune",
   "displayName": "cognitune",
-  "description": "Understand the code you (or an AI) wrote: lenses that explain it, guides with notes between the lines, in a panel beside your code. Quizzes and spaced review when you want them.",
+  "description": "Understand the code you (or an AI) wrote. Alt explains a name or selected code, Alt twice answers any question about the project; guides and lenses go deeper. In a panel beside your code, with your own agent.",
   "version": "0.17.2",
   "publisher": "k-pulkit",
   "license": "MIT",
