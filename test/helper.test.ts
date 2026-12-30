@@ -258,6 +258,26 @@ describe("live sessions", () => {
     }
   });
 
+  it("text after a tool call, or in a new message, starts a new paragraph", async () => {
+    // Otherwise "Let me look.## Title" hides a card, and "Let me look.@12 why" a note.
+    const claude = startLive("claude", { ...DEFAULT_SETTINGS, "agent.claudeCommand": cli("claude", `
+      const ev = (event) => out({ type: "stream_event", event }), text = (t) => ev({ type: "content_block_delta", delta: { type: "text_delta", text: t } });
+      ev({ type: "content_block_start" }); text("Let me"); text(" look."); ev({ type: "content_block_start", content_block: { type: "tool_use" } }); ev({ type: "content_block_start" }); text("## A"); text(" b"); out({ type: "result", subtype: "success" });`) }, opts);
+    const copilot = startLive("copilot", { ...DEFAULT_SETTINGS, "agent.copilotCommand": cli("copilot", `
+      const up = (update) => out({ method: "session/update", params: { update } }), text = (t) => up({ sessionUpdate: "agent_message_chunk", content: { text: t } });
+      if (m.method === "session/prompt") { text("Let me"); text(" look."); up({ sessionUpdate: "tool_call" }); up({ sessionUpdate: "tool_call_update" }); text("## A"); text(" b"); }
+      out({ id: m.id, result: { sessionId: "s" } });`) }, opts);
+    const codex = startLive("codex", { ...DEFAULT_SETTINGS, "agent.codexCommand": cli("codex", `
+      const text = (delta) => out({ method: "item/agentMessage/delta", params: { delta } }), item = () => out({ method: "item/started", params: {} });
+      if (m.id !== undefined) out({ id: m.id, result: { thread: { id: "t" }, turn: { id: "u" } } });
+      if (m.method === "turn/start") { item(); text("Let me"); text(" look."); item(); item(); text("## A"); text(" b"); out({ method: "turn/completed", params: { turn: { status: "completed" } } }); }`) }, opts);
+    for (const a of [claude, copilot, codex]) {
+      expect(await run(a)).toBe("Let me look.\n\n## A b");
+      expect(await run(a, "again")).toBe("Let me look.\n\n## A b");
+      a.close();
+    }
+  });
+
   it("a CLI that dies, or is not there, fails the question with its reason", async () => {
     const dead = startLive("claude", { ...DEFAULT_SETTINGS, "agent.claudeCommand": cli("claude", `process.stderr.write("bad flag"); process.exitCode = 2; process.stdin.destroy();`) }, opts);
     await expect(run(dead)).rejects.toThrow(/exit 2.*bad flag/);

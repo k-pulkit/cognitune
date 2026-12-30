@@ -42,7 +42,7 @@ abstract class JsonLineAgent implements LiveAgent {
   closed = false;
   protected readonly proc: ChildProcess;
   private stderr = "";
-  private turn: { onText: (d: string) => void; resolve: () => void; reject: (e: Error) => void } | null = null;
+  private turn: { onText: (d: string) => void; resolve: () => void; reject: (e: Error) => void; said: boolean; apart: boolean } | null = null;
   private nextId = 0;
   private readonly calls = new Map<number, { resolve: (v: Msg) => void; reject: (e: Error) => void }>();
 
@@ -67,7 +67,7 @@ abstract class JsonLineAgent implements LiveAgent {
     if (this.closed) return Promise.reject(new Error(`${this.command} is not running`));
     if (this.turn) return Promise.reject(new Error("the agent is still answering"));
     return new Promise((resolve, reject) => {
-      this.turn = { onText, resolve, reject };
+      this.turn = { onText, resolve, reject, said: false, apart: false };
       this.sendTurn(prompt).catch((e: Error) => this.finish(e));
     });
   }
@@ -88,7 +88,15 @@ abstract class JsonLineAgent implements LiveAgent {
   protected abstract receive(m: Msg): void;
 
   protected text(delta: unknown): void {
-    if (typeof delta === "string" && delta) this.turn?.onText(delta);
+    const t = this.turn;
+    if (typeof delta !== "string" || !delta || !t) return;
+    t.onText(t.said && t.apart ? `\n\n${delta}` : delta);
+    t.said = true;
+    t.apart = false;
+  }
+  /** What comes next is a new message, or follows a tool call: its text is a paragraph of its own. */
+  protected apart(): void {
+    if (this.turn) this.turn.apart = true;
   }
 
   /** The turn ended, with an error or not. */
@@ -151,7 +159,8 @@ class ClaudeLive extends JsonLineAgent {
     this.send({ type: "control_request", request_id: `stop-${Date.now()}`, request: { subtype: "interrupt" } });
   }
   protected receive(m: Msg) {
-    if (m.type === "stream_event" && m.event?.delta?.type === "text_delta") this.text(m.event.delta.text);
+    if (m.type === "stream_event" && m.event?.type === "content_block_start") this.apart();
+    else if (m.type === "stream_event" && m.event?.delta?.type === "text_delta") this.text(m.event.delta.text);
     else if (m.type === "result") this.finish(!this.stopping && (m.is_error || (m.subtype && m.subtype !== "success")) ? new Error(String(m.result ?? m.errors?.[0] ?? "the model call failed").slice(0, 400)) : undefined);
   }
 }
@@ -183,6 +192,7 @@ class CopilotLive extends JsonLineAgent {
     if (m.method === "session/update") {
       const u = m.params?.update;
       if (u?.sessionUpdate === "agent_message_chunk") this.text(u.content?.text);
+      else if (u?.sessionUpdate === "tool_call") this.apart();
     } else if (m.method === "session/request_permission") {
       // It asks before it searches a folder, even one from --add-dir: yes inside the project, no to all else.
       const t = m.params?.toolCall;
@@ -221,7 +231,8 @@ class CodexLive extends JsonLineAgent {
   }
   protected receive(m: Msg) {
     if (this.settle(m)) return;
-    if (m.method === "item/agentMessage/delta") this.text(m.params?.delta);
+    if (m.method === "item/started") this.apart();
+    else if (m.method === "item/agentMessage/delta") this.text(m.params?.delta);
     else if (m.method === "turn/completed") {
       const t = m.params?.turn;
       this.finish(t?.status === "failed" ? new Error(String(t.error?.message ?? "the model call failed").slice(0, 400)) : undefined);
