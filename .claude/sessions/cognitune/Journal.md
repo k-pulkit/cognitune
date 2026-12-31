@@ -208,3 +208,4 @@
 - [2026-12-30 16:57] note: Released 0.18.1: npm, the GitHub release and the VS Code Marketplace are live.
 - [2026-12-31 13:17] decision: (user) In the VS Code editor Alt+A explains the name or selected code, Alt+A twice asks about it first, and Alt+S asks about the project.
 - [2026-12-31 13:17] bugfix: Folders in WSL are translated between a window on Windows and the server, folder errors say what was looked for and where, Alt+S works with no file open, and a view of all changes counts as a diff; 364/364 tests, 183 browser checks, 40 + 31 + 32 + 40 checks in VS Code windows; not tried on a real Windows computer.
+- [2026-12-31 13:30] note: Released 0.18.2: npm, the GitHub release and the VS Code Marketplace are live.
