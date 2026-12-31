@@ -14,12 +14,14 @@ On a Mac keyboard, Alt is Option ⌥.
 | Press, in the editor | And your agent |
 |---|---|
 | **Alt+A** on a name, or on code you selected | explains it in a box under the line, with short notes on the other lines that matter, in other files too. |
-| **Alt+A twice** | answers a question about the project, the open file or the selected code. Each part of the answer sits under the code it is about. |
+| **Alt+A twice** | asks what you want to know about that name or code, then answers just that. |
+| **Alt+S** | opens a question box for the whole project, which you can drag by its title. Each part of the answer sits under the code it is about. No file needs to be open. |
 | **Esc** | closes the answer and all its notes. |
 
 - It works in any file of the folder you have open, with edits you have not saved, and on both sides of a diff: your
-  changes, a commit, or the diff a coding agent shows you.
-- No folder open, as in the Agents window? cognitune lists your projects and you pick one.
+  changes, a commit, a view of all changes, or the diff a coding agent shows you.
+- It works in the Agents window too. The agent looks through the git repository of the file; with no file open, you pick
+  the project from a list.
 - Links and the arrows on each box take you from note to note. Ask more in the box.
 - An answer stays while you switch tabs, until **Esc** or the next **Alt+A**. Nothing is saved, and no agent runs
   before you press.
@@ -58,7 +60,7 @@ Click a name to light up its uses and list them across the project; rest on it f
 
    ![Progress notification: cognitune: Explain · 1 file: 15s](https://raw.githubusercontent.com/k-pulkit/cognitune/main/assets/screenshots/vscode-progress.png)
 
-A new install starts small: Alt+A, Alt and Alt twice, guides, lenses and the diff of your changes. Quizzes, a tutor and
+A new install starts small: Alt+A, Alt+S, Alt and Alt twice, guides, lenses and the diff of your changes. Quizzes, a tutor and
 review wait in **Settings → Features** until you want them.
 
 ## Out of the box

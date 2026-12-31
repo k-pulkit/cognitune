@@ -57,7 +57,7 @@ const GROUPS: Group[] = [
         steps: [
           "Rest on a name, or select a piece of code, and press Alt: your agent explains it in a few sentences and may leave short notes on the lines that matter, in other files too. Ask more in the card. It stays, and goes on being written, while you open other files and pages; Escape clears it all.",
           "Press Alt twice, anywhere in the project: a bar opens for any question about the code. The answer comes as cards that open their code and point at each other. In Changes the agent also gets the diff, so you can ask what a change does. Select code first to ask about that piece; it stays marked while the answer is open. Drag the box by its top edge when it is in the way.",
-          "In the VS Code editor itself, with the cognitune extension: Alt+A explains the name at the cursor or the selected code, in a box under the line. Alt+A twice asks about the project. Both work with unsaved edits and on both sides of a diff; Escape closes everything.",
+          "In the VS Code editor itself, with the cognitune extension: Alt+A explains the name at the cursor or the selected code, in a box under the line. Alt+A twice takes your question about it. Alt+S asks about the project. All work with unsaved edits and on both sides of a diff; Escape closes everything.",
           "In pane or In code, on any answer: keep it in its own card, or put each part under the lines it is about.",
           "Click or select a name: every use in the code shown lights up. The strip below counts them and steps through them.",
           "Where used lists every use in the project. Definition (or Ctrl/Cmd + click) goes to where the name is made.",

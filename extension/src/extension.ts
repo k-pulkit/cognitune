@@ -4,6 +4,9 @@ import { isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
 import { EditorHelp } from "./editorHelp";
 import { type Choice, choices, holding, type Known, rootFor } from "./projects";
+import { distroOf, elsewhere, localPath } from "./where";
+import { details, unreachable } from "./failure";
+import { pathAt, pathFrom, type Side, sideName, thisSide } from "../../src/core/wsl";
 import { COLOR_IDS, findTheme, readSyntax, type ThemeEntry } from "./theme";
 
 /**
@@ -103,11 +106,17 @@ const fileEditor = () => {
 
 const port = () => vscode.workspace.getConfiguration("cognitune").get<number>("port", 4711);
 const base = () => `http://127.0.0.1:${port()}`;
+/** Where the server runs: a window on Windows may talk to one inside WSL. */
+let serverSide: Side = thisSide();
+/** A path from the server, as this computer knows it. */
+const fromServer = (path: string) => pathFrom(path, serverSide, thisSide());
+const knownProjects = async () => (await fetchJson<(Known & { id: string })[]>("/api/projects")).map((p) => ({ ...p, root: fromServer(p.root) }));
 
 async function fetchJson<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
-  const r = await fetch(base() + path, { ...init, signal: AbortSignal.timeout(init?.timeoutMs ?? 5000) });
+  const timeoutMs = init?.timeoutMs ?? 5000;
+  const r = await fetch(base() + path, { ...init, signal: AbortSignal.timeout(timeoutMs) }).catch((e) => { throw unreachable(e, base(), path, timeoutMs); });
   const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new Error(data.error || `${r.status} ${r.statusText}`);
+  if (!r.ok) throw new Error(data.error || `the server answered ${r.status} ${r.statusText} to ${path.split("?")[0]}`);
   return data;
 }
 
@@ -116,11 +125,12 @@ async function fetchJson<T>(path: string, init?: RequestInit & { timeoutMs?: num
  * reset connection fails at once, and on WSL the Windows side drops connections in short bursts,
  * so a fast failure is tried again until the time is up: one dropped connection is not a dead server.
  */
-async function health(timeoutMs = 3000): Promise<{ started?: string } | undefined> {
+async function health(timeoutMs = 3000): Promise<{ started?: string; side?: Side } | undefined> {
   const until = Date.now() + timeoutMs;
   for (;;) {
     try {
-      const h = await fetchJson<{ ok?: boolean; started?: string }>("/api/health", { timeoutMs: Math.max(500, until - Date.now()) });
+      const h = await fetchJson<{ ok?: boolean; started?: string; side?: Side }>("/api/health", { timeoutMs: Math.max(500, until - Date.now()) });
+      if (h.side) serverSide = h.side;
       return h.ok === true ? h : undefined;
     } catch {
       if (Date.now() + 400 >= until) return undefined;
@@ -252,7 +262,10 @@ async function spawnServer(ctx: vscode.ExtensionContext): Promise<void> {
 }
 
 /** The folders open in this window that are on this disk; the Agents window may have none, or ones of its own kind. */
-const openFolders = () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file");
+const openFolders = () => (vscode.workspace.workspaceFolders ?? []).flatMap((f) => {
+  const path = localPath(f.uri);
+  return path ? [{ name: f.name, path }] : [];
+});
 
 /**
  * The folder to open as a project: the one holding `uri`, else the only (or a picked) workspace folder, else a
@@ -261,16 +274,34 @@ const openFolders = () => (vscode.workspace.workspaceFolders ?? []).filter((f) =
  */
 async function folderFor(uri?: vscode.Uri, mustHold = false): Promise<string | undefined> {
   const own = uri && vscode.workspace.getWorkspaceFolder(uri);
-  if (own?.uri.scheme === "file") return own.uri.fsPath;
+  const at = own && localPath(own.uri);
+  if (at) return at;
+  if (uri && elsewhere(uri)) throw new Error(notHere(uri));
   const all = openFolders();
-  const path = uri?.scheme === "file" ? uri.fsPath : undefined;
-  const known = !all.length || (path && mustHold) ? await fetchJson<Known[]>("/api/projects") : [];
+  const path = uri && localPath(uri);
+  const known = !all.length || (path && mustHold) ? await knownProjects() : [];
   const held = path && holding(path, known.map((p) => p.root));
   if (held) return held;
   if (all.length && !(path && mustHold)) {
-    return all.length === 1 ? all[0].uri.fsPath : (await vscode.window.showWorkspaceFolderPick({ placeHolder: "Open which folder in cognitune?" }))?.uri.fsPath;
+    return all.length === 1 ? all[0].path : pickFolder(choices([], undefined, false, all.map((f) => ({ name: f.name, root: f.path }))));
   }
   return pickFolder(choices(known, path, mustHold), mustHold);
+}
+
+const notHere = (uri: vscode.Uri) => `"${uri.path}" is on another computer (${uri.scheme}, ${distroOf(uri) ? `WSL ${distroOf(uri)}` : uri.authority || "no name"}), which cognitune on ${sideName(thisSide())} cannot read from this window. Open the folder in a VS Code window connected to that computer and use cognitune there.`;
+
+/** Log a failure with everything around it, and show it. `uri` is what it was about. */
+function failed(doing: string, e: unknown, uri?: vscode.Uri): void {
+  logFailure(doing, e, uri);
+  void vscode.window.showErrorMessage(`cognitune: ${e instanceof Error ? e.message : String(e)}`, "Show log").then((a) => a && out.show());
+}
+function logFailure(doing: string, e: unknown, uri?: vscode.Uri): void {
+  out.appendLine(details(doing, e, {
+    about: uri?.toString(true),
+    folders: (vscode.workspace.workspaceFolders ?? []).map((f) => `${f.uri.toString(true)} -> ${localPath(f.uri) ?? "not on this computer"}`).join(", ") || "none open",
+    window: [`VS Code ${vscode.version}`, sideName(thisSide()), vscode.env.remoteName && `connected to ${vscode.env.remoteName}`, (vscode.workspace as { isAgentManaged?: boolean }).isAgentManaged && "Agents window"].filter(Boolean).join(", "),
+    cognitune: `${String(extCtx.extension.packageJSON.version)}, server at ${base()} on ${sideName(serverSide)}${child ? ", started by this window" : ""}`,
+  }));
 }
 
 /** The folder picked from a list; undefined when it was closed. */
@@ -279,7 +310,9 @@ async function pickFolder(list: Choice[], mustHold = false): Promise<string | un
     title: "cognitune: which project?", placeHolder: mustHold ? "The agent looks through this folder to answer" : "Type to search your projects", matchOnDescription: true, ignoreFocusOut: true,
   });
   if (!pick || pick.root) return pick?.root;
-  return (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: "Use this folder" }))?.[0]?.fsPath;
+  const uri = (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: "Use this folder" }))?.[0];
+  if (uri && !localPath(uri)) throw new Error(notHere(uri));
+  return uri && localPath(uri);
 }
 
 type Skill = { name: string; scope: "user" | "project"; installed: boolean; current: boolean };
@@ -309,7 +342,7 @@ interface TreeNode { path: string; kind: "file" | "dir"; children?: TreeNode[] }
 /** The project's files, as absolute paths. */
 async function projectFiles(id: string): Promise<string[]> {
   const flat = (n: TreeNode): string[] => (n.kind === "file" ? [n.path] : (n.children ?? []).flatMap(flat));
-  return (await fetchJson<TreeNode[]>(`/api/projects/${id}/tree`, { timeoutMs: 20_000 })).flatMap(flat);
+  return (await fetchJson<TreeNode[]>(`/api/projects/${id}/tree`, { timeoutMs: 20_000 })).flatMap(flat).map(fromServer);
 }
 
 /** Show the app at `path` (e.g. /p/<id>/today): move the open panel there, or open a new one. */
@@ -469,17 +502,19 @@ async function onAppMessage(m: { type?: string; path?: unknown; line?: unknown }
     if (typeof m.path === "string" && m.path.startsWith("/")) lastPath = m.path;
     return;
   }
-  if (m?.type !== "reveal" || typeof m.path !== "string" || !isAbsolute(m.path)) return;
+  if (m?.type !== "reveal" || typeof m.path !== "string") return;
+  const path = fromServer(m.path);
+  if (!isAbsolute(path)) return;
   const line = typeof m.line === "number" && m.line > 0 ? m.line - 1 : 0;
   const pos = new vscode.Position(line, 0);
   try {
-    await vscode.window.showTextDocument(vscode.Uri.file(m.path), {
+    await vscode.window.showTextDocument(vscode.Uri.file(path), {
       viewColumn: vscode.ViewColumn.One,
       selection: new vscode.Range(pos, pos),
       preview: false,
     });
   } catch (e) {
-    void vscode.window.showErrorMessage(`cognitune: could not open ${m.path}: ${(e as Error).message}`);
+    failed("opening a file from the panel", new Error(`could not open ${path}: ${(e as Error).message}`), vscode.Uri.file(path));
   }
 }
 
@@ -569,9 +604,9 @@ async function refreshStatus() {
     loadPanel(lastPath, panelLostServer ? "a different server answers after contact was lost" : "the app in the panel never said ready within 10 s");
   // Follow this folder's project if it already is one; never add it just for the status bar.
   if (!state.pid) {
-    const root = openFolders()[0]?.uri.fsPath;
+    const root = openFolders()[0]?.path;
     try {
-      const known = (await fetchJson<{ id: string; root: string }[]>("/api/projects")).find((p) => p.root === root);
+      const known = (await knownProjects()).find((p) => p.root === root);
       if (known) state.pid = known.id;
     } catch {
       /* next round */
@@ -625,7 +660,7 @@ function command(ctx: vscode.ExtensionContext, body: (id: string, arg?: unknown,
       const path = await body(id, arg, all);
       if (path) await show(ctx, path);
     } catch (e) {
-      void vscode.window.showErrorMessage(`cognitune: ${(e as Error).message}`, "Show log").then((a) => a && out.show());
+      failed("a command", e, arg instanceof vscode.Uri ? arg : fileEditor()?.document.uri);
     }
   };
 }
@@ -712,7 +747,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       loadPanel(state.pid ? `/p/${state.pid}` : lastPath, "server restarted from the Restart command");
       void vscode.window.setStatusBarMessage("cognitune: server restarted", 3000);
     } catch (e) {
-      void vscode.window.showErrorMessage(`cognitune: ${(e as Error).message}`, "Show log").then((a) => a && out.show());
+      failed("Restart server", e);
     }
   });
   // Show the state from the start (a server left running from a terminal counts), then keep watching.
@@ -728,7 +763,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   // Opening the view shows cards due, but only from a server that is already running: just
   // looking at the sidebar should not start one.
   const quietDue = async () => {
-    const root = openFolders()[0]?.uri.fsPath;
+    const root = openFolders()[0]?.path;
     if (!root || !(await alive())) return;
     try {
       const id = await projectId(root);
@@ -779,10 +814,10 @@ export function activate(ctx: vscode.ExtensionContext) {
   const help = new EditorHelp({
     base, ensureServer: () => ensureServer(ctx), projectId,
     folderFor: async (uri, mustHold) => {
-      const known = (await fetchJson<Known[]>("/api/projects")).map((p) => p.root);
-      return (uri.scheme === "file" && rootFor(uri.fsPath, openFolders().map((f) => f.uri.fsPath), known)) || folderFor(uri, mustHold);
+      const known = (await knownProjects()).map((p) => p.root), path = uri && localPath(uri);
+      return (path && rootFor(path, openFolders().map((f) => f.path), known)) || folderFor(uri, mustHold);
     },
-    files: projectFiles, log: (l) => out.appendLine(l),
+    files: projectFiles, failed: logFailure,
     openSettings: () => show(ctx, "/settings"),
   });
   ctx.subscriptions.push(help);
@@ -792,14 +827,14 @@ export function activate(ctx: vscode.ExtensionContext) {
   reg("cognitune.pickProject", async () => {
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "cognitune" }, () => ensureServer(ctx));
-      const here = openFolders().map((f) => ({ name: f.name, root: f.uri.fsPath }));
-      const root = await pickFolder(choices(await fetchJson<Known[]>("/api/projects"), undefined, false, here));
+      const here = openFolders().map((f) => ({ name: f.name, root: f.path }));
+      const root = await pickFolder(choices(await knownProjects(), undefined, false, here));
       if (!root) return;
       const id = await projectId(root);
       watchDue(ctx, id);
       await show(ctx, `/p/${id}`);
     } catch (e) {
-      void vscode.window.showErrorMessage(`cognitune: ${(e as Error).message}`, "Show log").then((a) => a && out.show());
+      failed("Open a project", e);
     }
   });
   reg("cognitune.review", command(ctx, async (id) => `/p/${id}/review`));
@@ -813,7 +848,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       return undefined;
     }
     const line = editor && editor.document.uri.toString() === uri.toString() ? editor.selection.active.line + 1 : undefined;
-    return `/p/${id}/explore?open=${encodeURIComponent(uri.fsPath)}${line ? `&line=${line}` : ""}`;
+    return `/p/${id}/explore?open=${encodeURIComponent(pathAt(uri.fsPath, serverSide))}${line ? `&line=${line}` : ""}`;
   }));
 
   // Explorer, several items selected or a folder: all of them become the lens context (a folder
@@ -822,7 +857,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     const picked = (Array.isArray(all) && all.length ? all : [arg]).filter((u): u is vscode.Uri => u instanceof vscode.Uri && u.scheme === "file");
     if (!picked.length) return undefined;
     const q = new URLSearchParams();
-    for (const u of picked) q.append("pick", u.fsPath);
+    for (const u of picked) q.append("pick", pathAt(u.fsPath, serverSide));
     return `/p/${id}/explore?${q}`;
   }));
 
@@ -876,7 +911,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   // From the Source Control title bar: the arg is the repo's SourceControl, with its root.
   reg("cognitune.quizChanges", command(ctx, async (id, arg) => {
     const repo = (arg as { rootUri?: vscode.Uri })?.rootUri?.fsPath;
-    return `/p/${id}/changes${repo ? `?repo=${encodeURIComponent(repo)}` : ""}`;
+    return `/p/${id}/changes${repo ? `?repo=${encodeURIComponent(pathAt(repo, serverSide))}` : ""}`;
   }));
   return { help }; // for the test run in a real editor (test/vscode)
 }

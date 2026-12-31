@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSyn
 import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve, sep, basename } from "node:path";
 import { importGraph } from "./graph.js";
+import { pathAt, thisSide } from "./wsl.js";
 import type { DiffFile, DiffSpec, FileContent, GitRepo, Graph, Project, TreeNode } from "./types.js";
 import { notFound, UserError } from "./errors.js";
 
@@ -90,7 +91,7 @@ export class Workspace {
    * the folder the project was opened as. Unchanged when it is outside every folder.
    */
   private spelled(path: string): string {
-    const abs = resolve(path);
+    const abs = resolve(pathAt(path, thisSide()));
     const inside = (p: string, r: string) => p === r || p.startsWith(r.endsWith(sep) ? r : r + sep);
     if (this.roots.some((r) => inside(abs, r))) return abs;
     const real = realOrSelf(abs);

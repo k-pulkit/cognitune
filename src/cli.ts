@@ -33,7 +33,8 @@ In the app, while you read a file (Explore) or a diff (Changes):
   Alt Alt          Ask anything about the project, the change or the selected code
   Esc              Close the answer
   Guide, Lens      In the right pane: notes through the code, or a lesson you keep
-  Alt+A            In the VS Code editor, with the extension: the same, once or twice
+  Alt+A, Alt+S     In the VS Code editor, with the extension: Alt+A explains the name or selected
+                   code, twice asks about it; Alt+S asks about the project
   ?                All shortcuts (Ctrl/Cmd+H for help)
 
 ${COMMANDS_HELP}

@@ -1,6 +1,6 @@
 // A window with no folder open: which project is asked for in a list.
 const vscode = require("vscode"), { mkdirSync, readFileSync, writeFileSync, existsSync } = require("node:fs"), { join } = require("node:path");
-const { boxesOnScreen } = require("./dom.cjs");
+const { boxesOnScreen } = require("./dom.cjs"), { picked } = require("./picked.cjs");
 const sleep = (n) => new Promise((r) => setTimeout(r, n));
 const { TEST_RESULT, TEST_HOLD, TEST_AGENT, TEST_PORT, AGENT_LOG, TEST_PROJ: proj } = process.env;
 const checks = [];
@@ -120,6 +120,26 @@ exports.run = async () => {
     await run("workbench.action.acceptSelectedQuickOpenItem");
     await picking;
     ok(await until(() => vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /cognitune/i.test(t.label)), 5000), "\"Open a project…\" opens the picked one");
+
+    // Nothing open, as in a new Agents window: the project, the question, and a page for the answer.
+    await run("workbench.action.closeAllEditors");
+    help.input = async () => "What happens to a job that keeps failing?";
+    const before = prompts().length;
+    run("cognitune.help.ask");
+    await sleep(1500);
+    for (let i = (await roots()).findIndex((r) => r.endsWith("/proj")); i > 0; i--) await run("workbench.action.quickOpenSelectNext");
+    await run("workbench.action.acceptSelectedQuickOpenItem");
+    b = await settle();
+    ok(prompts().length === before + 1 && !/ON SCREEN|=== FILE/.test(prompts().at(-1)) && /PROJECT QUESTION/.test(prompts().at(-1)), "Alt+S with no file open asks for the project, then answers", prompts().slice(before));
+    ok(b?.main.scheme === "cognitune-question" && b.others.map((o) => `${o.file}:${o.line}`).join() === "worker.ts:16,queue.ts:53", "the answer has a page of its own, and its cards are in the code", b);
+    await sleep(500);
+    const seenBoxes = await boxesOnScreen();
+    ok(seenBoxes.some((x) => x.title.startsWith("What happens to a job")), "and it is on the screen", seenBoxes);
+    await hold("5-page");
+    await run("cognitune.help.close");
+    ok(await until(() => !vscode.window.tabGroups.all.flatMap((g) => g.tabs).length, 3000), "closing the answer closes its page");
+
+    await picked({ help, proj, prompts, ok, hold: TEST_HOLD && hold });
 
     // A folder of repositories that depend on each other, used as a project before.
     const many = join(proj, "../many");

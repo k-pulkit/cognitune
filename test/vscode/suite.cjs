@@ -9,8 +9,12 @@ const run = (c, ...a) => vscode.commands.executeCommand(c, ...a);
 const prompts = () => readFileSync(AGENT_LOG, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
 
 exports.run = async () => {
+  // `code --agents <folder>` may open a normal window next to the Agents window: only one of them runs the checks.
+  if (process.env.TEST_AGENTS && !vscode.workspace.isAgentManaged) return new Promise(() => {});
   try {
     const { help } = await vscode.extensions.getExtension("k-pulkit.cognitune").activate();
+    ok(await until(() => vscode.workspace.workspaceFolders?.length, 20000), "the window has a folder"); // the Agents window gets it late
+    ok(!!vscode.workspace.isAgentManaged === !!process.env.TEST_AGENTS, `in ${process.env.TEST_AGENTS ? "the Agents window" : "a normal window"}`);
     const root = vscode.workspace.workspaceFolders[0].uri, at = (f) => vscode.Uri.joinPath(root, "src", f);
     const settle = (n = 0) => until(async () => { const b = help.boxes(); if (!b || b.busy || b.main.text.join("").includes("spin") || b.others.length < n) return false; await sleep(250); return help.boxes(); });
     const put = (e, l, c, l2 = l, c2 = c) => { e.selection = new vscode.Selection(l - 1, c, l2 - 1, c2); };
@@ -80,10 +84,10 @@ exports.run = async () => {
     const before = prompts().length, input = help.input;
     let title;
     help.input = async (o) => { title = o.title; return "What happens to a job that keeps failing?"; };
-    run("cognitune.help"); await sleep(150); run("cognitune.help");
+    run("cognitune.help.ask");
     b = await settle(2);
     help.input = input;
-    ok(/Claude.*about this project/.test(title), "Alt+A twice: a question box that names the agent", title);
+    ok(/Claude.*about this project/.test(title), "Alt+S: a question box that names the agent", title);
     ok(prompts().length === before + 1 && /^ON SCREEN: src\/queue\.ts$/m.test(prompts().at(-1)), "one question, with the open file", prompts().slice(before));
     ok(b?.others.map((o) => `${o.file}:${o.line} ${o.label}`).join() === "worker.ts:16 1. The worker reports the failure,queue.ts:53 2. The queue decides", "each card on its own lines", b);
     ok(/card 2\]\(command:cognitune\.help\.go/.test(b?.main.text[0]) && /card 2\]\(command/.test(b.others[0].text[0]), "the answer and the cards link to cards", b);
@@ -99,7 +103,13 @@ exports.run = async () => {
     const diff = async (l, r) => { await run("vscode.diff", l, r, "queue.ts (change)"); await sleep(1200); return (u) => vscode.window.visibleTextEditors.find((x) => x.document.uri.toString() === u.toString()); };
     const old = g.toGitUri(f, "HEAD");
     let side = await diff(old, f);
-    const focus = async (u) => { await run(u === old ? "workbench.action.compareEditor.focusSecondarySide" : "workbench.action.compareEditor.focusPrimarySide"); await sleep(300); };
+    const focus = async (u) => {
+      const to = u === old ? "workbench.action.compareEditor.focusSecondarySide" : "workbench.action.compareEditor.focusPrimarySide";
+      // Only a window in front tells an extension that the cursor is on the old side.
+      await until(() => vscode.window.state.focused, 90000);
+      await run(to); await sleep(300);
+      for (let i = 0; i < 20 && vscode.window.activeTextEditor?.document.uri.toString() !== u.toString(); i++) { await run(to); await sleep(300); }
+    };
     await focus(f);
     put(side(f), 18, 12);
     await run("cognitune.help");
@@ -128,7 +138,9 @@ exports.run = async () => {
     b = await settle();
     ok(b?.main.scheme === "tool" && /=== CHANGE src\/worker\.ts ===[^]*concurrency = 9/.test(prompts().at(-1)), "a tool's own diff: its change goes with it", [b, prompts().at(-1)]);
     sub.dispose();
+    await run("cognitune.help.close");
     await run("workbench.action.closeAllEditors");
+    await require("./picked.cjs").picked({ help, proj: root.fsPath, prompts, ok, hold: process.env.TEST_HOLD && hold });
   } catch (e) {
     ok(false, "the run", String(e?.stack ?? e));
   }

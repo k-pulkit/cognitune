@@ -7,7 +7,9 @@ import { type LineNote, joinNotes, splitHelp } from "../../src/core/answer/notes
 import { readHelp } from "../../src/core/answer/stream";
 import { CLOSE, ESC, GO, type GoTo, goLink, helpText, noPictures, SETTINGS, settingsLink } from "./helpText";
 import { moved } from "./moved";
+import { unreachable } from "./failure";
 import { Taps } from "./taps";
+import { elsewhere, localPath, slashed } from "./where";
 
 /**
  * Alt+A in the editor: the agent explains the name at the cursor, or the selected code, in a box under its line,
@@ -23,12 +25,13 @@ export interface HelpHost {
   base(): string;
   ensureServer(): Promise<void>;
   /** The project's folder, asked for when it is not clear; undefined when the user closed that question. */
-  folderFor(uri: vscode.Uri, mustHold: boolean): Promise<string | undefined>;
+  folderFor(uri: vscode.Uri | undefined, mustHold: boolean): Promise<string | undefined>;
   projectId(root: string): Promise<string>;
   /** Absolute paths of the project's files. */
   files(id: string): Promise<string[]>;
   openSettings(): Promise<void>;
-  log(line: string): void;
+  /** Write a failure to the log, with what is needed to find its cause. */
+  failed(doing: string, e: unknown, uri?: vscode.Uri): void;
 }
 
 interface Turn {
@@ -37,17 +40,20 @@ interface Turn {
   by?: string;
 }
 
+/** The two texts of a diff. */
+type Sides = Pick<vscode.TabInputTextDiff, "original" | "modified">;
+
 /** What was asked about: the text on screen, and where it is. */
 interface Subject {
   doc: vscode.TextDocument;
-  /** The file it is, or is a version of. */
+  /** The file it is, or is a version of; empty for a question asked with no file open. */
   file: string;
   /** The version before the change: the left side of a diff. */
   old: boolean;
   /** The name's place, or the selected code's. It moves with edits. */
   range: vscode.Range;
   /** The diff it is shown in. */
-  tab?: vscode.TabInputTextDiff;
+  tab?: Sides;
   name?: string;
   piece?: { file: string; side: "old" | "new"; from: number; to: number; text: string };
   diff?: { repo?: string; base: string; head: string };
@@ -103,6 +109,19 @@ const linesOf = (r: vscode.Range) => {
 };
 const span = (r: { from: number; to: number }) => (r.from === r.to ? `line ${r.from}` : `lines ${r.from}-${r.to}`);
 
+/** How the question box opens; % is the name or the lines. */
+const WARM: [title: string, hint: string][] = [
+  ["What do you want to know about %?", "Why is it here? What uses it? What if it is empty?"],
+  ["Curious about %? Ask away", "What is this for, in plain words?"],
+  ["What's puzzling you about %?", "Why is it done this way?"],
+  ["Let's look at % together. What's the question?", "What would break if I changed this?"],
+  ["Happy to dig into %. Where shall we start?", "Where does this value come from?"],
+  ["Something odd about %? Tell me", "Can this ever fail? What happens then?"],
+];
+
+/** The page a question gets when no file is open: answers are boxes, and a box needs a text to sit in. */
+const PAGE = "cognitune-question";
+
 export class EditorHelp implements vscode.Disposable {
   private open: Open | null = null;
   private controller: vscode.CommentController | undefined;
@@ -119,13 +138,14 @@ export class EditorHelp implements vscode.Disposable {
   readonly taps = new Taps({
     first: () => this.begin(),
     alone: () => this.open ? !this.open.project && !this.open.turns.length && void this.ask(this.open) : this.nothingHere(),
-    twice: () => void this.askProject(),
+    twice: () => void this.askHere(),
   });
 
   constructor(private readonly host: HelpHost) {
     const on = (name: string, f: (...a: never[]) => unknown) => this.subs.push(vscode.commands.registerCommand(name, f));
     on("cognitune.help", () => this.taps.press());
     on("cognitune.help.ask", () => this.askProject());
+    this.subs.push(vscode.workspace.registerTextDocumentContentProvider(PAGE, { provideTextDocumentContent: (uri) => uri.query }));
     on(CLOSE, () => { this.taps.clear(); this.close(); });
     on(SETTINGS, () => host.openSettings());
     on(GO, (to: GoTo) => this.go(to));
@@ -150,6 +170,9 @@ export class EditorHelp implements vscode.Disposable {
     clearTimeout(o.timer);
     o.main.dispose();
     for (const b of o.boxes.values()) b.thread.dispose();
+    const page = o.subject.file ? undefined : o.subject.doc.uri.toString();
+    const tabs = page ? vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === page) : [];
+    if (tabs.length) void vscode.window.tabGroups.close(tabs);
     this.mark();
     void vscode.commands.executeCommand("setContext", CONTEXT, false);
   }
@@ -181,7 +204,7 @@ export class EditorHelp implements vscode.Disposable {
   }
 
   private nothingHere() {
-    void vscode.window.setStatusBarMessage("cognitune: put the cursor on a name, or select code, and press Alt+A. Twice asks about the project.", 5000);
+    void vscode.window.setStatusBarMessage("cognitune: put the cursor on a name, or select code, and press Alt+A. Alt+S asks about the project.", 5000);
   }
 
   /** The first press: the box is there at once; the agent is asked when no second press follows. */
@@ -192,11 +215,36 @@ export class EditorHelp implements vscode.Disposable {
     if (s && (s.name || s.piece)) this.show(s, false, s.piece ? `Selected code, ${span(s.piece)}` : s.name!);
   }
 
+  /** Twice: a question about the name or the selected code, asked before the agent starts. */
+  async askHere(): Promise<void> {
+    const s = this.subject();
+    if (!s || !(s.name || s.piece)) return this.askProject();
+    this.close();
+    if (this.noBoxes()) return;
+    const what = s.piece ? `${span(s.piece)} of ${basename(s.file)}` : s.name!;
+    const { title, hint } = this.warm(what);
+    const question = (await this.input({
+      title, placeHolder: hint, prompt: `Ask ${this.lastBy} about ${what}. Enter asks, Esc cancels.`, ignoreFocusOut: true,
+    }))?.trim();
+    if (!question) return;
+    this.close();
+    await this.ask(this.show(s, false, s.piece ? `Selected code, ${span(s.piece)}` : s.name!), question);
+  }
+
+  private greeted = Math.floor(Math.random() * WARM.length);
+  /** The next greeting, so that no two in a row are the same. */
+  private warm(what: string): { title: string; hint: string } {
+    const [title, hint] = WARM[this.greeted++ % WARM.length];
+    return { title: title.replace("%", what), hint };
+  }
+
+  /** A question about the project, or the change on screen. */
   async askProject(): Promise<void> {
     this.close();
     if (this.noBoxes()) return;
-    const s = this.subject();
-    if (!s) return void vscode.window.showInformationMessage("cognitune: open a file of the project first.");
+    // With the chat in focus there is no active editor, but the file beside it is still the one on screen.
+    const s = this.subject() ?? vscode.window.visibleTextEditors.map((e) => this.subject(e)).find(Boolean);
+    if (!s) return this.askWithoutFile();
     const about = s.piece ? `about ${span(s.piece)} of ${basename(s.file)}` : s.diff || s.before ? "about this change or the project" : "about this project";
     const question = (await this.input({
       title: `Ask ${this.lastBy} ${about}`, placeHolder: s.diff || s.before ? "What does this change do, and what should I check?" : "What happens when…? Where is…? Why…?",
@@ -207,19 +255,41 @@ export class EditorHelp implements vscode.Disposable {
     await this.ask(this.show(s, true, question), question);
   }
 
+  /** No file is open, as in a new Agents window: which project, then the question; the answer gets a page of its own. */
+  private async askWithoutFile(): Promise<void> {
+    try {
+      await this.host.ensureServer();
+      const root = await this.host.folderFor(undefined, false);
+      if (!root) return;
+      const question = (await this.input({
+        title: `Ask ${this.lastBy} about ${basename(root)}`, placeHolder: "What happens when…? Where is…? Why…?",
+        prompt: "The answer opens on a page of its own, with links into the code. Esc cancels.", ignoreFocusOut: true,
+      }))?.trim();
+      if (!question) return;
+      this.close();
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: PAGE, path: "/cognitune question", query: `About ${basename(root)}` }));
+      await vscode.window.showTextDocument(doc, { preview: true });
+      const o = this.show({ doc, file: "", old: false, range: new vscode.Range(0, 0, 0, 0) }, true, question);
+      o.root = slashed(root);
+      await this.ask(o, question);
+    } catch (e) {
+      const said = e instanceof Error ? e.message : String(e);
+      this.host.failed("Alt+S", e);
+      void vscode.window.showErrorMessage(`cognitune: ${said}`, "Show log").then((a) => a && vscode.commands.executeCommand("cognitune.showLog"));
+    }
+  }
+
   private more({ thread, text }: vscode.CommentReply): void {
     const o = this.open;
     if (!o || o.busy || thread !== o.main || !text.trim()) return;
     void this.ask(o, text.trim());
   }
 
-  /** What the cursor or the selection of the active editor means; undefined when it shows no file. */
-  private subject(): Subject | undefined {
-    const e = vscode.window.activeTextEditor;
+  /** What the cursor or the selection of the (active) editor means; undefined when it shows no file. */
+  private subject(e = vscode.window.activeTextEditor): Subject | undefined {
     if (!e) return undefined;
     const doc = e.document, uri = doc.uri, here = uri.toString();
-    const tab = vscode.window.tabGroups.all.map((g) => g.activeTab?.input)
-      .find((i): i is vscode.TabInputTextDiff => i instanceof vscode.TabInputTextDiff && [i.original, i.modified].some((u) => u.toString() === here));
+    const tab = vscode.window.tabGroups.all.flatMap((g) => sidesOf(g.activeTab?.input)).find((i) => [i.original, i.modified].some((u) => u.toString() === here));
     const old = !!tab && tab.original.toString() === here && tab.modified.toString() !== here;
     const file = fileOf(uri) ?? (tab && (fileOf(tab.modified) ?? fileOf(tab.original)));
     if (!file) return undefined;
@@ -274,18 +344,18 @@ export class EditorHelp implements vscode.Disposable {
       if (!root) return this.close();
       const id = await this.host.projectId(root);
       if (this.open !== o) return;
-      o.root = root;
+      o.root = slashed(root);
       // Only to turn cited paths into links: the answer does not wait for it.
-      if (!o.files.length) void this.host.files(id).then((f) => { o.files = f; this.soon(o); }, () => {});
+      if (!o.files.length) void this.host.files(id).then((f) => { o.files = f.map((p) => slashed(p)); this.soon(o); }, () => {});
       const { from } = linesOf(s.range);
       const r = await fetch(`${this.host.base()}/api/projects/${id}/helper`, {
         method: "POST", headers: { "content-type": "application/json" }, signal: o.stop.signal,
         body: JSON.stringify({
           ...(o.project ? { project: true } : { name: s.name ?? "", line: from }),
-          file: s.file, piece: s.piece, question, said, diff: s.diff, before: (s.tab && changeOf(s.tab, s.file).before) ?? s.before, old: s.old,
-          ...(s.doc.isDirty || s.doc.uri.scheme !== "file" ? { content: s.doc.getText() } : {}),
+          file: s.file || undefined, piece: s.piece, question, said, diff: s.diff, before: (s.tab && changeOf(s.tab, s.file).before) ?? s.before, old: s.old,
+          ...(s.file && (s.doc.isDirty || s.doc.uri.scheme !== "file") ? { content: s.doc.getText() } : {}),
         }),
-      });
+      }).catch((e) => { throw unreachable(e, this.host.base(), "/helper", 0); });
       if (!r.ok || !r.body) {
         o.noAgent = r.status === 503;
         const said = ((await r.json().catch(() => ({}))) as { error?: string }).error;
@@ -299,7 +369,7 @@ export class EditorHelp implements vscode.Disposable {
     } catch (e) {
       if (this.open !== o) return;
       o.error = e instanceof Error ? e.message : String(e);
-      this.host.log(`Alt+A: ${o.error}`);
+      this.host.failed(o.project ? "a question" : "Alt+A", e, o.subject.doc.uri);
     }
     if (this.open !== o) return;
     o.busy = false;
@@ -522,21 +592,30 @@ function gitPart(uri: vscode.Uri): { path?: string; ref?: string } | undefined {
   }
 }
 
+/** The diffs a tab shows: one, or in a view of all changes one for each changed file. That view is not in the types. */
+function sidesOf(input: unknown): Sides[] {
+  if (input instanceof vscode.TabInputTextDiff) return [input];
+  const all = (input as { textDiffs?: Partial<Sides>[] } | undefined)?.textDiffs;
+  // An added or deleted file has one side only: there is nothing to compare.
+  return Array.isArray(all) ? all.filter((d): d is Sides => !!d.original && !!d.modified) : [];
+}
+
 /** The file on disk that `uri` is, or is a version of; undefined for output, settings and other text that is no file. */
 function fileOf(uri: vscode.Uri): string | undefined {
-  if (uri.scheme === "file") return uri.fsPath;
+  const here = localPath(uri);
+  if (here) return slashed(here);
   const path = gitPart(uri)?.path;
-  if (path) return vscode.Uri.file(path).fsPath;
+  if (path) return slashed(vscode.Uri.file(path).fsPath);
   // Other tools' diffs mostly keep the path under a scheme of their own.
   const as = vscode.Uri.file(uri.path);
-  return uri.path.startsWith("/") && (vscode.workspace.getWorkspaceFolder(as) || existsSync(as.fsPath)) ? as.fsPath : undefined;
+  return uri.path.startsWith("/") && (vscode.workspace.getWorkspaceFolder(as) || existsSync(as.fsPath)) ? slashed(as.fsPath) : undefined;
 }
 
 /**
  * The change a diff tab shows. From git: its two versions, so the agent gets every changed file. Always the
  * two texts too, for a diff that git cannot tell.
  */
-function changeOf(tab: vscode.TabInputTextDiff, file: string): Pick<Subject, "diff" | "before"> {
+function changeOf(tab: Sides, file: string): Pick<Subject, "diff" | "before"> {
   const text = (u: vscode.Uri) => vscode.workspace.textDocuments.find((d) => d.uri.toString() === u.toString())?.getText();
   const from = gitPart(tab.original)?.ref, to = tab.modified.scheme === "file" ? "" : gitPart(tab.modified)?.ref;
   // "" and "~" are git's index.

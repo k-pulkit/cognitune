@@ -1,8 +1,8 @@
 {
   "name": "cognitune",
   "displayName": "cognitune",
-  "description": "Understand the code you (or an AI) wrote. Alt+A explains a name or selected code right in the editor, Alt+A twice answers any question about the project; guides and lenses go deeper. With your own agent.",
-  "version": "0.18.1",
+  "description": "Understand the code you (or an AI) wrote. Alt+A explains a name or selected code right in the editor, Alt+A twice takes your question about it, Alt+S one about the project; guides and lenses go deeper. With your own agent.",
+  "version": "0.18.2",
   "publisher": "k-pulkit",
   "license": "MIT",
   "icon": "icon.png",
@@ -171,7 +171,7 @@
       },
       {
         "command": "cognitune.help",
-        "title": "Explain this in the editor (twice: ask about the project)",
+        "title": "Explain this in the editor (twice: ask about it)",
         "category": "cognitune",
         "icon": "$(sparkle)"
       },
@@ -433,9 +433,14 @@
     ],
     "keybindings": [
       {
+        "command": "cognitune.help.ask",
+        "key": "alt+s",
+        "when": "!terminalFocus && (editorTextFocus || !inputFocus)"
+      },
+      {
         "command": "cognitune.help",
         "key": "alt+a",
-        "when": "editorTextFocus || cognitune.help && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !panelFocus && !activeWebviewPanelId"
+        "when": "editorTextFocus || cognitune.help && !terminalFocus && !sideBarFocus && !auxiliaryBarFocus && !panelFocus && !activeWebviewPanelId || !editorIsOpen && !inputFocus && !terminalFocus"
       },
       {
         "command": "cognitune.help.close",

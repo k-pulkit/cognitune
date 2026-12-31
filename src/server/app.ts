@@ -22,6 +22,8 @@ import { skillsRoutes } from "./routes/skills.js";
 import { makeCtx } from "./routes/ctx.js";
 
 import { VERSION } from "../core/meta.js";
+import { folderAt } from "../core/folder.js";
+import { thisSide } from "../core/wsl.js";
 export { VERSION };
 
 /** JSON API under /api. The CLI mounts the built web app next to it. */
@@ -35,7 +37,7 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   // `started` names this server process: a client that lost contact can tell "the same server
   // answers again" from "a new server took its place" (only the second needs a page reload).
   const started = `${Date.now().toString(36)}-${process.pid}`;
-  api.get("/health", (c) => c.json({ ok: true, version: VERSION, started, home: store.home, agent: agent().info }));
+  api.get("/health", (c) => c.json({ ok: true, version: VERSION, started, home: store.home, side: thisSide(), agent: agent().info }));
   // The web app reports its uncaught errors here, so they land in the server log (Output > cognitune in
   // VS Code) instead of a page console that is gone once the page reloads.
   api.post("/client-error", async (c) => {
@@ -71,9 +73,8 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   });
 
   api.get("/browse", (c) => {
-    const path = c.req.query("path") || homedir();
-    if (!existsSync(path) || !statSync(path).isDirectory()) return fail(c, 404, "folder not found");
-    return c.json(browse(path));
+    const { dir, problem } = folderAt(c.req.query("path") || homedir());
+    return problem ? fail(c, 404, problem) : c.json(browse(dir));
   });
 
   api.get("/jobs", (c) => c.json(jobs.history()));
@@ -97,8 +98,9 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
   api.get("/projects", (c) => c.json(store.projects()));
   api.post("/projects", async (c) => {
     const { root, name } = await body<{ root?: string; name?: string }>(c);
-    if (!root || !existsSync(root) || !statSync(root).isDirectory()) return fail(c, 400, "not a folder");
-    return c.json(store.openProject(root, name));
+    if (!root) return fail(c, 400, "no folder was given");
+    const { dir, problem } = folderAt(root);
+    return problem ? fail(c, 400, problem) : c.json(store.openProject(dir, name));
   });
   api.get("/projects/:pid", (c) => {
     const p = project(c);
@@ -111,8 +113,10 @@ export function createApi(store: Store, opts: { pruneEveryMs?: number } = {}) {
       return fail(c, 400, "yamlSchemas must be a list of { schema, files }");
     }
     if (patch.yamlSchemas) patch.yamlSchemas = patch.yamlSchemas.map((s) => ({ schema: s.schema.trim(), files: s.files.trim() })).filter((s) => s.schema && s.files);
-    for (const dir of patch.contexts ?? []) {
-      if (!existsSync(dir) || !statSync(dir).isDirectory()) return fail(c, 400, `not a folder: ${dir}`);
+    if (patch.contexts) {
+      const found = patch.contexts.map(folderAt), bad = found.find((f) => f.problem);
+      if (bad?.problem) return fail(c, 400, bad.problem);
+      patch.contexts = found.map((f) => f.dir);
     }
     return c.json(store.updateProject(p.id, patch));
   });

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.18.2 (2026-12-31)
+
+- The shortcuts in the VS Code editor are now one for each thing: **Alt+A** explains the name or the selected code,
+  **Alt+A twice** asks what you want to know about it, and **Alt+S** (new) asks about the project. Before, Alt+A twice
+  asked about the project.
+- Alt+S works with no file open, as in a new session of VS Code's Agents window: pick the project, type the question, and
+  the answer opens on a page of its own with its cards in the code. Before, it said to open a file first.
+- In a view of all changes the agent now knows that it is looking at a diff, and gets the change.
+- Folders in WSL work when VS Code runs on Windows, also in the Agents window: `\\wsl.localhost\...`, `/home/...` and
+  `C:\...` are translated between the window and the server. Before, the folder you picked could be "not a folder".
+- An error about a folder says which folder, where cognitune looked for it and what to do. The log (**Show log**) has the
+  addresses of the folder, the window and the server.
+
 ## 0.18.1 (2026-12-30)
 
 - Alt+A in VS Code works in the git repository of the file, with no question asked, also in a window without a folder
